@@ -23,6 +23,8 @@
 "status_failed" = "Failed";
 "status_cancelled" = "Cancelled";
 "status_downloading" = "Downloading";
+"status_queued" = "Queued";
+"status_running" = "Building";
 "use_location" = "Use Location";
 "daily_news" = "Daily News Notification";
 "reduce_motion" = "Reduce Motion";
@@ -42,3 +44,12 @@
 "template_preview" = "Template Preview";
 "code_editor" = "Code Editor";
 "clear" = "Clear";
+"location" = "City";
+"notification" = "Local Notifications";
+"completion_sound" = "Completion Sound";
+"background_refresh" = "Background Refresh";
+"file_catalog" = "Local Files";
+"media" = "Media Assets";
+"build_status" = "Build Status";
+"attachment" = "Attachment";
+"thinking" = "Thinking";

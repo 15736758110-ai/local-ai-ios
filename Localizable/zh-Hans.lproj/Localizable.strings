@@ -23,6 +23,8 @@
 "status_failed" = "下载失败";
 "status_cancelled" = "已取消";
 "status_downloading" = "下载中";
+"status_queued" = "排队中";
+"status_running" = "构建中";
 "use_location" = "使用定位";
 "daily_news" = "每日热点通知";
 "reduce_motion" = "减弱动效";
@@ -42,3 +44,12 @@
 "template_preview" = "模板预览";
 "code_editor" = "代码编辑";
 "clear" = "清空";
+"location" = "定位城市";
+"notification" = "本地通知";
+"completion_sound" = "完成提示音";
+"background_refresh" = "后台刷新";
+"file_catalog" = "本机文件清单";
+"media" = "媒体素材";
+"build_status" = "构建状态";
+"attachment" = "附件";
+"thinking" = "思考过程";
