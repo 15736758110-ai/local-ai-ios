@@ -1,0 +1,56 @@
+# iOS 打包经验台账
+
+这份台账记录每次 GitHub Actions 构建的失败阶段、根因、修复方式和预防规则。后续写代码、改工程配置前，先遵守这里的规则，避免重复踩同一个坑。
+
+## 已验证通过的流水线
+
+| 运行编号 | 提交 | 结论 | 关键结果 |
+|---|---|---|---|
+| 48897311547 | a8a315073aaa18a05efff0ab26a34ce1ff12ce89 | 成功 | 已生成并上传未签名 IPA：`LocalAIApp-IPA` |
+
+## 历史失败记录与沉淀规则
+
+| 运行编号 | 失败阶段 | 根因 | 修复方式 | 以后必须遵守的预防规则 |
+|---|---|---|---|---|
+| 48886355251 | Swift 编译 | 目录工具字符串方法写法错误；视图表达式类型检查超时 | 拆分复杂表达式，修正路径扩展名处理 | SwiftUI 视图表达式保持简短；复杂计算拆成属性或函数；列表使用 `Identifiable` 结构体 |
+| 48890628018 | Swift 编译 | `String` 类型误用 `deletingPathExtension`，该方法属于 `URL` | 先把 `source` 作为 `URL` 处理扩展名 | 路径操作统一走 `URL`；不要给 `String` 调用 URL 路径方法 |
+| 48891054451 | Swift 编译 | 同上一问题的旧提交残留 | 随修复提交覆盖 | 推送前复查路径处理代码；确认本地改动没有旧写法残留 |
+| 48891843430 | 归档打包 | `project.yml` 未显式告诉 Xcode 主 `Info.plist` 位置 | 补充 `INFOPLIST_FILE: Resources/Info.plist` | XcodeGen 工程必须显式声明主 `Info.plist`，不能只把文件放在资源目录 |
+| 48892832992 | 属性列表解析 | `Info.plist` 中写入 XML 不支持的 `//` 注释 | 删除非法注释 | `Info.plist` 只能使用标准 XML 属性列表结构；禁止 `//`、`/* */` 注释 |
+| 48893851429 | App Intents 元数据处理 | 归档阶段处理 Siri 快捷指令元数据时报无法解析 `Info.plist` | 骨架版停用 Intent 源码，并禁用 AppIntents 自动链接 | 第一版骨架不接 Siri Intent；需要恢复前先单独验证 App Intents 归档流程 |
+| 48895431444 | 归档打包 | App Intents 问题已绕过，但归档报缺少 Bundle Identifier | 补目标级 `bundleId`，并在 `Info.plist` 写入 `CFBundleIdentifier` | XcodeGen 必须设置目标 `bundleId`；`Info.plist` 必须包含 `CFBundleIdentifier`、`CFBundleExecutable`、`CFBundlePackageType` |
+| 48896216553 | 已取消 | 主人要求暂停，流水线主动取消，未形成有效结论 | 不把取消运行计入成功或失败结论 | 取消运行只记录状态；继续构建前以最新完成运行的日志为准 |
+
+## 后续编码与打包检查清单
+
+### Swift / SwiftUI
+
+1. `SWIFT_VERSION` 为 5.0，不使用 Swift 5.7+ 简写；`guard let` 必须写完整条件与 `else` 分支。
+2. 每个 `struct` 只能在一个 Swift 文件定义；避免同名类型拆分到多个文件导致重复定义。
+3. 列表遍历使用 `Identifiable` 结构体，不使用命名元组 keypath 作为 ID。
+4. Linux 云电脑没有 Swift/Xcode 工具链，不能本地编译验证；UI 与数据模型写法必须保持保守、标准。
+
+### XcodeGen 工程配置
+
+1. `project.yml` 在目标层级设置 `bundleId`。
+2. 显式设置 `INFOPLIST_FILE`。
+3. `Info.plist` 必须包含：
+   - `CFBundleIdentifier` = `$(PRODUCT_BUNDLE_IDENTIFIER)`
+   - `CFBundleExecutable` = `$(EXECUTABLE_NAME)`
+   - `CFBundlePackageType` = `APPL`
+4. 暂不引用空的 `AppIcon`；等提供 1024×1024 图标图片后再补图标集和工程配置。
+5. 资源目录和字符串表要在首次成功打包后，检查 `.app` 内是否真实包含编译后的资源。
+
+### GitHub Actions 打包
+
+1. 第一版产物为未签名 IPA；不调用 `xcodebuild -exportArchive`，避免归档后再次进入签名和描述文件导出流程。
+2. 归档使用无签名参数；归档成功后复制 `.app` 到 `Payload` 目录，再压缩为 `.ipa`。
+3. runner 优先使用 `macos-15-intel`；arm64 标签可能排队，`macos-14` 已退役，不要使用。
+4. 每次构建结束后，无论成功或失败，都要把运行编号、阶段、根因、修复和预防规则补充到本台账。
+
+## 本次成功产物核对
+
+- 运行编号：48897311547
+- 产物名称：`LocalAIApp-IPA`
+- IPA 内结构：`Payload/LocalAIApp.app/LocalAIApp`、`Info.plist`、`PkgInfo`
+- 说明：当前为骨架版未签名 IPA；安装需要本人 Apple ID 侧载，免费 Apple ID 签名包通常有时限，到期后需要重签。
