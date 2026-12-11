@@ -93,4 +93,18 @@ final class ModelManager: ObservableObject, ModelManaging {
         installedModels = result
         store.save(result)
     }
+
+    // 删除本机模型文件并移除列表；若是当前活动模型则先卸载释放内存。
+    func removeModel(id: String) {
+        guard let index = installedModels.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        let info = installedModels[index]
+        AppDirectories.removeFile(at: URL(fileURLWithPath: info.localPath))
+        installedModels.remove(at: index)
+        if activeModelId == id {
+            unloadModel()
+        }
+        store.save(installedModels)
+    }
 }

@@ -7,6 +7,11 @@ struct SettingsView: View {
     @EnvironmentObject var scriptManager: ScriptManager
     @State private var showScriptImporter: Bool = false
 
+    private var appVersion: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+        return version ?? "1.0"
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -21,9 +26,9 @@ struct SettingsView: View {
 
                 Section(LocalizedKey.tabModels.text) {
                     Picker(LocalizedKey.tabModels.text, selection: $settings.theme) {
-                        Text("白天").tag(AppTheme.light)
-                        Text("黑夜").tag(AppTheme.dark)
-                        Text("跟随系统").tag(AppTheme.system)
+                        Text(LocalizedKey.themeLight.text).tag(AppTheme.light)
+                        Text(LocalizedKey.themeDark.text).tag(AppTheme.dark)
+                        Text(LocalizedKey.themeSystem.text).tag(AppTheme.system)
                     }
                     .pickerStyle(.segmented)
                 }
@@ -44,6 +49,9 @@ struct SettingsView: View {
                                 get: { script.isEnabled },
                                 set: { _ in scriptManager.toggleScript(id: script.id) }
                             ))
+                            Button(LocalizedKey.delete.text, role: .destructive) {
+                                scriptManager.removeScript(id: script.id)
+                            }
                         }
                     }
                     Button(LocalizedKey.importScript.text) {
@@ -53,7 +61,7 @@ struct SettingsView: View {
 
                 Section(LocalizedKey.download.text) {
                     Text("\(LocalizedKey.downloadDirectory.text)：\(settings.defaultDownloadDirectory)")
-                    Text(LocalizedKey.versionUpdate.text)
+                    Text("\(LocalizedKey.versionUpdate.text)：\(appVersion)")
                 }
             }
             .navigationTitle(LocalizedKey.tabSettings.text)

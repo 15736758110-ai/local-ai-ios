@@ -32,6 +32,16 @@ enum LocalizedKey: String {
     case reduceMotion = "reduce_motion"
     case downloadDirectory = "download_directory"
     case versionUpdate = "version_update"
+    case themeLight = "theme_light"
+    case themeDark = "theme_dark"
+    case themeSystem = "theme_system"
+    case pause = "pause"
+    case resume = "resume"
+    case cancel = "cancel"
+    case retry = "retry"
+    case modelActive = "model_active"
+    case unload = "unload"
+    case addressBar = "address_bar"
 
     var text: String {
         NSLocalizedString(rawValue, comment: "")

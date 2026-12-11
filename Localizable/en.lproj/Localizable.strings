@@ -28,3 +28,13 @@
 "reduce_motion" = "Reduce Motion";
 "download_directory" = "Download Directory";
 "version_update" = "Check for Updates";
+"theme_light" = "Light";
+"theme_dark" = "Dark";
+"theme_system" = "System";
+"pause" = "Pause";
+"resume" = "Resume";
+"cancel" = "Cancel";
+"retry" = "Retry";
+"model_active" = "Active";
+"unload" = "Unload";
+"address_bar" = "Enter URL";

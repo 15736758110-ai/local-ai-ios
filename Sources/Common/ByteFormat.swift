@@ -1,0 +1,20 @@
+import Foundation
+
+// 体积与下载速度的统一格式化；模型列表、模板列表、下载任务行复用同一套显示。
+enum ByteFormat {
+    static func bytes(_ value: Int64) -> String {
+        if value < 1024 {
+            return "\(value) B"
+        }
+        let kilobytes = Double(value) / 1024.0
+        if kilobytes < 1024 {
+            return String(format: "%.1f KB", kilobytes)
+        }
+        let megabytes = kilobytes / 1024.0
+        return String(format: "%.1f MB", megabytes)
+    }
+
+    static func speed(_ bytesPerSecond: Int64) -> String {
+        return bytes(bytesPerSecond) + "/s"
+    }
+}

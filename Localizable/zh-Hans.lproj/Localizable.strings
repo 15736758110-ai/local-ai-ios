@@ -28,3 +28,13 @@
 "reduce_motion" = "减弱动效";
 "download_directory" = "下载目录";
 "version_update" = "检查版本更新";
+"theme_light" = "白天";
+"theme_dark" = "黑夜";
+"theme_system" = "跟随系统";
+"pause" = "暂停";
+"resume" = "继续";
+"cancel" = "取消";
+"retry" = "重试";
+"model_active" = "使用中";
+"unload" = "卸载";
+"address_bar" = "输入网址";

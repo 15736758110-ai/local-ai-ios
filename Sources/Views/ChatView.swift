@@ -49,6 +49,15 @@ struct ChatView: View {
             }
 
             Button {
+                if let pasted = UIPasteboard.general.string, !pasted.isEmpty {
+                    inputText += pasted
+                }
+            } label: {
+                Image(systemName: "doc.on.clipboard")
+                    .frame(width: 40, height: 40)
+            }
+
+            Button {
                 sendMessage()
             } label: {
                 Image(systemName: "arrow.up.circle.fill")

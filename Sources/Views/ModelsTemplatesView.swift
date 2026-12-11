@@ -21,12 +21,22 @@ struct ModelsTemplatesView: View {
                             HStack {
                                 VStack(alignment: .leading) {
                                     Text(model.name)
-                                    Text(model.fileSizeBytesByteText)
+                                    Text(ByteFormat.bytes(model.fileSizeBytes))
                                         .font(.caption)
                                         .foregroundColor(AppPalette.secondaryText)
                                 }
                                 Spacer()
-                                Text(model.version)
+                                if model.id == modelManager.activeModelId {
+                                    Text(LocalizedKey.modelActive.text)
+                                        .font(.caption)
+                                        .foregroundColor(AppPalette.secondaryText)
+                                }
+                                Button(LocalizedKey.unload.text) {
+                                    modelManager.unloadModel()
+                                }
+                                Button(LocalizedKey.delete.text, role: .destructive) {
+                                    modelManager.removeModel(id: model.id)
+                                }
                             }
                         }
                     }
@@ -37,7 +47,18 @@ struct ModelsTemplatesView: View {
 
                 Section(LocalizedKey.importTemplate.text) {
                     ForEach(templateManager.templates) { template in
-                        Text(template.name)
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(template.name)
+                                Text(template.category)
+                                    .font(.caption)
+                                    .foregroundColor(AppPalette.secondaryText)
+                            }
+                            Spacer()
+                            Button(LocalizedKey.delete.text, role: .destructive) {
+                                templateManager.removeTemplate(id: template.id)
+                            }
+                        }
                     }
                     Button(LocalizedKey.importTemplate.text) {
                         showTemplateImporter = true
@@ -55,16 +76,10 @@ struct ModelsTemplatesView: View {
                                     .foregroundColor(AppPalette.secondaryText)
                             }
                             ProgressView(value: task.progress)
-                            HStack {
-                                if task.status == .completed, let url = localFileURL(task) {
-                                    ShareLink(item: url) {
-                                        Label(LocalizedKey.share.text, systemImage: "square.and.arrow.up")
-                                    }
-                                }
-                                Button(LocalizedKey.delete.text, role: .destructive) {
-                                    downloadManager.removeTaskAndFile(id: task.id)
-                                }
-                            }
+                            Text(downloadMetaText(task))
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                            downloadActions(for: task)
                         }
                     }
                 }
@@ -85,6 +100,47 @@ struct ModelsTemplatesView: View {
                 handleImport(result: result, importer: templateManager.importTemplate(fileURL:))
             }
         }
+    }
+
+    private func downloadActions(for task: DownloadTask) -> some View {
+        HStack(spacing: 12) {
+            switch task.status {
+            case .waiting, .downloading:
+                Button(LocalizedKey.pause.text) {
+                    downloadManager.pause(id: task.id)
+                }
+                Button(LocalizedKey.cancel.text, role: .destructive) {
+                    downloadManager.cancel(id: task.id)
+                }
+            case .paused:
+                Button(LocalizedKey.resume.text) {
+                    downloadManager.resume(id: task.id)
+                }
+                Button(LocalizedKey.cancel.text, role: .destructive) {
+                    downloadManager.cancel(id: task.id)
+                }
+            case .failed, .cancelled:
+                Button(LocalizedKey.retry.text) {
+                    downloadManager.retry(id: task.id)
+                }
+            case .completed:
+                if let url = localFileURL(task) {
+                    ShareLink(item: url) {
+                        Label(LocalizedKey.share.text, systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+
+            Button(LocalizedKey.delete.text, role: .destructive) {
+                downloadManager.removeTaskAndFile(id: task.id)
+            }
+        }
+    }
+
+    private func downloadMetaText(_ task: DownloadTask) -> String {
+        let size = ByteFormat.bytes(task.fileSizeBytes)
+        let speed = ByteFormat.speed(task.speedBytesPerSecond)
+        return size + " · " + speed
     }
 
     private func handleImport(result: Result<[URL], Error>, importer: (URL) -> Void) {
@@ -122,19 +178,5 @@ struct ModelsTemplatesView: View {
         case .cancelled:
             return LocalizedKey.statusCancelled.text
         }
-    }
-}
-
-private extension Int64 {
-    var fileSizeBytesByteText: String {
-        if self < 1024 {
-            return "\(self) B"
-        }
-        let kilobytes = Double(self) / 1024.0
-        if kilobytes < 1024 {
-            return String(format: "%.1f KB", kilobytes)
-        }
-        let megabytes = kilobytes / 1024.0
-        return String(format: "%.1f MB", megabytes)
     }
 }

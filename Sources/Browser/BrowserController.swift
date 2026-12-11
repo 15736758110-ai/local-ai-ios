@@ -10,12 +10,52 @@ final class BrowserController: ObservableObject {
     @Published var showBrowserPage: Bool = true   // 浏览器显示开关：关闭时后台提取内容、不弹页面
     @Published var extractedText: String = ""
     @Published var scripts: [ScriptInfo] = []
+    @Published var canGoBack: Bool = false
+    @Published var canGoForward: Bool = false
 
     private var webView: WKWebView?
 
     func attach(webView: WKWebView) {
         self.webView = webView
         applyEnabledScripts()
+    }
+
+    // 地址栏输入导航：补全 https:// 协议后加载。
+    func navigate(to raw: String) {
+        var candidate = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if candidate.isEmpty {
+            return
+        }
+        if !candidate.contains("://") {
+            candidate = "https://" + candidate
+        }
+        guard let url = URL(string: candidate) else {
+            return
+        }
+        currentURL = url
+        loadURL()
+    }
+
+    func goBack() {
+        webView?.goBack()
+        refreshNavigationFlags()
+    }
+
+    func goForward() {
+        webView?.goForward()
+        refreshNavigationFlags()
+    }
+
+    func reload() {
+        webView?.reload()
+    }
+
+    func refreshNavigationFlags() {
+        guard let webView = webView else {
+            return
+        }
+        canGoBack = webView.canGoBack
+        canGoForward = webView.canGoForward
     }
 
     // 执行模型下发的浏览器动作。

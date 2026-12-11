@@ -70,4 +70,15 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         templates = result
         store.save(result)
     }
+
+    // 删除本机模板文件并移除列表。
+    func removeTemplate(id: String) {
+        guard let index = templates.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        let info = templates[index]
+        AppDirectories.removeFile(at: URL(fileURLWithPath: info.localPath))
+        templates.remove(at: index)
+        store.save(templates)
+    }
 }
