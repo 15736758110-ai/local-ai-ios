@@ -34,10 +34,10 @@ struct ConfirmationPrompt: Identifiable, Codable {
     var promptKind: PromptKind
 
     enum PromptKind: String, Codable {
-        case ambiguity       // 需求有歧义，需要选择方向
-        case parameter       // 缺少参数，需要补充
-        case selection       // 多条目选择
-        case confirmation    // 关键动作二次确认
+        case ambiguity
+        case parameter
+        case selection
+        case confirmation
     }
 
     init(id: UUID = UUID(), question: String, options: [PromptOption], promptKind: PromptKind) {
