@@ -5,8 +5,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 编译归档 -> 导出 IPA。
-# 额度不足时：源码先推送到仓库，本次不触发流水线；额度恢复后再手动/定时触发构建。
+# Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 无签名归档 -> Payload 手动打包 IPA。
+# 不调用 xcodebuild -exportArchive，避免归档后再走签名/描述文件导出流程；第一版产物为未签名 IPA。
 on:
   push:
     branches: [ main ]
@@ -35,15 +35,23 @@ jobs:
             -scheme LocalAIApp \
             -configuration Release \
             -archivePath build/LocalAIApp.xcarchive \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY=""
 
-      - name: Export IPA
+      - name: Package Unsigned IPA
         run: |
-          mkdir -p build/ipa
-          xcodebuild -exportArchive \
-            -archivePath build/LocalAIApp.xcarchive \
-            -exportOptionsPlist ExportOptions.plist \
-            -exportPath build/ipa
+          set -euo pipefail
+          APP_PATH=$(find build/LocalAIApp.xcarchive/Products/Applications -maxdepth 1 -type d -name '*.app' | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "未找到归档产物中的 .app"
+            exit 1
+          fi
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          cd build/ipa
+          zip -qr LocalAIApp.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
