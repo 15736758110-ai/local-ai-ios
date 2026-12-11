@@ -21,3 +21,4 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGNING_ALLOWED: "NO"
         INFOPLIST_FILE: Resources/Info.plist
+        OTHER_SWIFT_FLAGS: '$(inherited) -Xfrontend -disable-autolink-framework -Xfrontend AppIntents'
