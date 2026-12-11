@@ -1,0 +1,65 @@
+import Foundation
+
+// 对话消息数据模型。流式输出时内容分段追加；上下文在模型侧精简。
+struct ChatMessage: Identifiable, Codable {
+    let id: UUID
+    let role: Role
+    var content: String
+    var codeBlocks: [CodeBlock]
+    let createdAt: Date
+
+    enum Role: String, Codable {
+        case user
+        case assistant
+        case system
+    }
+
+    init(id: UUID = UUID(), role: Role, content: String, codeBlocks: [CodeBlock] = [], createdAt: Date = Date()) {
+        self.id = id
+        self.role = role
+        self.content = content
+        self.codeBlocks = codeBlocks
+        self.createdAt = createdAt
+    }
+}
+
+// 代码块：卡片化展示，代码区支持复制 / 剪切 / 粘贴 / 手动编辑。
+struct CodeBlock: Identifiable, Codable {
+    let id: UUID
+    var language: String
+    var code: String
+    var title: String
+
+    init(id: UUID = UUID(), language: String, code: String, title: String) {
+        self.id = id
+        self.language = language
+        self.code = code
+        self.title = title
+    }
+}
+
+// 浏览器交给模型的操作指令：模型决定动作，浏览器模块执行。
+struct BrowserAction: Identifiable, Codable {
+    let id: UUID
+    let type: ActionType
+    var url: String?
+    var extractTarget: String?
+    var shouldDownload: Bool
+
+    enum ActionType: String, Codable {
+        case open
+        case navigate
+        case extractContent
+        case clickLink
+        case downloadFile
+        case finish
+    }
+
+    init(id: UUID = UUID(), type: ActionType, url: String? = nil, extractTarget: String? = nil, shouldDownload: Bool = false) {
+        self.id = id
+        self.type = type
+        self.url = url
+        self.extractTarget = extractTarget
+        self.shouldDownload = shouldDownload
+    }
+}

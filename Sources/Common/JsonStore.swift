@@ -1,0 +1,30 @@
+import Foundation
+
+// 通用 JSON 持久化：把 Codable 数组保存到 Documents 下的单个 JSON 文件。
+// 模型列表、脚本列表、模板列表、对话记录、下载任务记录都复用这一套，避免重复写存取逻辑。
+struct JsonStore<T: Codable> {
+    let fileName: String
+
+    private var fileURL: URL {
+        AppDirectories.documents
+            .appendingPathComponent(fileName)
+            .appendingPathExtension("json")
+    }
+
+    func load() -> [T] {
+        guard let data = try? Data(contentsOf: fileURL) else {
+            return []
+        }
+        guard let items = try? JSONDecoder().decode([T].self, from: data) else {
+            return []
+        }
+        return items
+    }
+
+    func save(_ items: [T]) {
+        guard let data = try? JSONEncoder().encode(items) else {
+            return
+        }
+        try? data.write(to: fileURL)
+    }
+}

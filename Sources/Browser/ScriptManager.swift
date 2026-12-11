@@ -1,0 +1,92 @@
+import Foundation
+
+// 浏览器脚本：可导入、独立开关启停；仅作用于浏览器页面，不访问本机其他数据。
+struct ScriptInfo: Identifiable, Codable {
+    let id: UUID
+    var name: String
+    var source: String
+    var sourcePath: String
+    var isEnabled: Bool
+    var createdAt: Date
+
+    init(id: UUID = UUID(), name: String, source: String, sourcePath: String, isEnabled: Bool, createdAt: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.source = source
+        self.sourcePath = sourcePath
+        self.isEnabled = isEnabled
+        self.createdAt = createdAt
+    }
+}
+
+// 脚本管理协议：导入、启停、删除、列表刷新。
+protocol ScriptManaging: ObservableObject {
+    var scripts: [ScriptInfo] { get }
+    func importScript(fileURL: URL)
+    func toggleScript(id: UUID)
+    func removeScript(id: UUID)
+    func refreshScriptList()
+}
+
+// 脚本管理实现：脚本文件放在本机 Scripts 目录，元数据持久化；
+// 开关状态只影响注入浏览器页面，不读取本机其他应用数据。
+final class ScriptManager: ObservableObject, ScriptManaging {
+    @Published var scripts: [ScriptInfo] = []
+    private let store = JsonStore<ScriptInfo>(fileName: "installed_scripts")
+
+    init() {
+        refreshScriptList()
+    }
+
+    func importScript(fileURL: URL) {
+        _ = AppDirectories.copyFile(from: fileURL, to: AppDirectories.scripts)
+        refreshScriptList()
+    }
+
+    func toggleScript(id: UUID) {
+        guard let index = scripts.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        scripts[index].isEnabled.toggle()
+        persist()
+    }
+
+    func removeScript(id: UUID) {
+        guard let index = scripts.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        let info = scripts[index]
+        AppDirectories.removeFile(at: URL(fileURLWithPath: info.sourcePath))
+        scripts.remove(at: index)
+        persist()
+    }
+
+    func refreshScriptList() {
+        let files = AppDirectories.files(
+            in: AppDirectories.scripts,
+            extensions: ["js", "user.js"]
+        )
+        let persisted = store.load()
+        var result: [ScriptInfo] = []
+
+        for file in files {
+            let source = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            let existing = persisted.first(where: { $0.sourcePath == file.path })
+            let info = ScriptInfo(
+                id: existing?.id ?? UUID(),
+                name: existing?.name ?? file.deletingPathExtension().lastPathComponent,
+                source: source,
+                sourcePath: file.path,
+                isEnabled: existing?.isEnabled ?? true
+            )
+            result.append(info)
+        }
+
+        scripts = result
+        persist()
+    }
+
+    private func persist() {
+        store.save(scripts)
+    }
+}

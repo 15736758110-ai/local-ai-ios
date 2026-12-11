@@ -1,0 +1,58 @@
+import SwiftUI
+
+// 本地化：仅中英文。界面文案走字符串表，切换后即时刷新。
+enum LocalizedKey: String {
+    case tabChat = "tab_chat"
+    case tabBrowser = "tab_browser"
+    case tabModels = "tab_models"
+    case tabSettings = "tab_settings"
+    case inputPlaceholder = "input_placeholder"
+    case send = "send"
+    case voice = "voice"
+    case copy = "copy"
+    case cut = "cut"
+    case paste = "paste"
+    case share = "share"
+    case delete = "delete"
+    case open = "open"
+    case view = "view"
+    case translateToChinese = "translate_to_chinese"
+    case download = "download"
+    case clearChat = "clear_chat"
+    case importModel = "import_model"
+    case importScript = "import_script"
+    case importTemplate = "import_template"
+    case statusPaused = "status_paused"
+    case statusCompleted = "status_completed"
+    case statusFailed = "status_failed"
+    case statusCancelled = "status_cancelled"
+    case statusDownloading = "status_downloading"
+    case useLocation = "use_location"
+    case dailyNews = "daily_news"
+    case reduceMotion = "reduce_motion"
+    case downloadDirectory = "download_directory"
+    case versionUpdate = "version_update"
+
+    var text: String {
+        NSLocalizedString(rawValue, comment: "")
+    }
+}
+
+// 支持的语言：中文、英文。
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case zh = "zh-Hans"
+    case en = "en"
+
+    var id: String { rawValue }
+
+    var locale: Locale {
+        Locale(identifier: rawValue)
+    }
+
+    var displayName: String {
+        switch self {
+        case .zh: return "中文"
+        case .en: return "English"
+        }
+    }
+}

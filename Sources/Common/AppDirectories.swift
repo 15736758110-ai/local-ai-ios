@@ -1,0 +1,89 @@
+import Foundation
+
+// 本机应用目录：模型、脚本、模板、下载文件统一放在 Documents 下的固定子文件夹。
+// 目录不存在时自动创建；文件复制、删除、体积查询在此集中处理，避免各模块重复写文件逻辑。
+enum AppDirectories {
+    private static let fileManager = FileManager.default
+
+    static var documents: URL {
+        fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+
+    static var models: URL {
+        folder("Models")
+    }
+
+    static var scripts: URL {
+        folder("Scripts")
+    }
+
+    static var templates: URL {
+        folder("Templates")
+    }
+
+    static var downloads: URL {
+        folder("Downloads")
+    }
+
+    static func folder(_ name: String) -> URL {
+        let url = documents.appendingPathComponent(name, isDirectory: true)
+        if !fileManager.fileExists(atPath: url.path) {
+            try? fileManager.createDirectory(at: url, withIntermediateDirectories: true)
+        }
+        return url
+    }
+
+    // 读取文件体积；读不到时返回 0。
+    static func fileSize(of url: URL) -> Int64 {
+        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey]) else {
+            return 0
+        }
+        guard let size = values.fileSize else {
+            return 0
+        }
+        return Int64(size)
+    }
+
+    // 复制外部选择的文件到目标文件夹；重名时在文件名后追加序号避免覆盖。
+    static func copyFile(from source: URL, to folder: URL) -> URL {
+        let accessing = source.startAccessingSecurityScopedResource()
+        defer {
+            if accessing {
+                source.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        let originalName = source.lastPathComponent
+        var destination = folder.appendingPathComponent(originalName)
+        var index = 2
+        while fileManager.fileExists(atPath: destination.path) {
+            let ext = source.pathExtension
+            let base = originalName.deletingPathExtension
+            let candidate = "\(base)-\(index)" + (ext.isEmpty ? "" : ".\(ext)")
+            destination = folder.appendingPathComponent(candidate)
+            index += 1
+        }
+
+        try? fileManager.copyItem(at: source, to: destination)
+        return destination
+    }
+
+    static func removeFile(at url: URL) {
+        if fileManager.fileExists(atPath: url.path) {
+            try? fileManager.removeItem(at: url)
+        }
+    }
+
+    // 列出文件夹内指定扩展名的文件（不递归子目录）。
+    static func files(in folder: URL, extensions: [String]) -> [URL] {
+        guard let contents = try? fileManager.contentsOfDirectory(
+            at: folder,
+            includingPropertiesForKeys: [.fileSizeKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        let lowered = extensions.map { $0.lowercased() }
+        return contents.filter { lowered.contains($0.pathExtension.lowercased()) }
+    }
+}

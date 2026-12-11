@@ -1,0 +1,96 @@
+import Foundation
+import CoreML
+import Combine
+
+// Core ML 模型描述（本机已安装模型文件）。
+struct MLModelInfo: Identifiable, Codable {
+    let id: String
+    var name: String
+    var version: String
+    var fileSizeBytes: Int64
+    var fileName: String
+    var localPath: String
+    var isEnabled: Bool
+}
+
+// 模型管理协议：加载 / 卸载 / 切换。只驻留当前模型，不用即释放，控制 RAM。
+protocol ModelManaging: ObservableObject {
+    var installedModels: [MLModelInfo] { get }
+    var activeModelId: String? { get }
+    var isLoaded: Bool { get }
+
+    func loadModel(id: String)
+    func unloadModel()
+    func switchModel(id: String)
+    func importModel(fileURL: URL)
+    func refreshModelList()
+}
+
+// 模型管理实现：扫描本机模型目录、导入文件、保存列表元数据；
+// Core ML 推理与真实代码生成在后续版本接入，当前只维护模型生命周期与内存驻留策略。
+final class ModelManager: ObservableObject, ModelManaging {
+    @Published var installedModels: [MLModelInfo] = []
+    @Published var activeModelId: String?
+    @Published var isLoaded: Bool = false
+
+    private var loadedModel: MLModel?
+    private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
+
+    init() {
+        refreshModelList()
+    }
+
+    func loadModel(id: String) {
+        // 加载新模型前先卸载旧模型，避免多个模型同时常驻内存。
+        unloadModel()
+        guard let info = installedModels.first(where: { $0.id == id }) else {
+            return
+        }
+        activeModelId = info.id
+        // TODO: 接入真实推理：用 MLModel(contentsOf:) 加载本机模型文件；模型对象赋值给 loadedModel，
+        // 释放时机由 unloadModel() 控制，保证任一时刻只有一个模型驻留内存。
+        isLoaded = true
+    }
+
+    func unloadModel() {
+        loadedModel = nil
+        activeModelId = nil
+        isLoaded = false
+    }
+
+    func switchModel(id: String) {
+        loadModel(id: id)
+    }
+
+    func importModel(fileURL: URL) {
+        _ = AppDirectories.copyFile(from: fileURL, to: AppDirectories.models)
+        refreshModelList()
+    }
+
+    func refreshModelList() {
+        let files = AppDirectories.files(
+            in: AppDirectories.models,
+            extensions: ["mlmodel", "mlmodelc"]
+        )
+        let persisted = store.load()
+        var result: [MLModelInfo] = []
+
+        for file in files {
+            let displayName = file.deletingPathExtension().lastPathComponent
+            let existing = persisted.first(where: { $0.fileName == file.lastPathComponent })
+            let info = MLModelInfo(
+                id: existing?.id ?? file.lastPathComponent,
+                name: existing?.name ?? displayName,
+                version: existing?.version ?? "1.0",
+                fileSizeBytes: AppDirectories.fileSize(of: file),
+                fileName: file.lastPathComponent,
+                localPath: file.path,
+                isEnabled: existing?.isEnabled ?? true
+            )
+            result.append(info)
+        }
+
+        installedModels = result
+        store.save(result)
+    }
+}

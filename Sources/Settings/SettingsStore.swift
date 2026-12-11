@@ -1,0 +1,50 @@
+import Foundation
+import Combine
+import SwiftUI
+
+// 设置持久化存储：语言、主题、浏览器显示开关、定位、通知、下载目录、减弱动效等。
+final class SettingsStore: ObservableObject {
+    @Published var appLanguage: AppLanguage {
+        didSet { UserDefaults.standard.set(appLanguage.rawValue, forKey: "appLanguage") }
+    }
+    @Published var theme: AppTheme {
+        didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
+    }
+    @Published var showBrowserPage: Bool {
+        didSet { UserDefaults.standard.set(showBrowserPage, forKey: "showBrowserPage") }
+    }
+    @Published var useLocation: Bool {
+        didSet { UserDefaults.standard.set(useLocation, forKey: "useLocation") }
+    }
+    @Published var dailyNewsEnabled: Bool {
+        didSet { UserDefaults.standard.set(dailyNewsEnabled, forKey: "dailyNewsEnabled") }
+    }
+    @Published var reduceMotion: Bool {
+        didSet { UserDefaults.standard.set(reduceMotion, forKey: "reduceMotion") }
+    }
+    @Published var defaultDownloadDirectory: String {
+        didSet { UserDefaults.standard.set(defaultDownloadDirectory, forKey: "downloadDirectory") }
+    }
+
+    init() {
+        let languageRaw = UserDefaults.standard.string(forKey: "appLanguage") ?? AppLanguage.zh.rawValue
+        appLanguage = AppLanguage(rawValue: languageRaw) ?? .zh
+
+        let themeRaw = UserDefaults.standard.string(forKey: "theme") ?? AppTheme.system.rawValue
+        theme = AppTheme(rawValue: themeRaw) ?? .system
+
+        showBrowserPage = UserDefaults.standard.object(forKey: "showBrowserPage") as? Bool ?? true
+        useLocation = UserDefaults.standard.object(forKey: "useLocation") as? Bool ?? true
+        dailyNewsEnabled = UserDefaults.standard.object(forKey: "dailyNewsEnabled") as? Bool ?? true
+        reduceMotion = UserDefaults.standard.object(forKey: "reduceMotion") as? Bool ?? false
+        defaultDownloadDirectory = UserDefaults.standard.string(forKey: "downloadDirectory") ?? "Downloads"
+    }
+
+    var appLocale: Locale {
+        appLanguage.locale
+    }
+
+    var colorScheme: ColorScheme? {
+        theme.colorScheme
+    }
+}
