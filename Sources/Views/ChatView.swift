@@ -30,6 +30,11 @@ struct ChatView: View {
                     }
                 }
             }
+            .onAppear {
+                if let pending = chat.consumePendingCommand() {
+                    chat.send(pending)
+                }
+            }
         }
     }
 

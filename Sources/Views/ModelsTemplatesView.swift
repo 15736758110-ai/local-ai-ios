@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 // 模型 / 模板页：Core ML 模型管理、模板管理、下载任务、本地文件入口。
@@ -9,6 +10,8 @@ struct ModelsTemplatesView: View {
 
     @State private var showModelImporter: Bool = false
     @State private var showTemplateImporter: Bool = false
+    @State private var showPreview: Bool = false
+    @State private var previewText: String = ""
 
     var body: some View {
         NavigationStack {
@@ -55,6 +58,9 @@ struct ModelsTemplatesView: View {
                                     .foregroundColor(AppPalette.secondaryText)
                             }
                             Spacer()
+                            Button(LocalizedKey.assemble.text) {
+                                buildPreview(template.id)
+                            }
                             Button(LocalizedKey.delete.text, role: .destructive) {
                                 templateManager.removeTemplate(id: template.id)
                             }
@@ -99,7 +105,29 @@ struct ModelsTemplatesView: View {
             ) { result in
                 handleImport(result: result, importer: templateManager.importTemplate(fileURL:))
             }
+            .sheet(isPresented: $showPreview) {
+                NavigationStack {
+                    ScrollView {
+                        Text(previewText)
+                            .padding()
+                    }
+                    .navigationTitle(LocalizedKey.templatePreview.text)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(LocalizedKey.copy.text) {
+                                UIPasteboard.general.string = previewText
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    private func buildPreview(_ id: String) {
+        let result = templateManager.assemble(projectName: "LocalApp", templateId: id, parameters: [:])
+        previewText = result.isEmpty ? "(模板内容为空)" : result
+        showPreview = true
     }
 
     private func downloadActions(for task: DownloadTask) -> some View {

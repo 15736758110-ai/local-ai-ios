@@ -13,11 +13,22 @@ final class BrowserController: ObservableObject {
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
 
+    var downloadManager: DownloadManager?
     private var webView: WKWebView?
 
     func attach(webView: WKWebView) {
         self.webView = webView
         applyEnabledScripts()
+    }
+
+    func stopLoading() {
+        webView?.stopLoading()
+    }
+
+    // 浏览器识别到下载链接后转交下载器后台下载。
+    func enqueueDownload(urlString: String, fileName: String) {
+        let directory = AppDirectories.downloads.lastPathComponent
+        downloadManager?.enqueue(sourceURL: urlString, fileName: fileName, directory: directory)
     }
 
     // 地址栏输入导航：补全 https:// 协议后加载。
@@ -72,8 +83,11 @@ final class BrowserController: ObservableObject {
             // TODO: 根据链接选择器定位页面元素并触发点击。
             break
         case .downloadFile:
-            // 识别下载链接后转交 DownloadManager 后台加速下载。
-            break
+            // 识别下载链接后转交 DownloadManager 后台加速下载；文件名取链接末尾路径。
+            if let url = action.url {
+                let name = URL(string: url)?.lastPathComponent ?? "download"
+                enqueueDownload(urlString: url, fileName: name)
+            }
         case .finish:
             break
         }

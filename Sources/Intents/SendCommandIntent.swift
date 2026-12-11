@@ -1,8 +1,8 @@
 import Foundation
 import AppIntents
 
-// Siri 快捷指令：App 暴露一个可被快捷指令调用的动作，用于传递指令并唤起 App。
-// 锁屏下只能传递简单指令；复杂对话与代码操作建议解锁后在 App 内完成。
+// Siri 快捷指令：App 暴露一个可被快捷指令调用的动作，把指令写入本机队列；
+// App 前台或后台唤醒后由 ChatStore 读取处理。锁屏下只能传递简单指令。
 struct SendCommandIntent: AppIntent {
     static var title: LocalizedStringResource = "Send command to Local AI App"
     static var description: IntentDescription? = nil
@@ -17,7 +17,7 @@ struct SendCommandIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        // TODO: 将指令写入共享指令队列，App 前台或后台唤醒后读取处理。
+        UserDefaults.standard.set(command, forKey: ChatStore.pendingCommandKey)
         return .result()
     }
 }

@@ -42,6 +42,8 @@ enum LocalizedKey: String {
     case modelActive = "model_active"
     case unload = "unload"
     case addressBar = "address_bar"
+    case assemble = "assemble"
+    case templatePreview = "template_preview"
 
     var text: String {
         NSLocalizedString(rawValue, comment: "")

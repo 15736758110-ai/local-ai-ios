@@ -62,6 +62,12 @@ struct BrowserContainerView: View {
                         Image(systemName: "arrow.clockwise")
                     }
 
+                    Button {
+                        controller.stopLoading()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+
                     TextField(LocalizedKey.addressBar.text, text: $address)
                         .textFieldStyle(.roundedBorder)
                         .autocapitalization(.none)
@@ -81,7 +87,7 @@ struct BrowserContainerView: View {
 
                 BrowserView()
             }
-            .navigationTitle(LocalizedKey.tabBrowser.text)
+            .navigationTitle(controller.pageTitle.isEmpty ? LocalizedKey.tabBrowser.text : controller.pageTitle)
             .onAppear {
                 controller.scripts = scriptManager.scripts
                 if let url = controller.currentURL {

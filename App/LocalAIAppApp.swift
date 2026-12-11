@@ -19,6 +19,9 @@ struct LocalAIApp: App {
                 .environmentObject(downloadManager)
                 .environmentObject(templateManager)
                 .environmentObject(scriptManager)
+                .onAppear {
+                    browserController.downloadManager = downloadManager
+                }
                 .environment(\.locale, settings.appLocale)
                 .preferredColorScheme(settings.colorScheme)
         }
