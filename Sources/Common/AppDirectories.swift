@@ -25,6 +25,10 @@ enum AppDirectories {
         folder("Downloads")
     }
 
+    static var projects: URL {
+        folder("Projects")
+    }
+
     static func folder(_ name: String) -> URL {
         let url = documents.appendingPathComponent(name, isDirectory: true)
         if !fileManager.fileExists(atPath: url.path) {
