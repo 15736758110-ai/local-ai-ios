@@ -44,6 +44,8 @@ enum LocalizedKey: String {
     case addressBar = "address_bar"
     case assemble = "assemble"
     case templatePreview = "template_preview"
+    case codeEditor = "code_editor"
+    case clear = "clear"
 
     var text: String {
         NSLocalizedString(rawValue, comment: "")

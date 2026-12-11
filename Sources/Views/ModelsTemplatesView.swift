@@ -12,6 +12,7 @@ struct ModelsTemplatesView: View {
     @State private var showTemplateImporter: Bool = false
     @State private var showPreview: Bool = false
     @State private var previewText: String = ""
+    @State private var showEditor: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -71,6 +72,12 @@ struct ModelsTemplatesView: View {
                     }
                 }
 
+                Section(LocalizedKey.codeEditor.text) {
+                    Button(LocalizedKey.codeEditor.text) {
+                        showEditor = true
+                    }
+                }
+
                 Section(LocalizedKey.download.text) {
                     ForEach(downloadManager.tasks) { task in
                         VStack(alignment: .leading, spacing: 6) {
@@ -120,6 +127,9 @@ struct ModelsTemplatesView: View {
                         }
                     }
                 }
+            }
+            .sheet(isPresented: $showEditor) {
+                CodeEditorView()
             }
         }
     }

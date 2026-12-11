@@ -30,6 +30,22 @@ struct BrowserView: UIViewRepresentable {
             controller?.pageTitle = webView.title ?? ""
             controller?.refreshNavigationFlags()
         }
+
+        // 识别常见文件下载链接后转交下载器，不再在 WebView 内直接打开。
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = navigationAction.request.url else {
+                decisionHandler(.allow)
+                return
+            }
+            let ext = url.pathExtension.lowercased()
+            let downloadable = ["zip", "ipa", "mlmodel", "mlmodelc", "js", "user.js", "swift", "json", "plist", "txt"]
+            if downloadable.contains(ext) {
+                controller?.enqueueDownload(urlString: url.absoluteString, fileName: url.lastPathComponent)
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
+        }
     }
 }
 

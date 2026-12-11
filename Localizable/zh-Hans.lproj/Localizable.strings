@@ -40,3 +40,5 @@
 "address_bar" = "输入网址";
 "assemble" = "拼装";
 "template_preview" = "模板预览";
+"code_editor" = "代码编辑";
+"clear" = "清空";

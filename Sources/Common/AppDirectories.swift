@@ -58,7 +58,7 @@ enum AppDirectories {
         var index = 2
         while fileManager.fileExists(atPath: destination.path) {
             let ext = source.pathExtension
-            let base = originalName.deletingPathExtension
+            let base = source.deletingPathExtension().lastPathComponent
             let candidate = "\(base)-\(index)" + (ext.isEmpty ? "" : ".\(ext)")
             destination = folder.appendingPathComponent(candidate)
             index += 1

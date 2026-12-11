@@ -1,5 +1,10 @@
 name: build-ipa
 
+# 同一分支重复推送时取消旧运行，避免占用多余 macOS runner 分钟数。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 # Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 编译归档 -> 导出 IPA。
 # 额度不足时：源码先推送到仓库，本次不触发流水线；额度恢复后再手动/定时触发构建。
 on:

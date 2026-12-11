@@ -40,3 +40,5 @@
 "address_bar" = "Enter URL";
 "assemble" = "Assemble";
 "template_preview" = "Template Preview";
+"code_editor" = "Code Editor";
+"clear" = "Clear";
