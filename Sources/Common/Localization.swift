@@ -26,6 +26,8 @@ enum LocalizedKey: String {
     case statusCompleted = "status_completed"
     case statusFailed = "status_failed"
     case statusCancelled = "status_cancelled"
+    case statusQueued = "status_queued"
+    case statusRunning = "status_running"
     case statusDownloading = "status_downloading"
     case useLocation = "use_location"
     case dailyNews = "daily_news"
@@ -46,6 +48,15 @@ enum LocalizedKey: String {
     case templatePreview = "template_preview"
     case codeEditor = "code_editor"
     case clear = "clear"
+    case location = "location"
+    case notification = "notification"
+    case completionSound = "completion_sound"
+    case backgroundRefresh = "background_refresh"
+    case fileCatalog = "file_catalog"
+    case media = "media"
+    case buildStatus = "build_status"
+    case attachment = "attachment"
+    case thinking = "thinking"
 
     var text: String {
         NSLocalizedString(rawValue, comment: "")

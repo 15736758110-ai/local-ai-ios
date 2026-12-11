@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import SwiftUI
 
-// 设置持久化存储：语言、主题、浏览器显示开关、定位、通知、下载目录、减弱动效等。
+// 设置持久化存储：语言、主题、浏览器显示开关、定位、通知、下载目录、减弱动效、提示音等。
 final class SettingsStore: ObservableObject {
     @Published var appLanguage: AppLanguage {
         didSet { UserDefaults.standard.set(appLanguage.rawValue, forKey: "appLanguage") }
@@ -25,6 +25,15 @@ final class SettingsStore: ObservableObject {
     @Published var defaultDownloadDirectory: String {
         didSet { UserDefaults.standard.set(defaultDownloadDirectory, forKey: "downloadDirectory") }
     }
+    @Published var notificationEnabled: Bool {
+        didSet { UserDefaults.standard.set(notificationEnabled, forKey: "notificationEnabled") }
+    }
+    @Published var completionSoundEnabled: Bool {
+        didSet { UserDefaults.standard.set(completionSoundEnabled, forKey: "completionSoundEnabled") }
+    }
+    @Published var backgroundRefreshEnabled: Bool {
+        didSet { UserDefaults.standard.set(backgroundRefreshEnabled, forKey: "backgroundRefreshEnabled") }
+    }
 
     init() {
         let languageRaw = UserDefaults.standard.string(forKey: "appLanguage") ?? AppLanguage.zh.rawValue
@@ -38,6 +47,9 @@ final class SettingsStore: ObservableObject {
         dailyNewsEnabled = UserDefaults.standard.object(forKey: "dailyNewsEnabled") as? Bool ?? true
         reduceMotion = UserDefaults.standard.object(forKey: "reduceMotion") as? Bool ?? false
         defaultDownloadDirectory = UserDefaults.standard.string(forKey: "downloadDirectory") ?? "Downloads"
+        notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true
+        completionSoundEnabled = UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true
+        backgroundRefreshEnabled = UserDefaults.standard.object(forKey: "backgroundRefreshEnabled") as? Bool ?? true
     }
 
     var appLocale: Locale {

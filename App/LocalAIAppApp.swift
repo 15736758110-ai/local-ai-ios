@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 全局 App 入口（@main）。第一版骨架：挂载底部 4 Tab 根视图。
+// 全局 App 入口（@main）。第一版骨架：挂载底部 4 Tab 根视图，注入各模块状态对象。
 @main
 struct LocalAIApp: App {
     @StateObject private var settings = SettingsStore()
@@ -9,6 +9,9 @@ struct LocalAIApp: App {
     @StateObject private var downloadManager = DownloadManager()
     @StateObject private var templateManager = TemplateManager()
     @StateObject private var scriptManager = ScriptManager()
+    @StateObject private var locationManager = LocationManager()
+    @StateObject private var notificationScheduler = NotificationScheduler.shared
+    @StateObject private var buildStatusManager = BuildStatusManager()
 
     var body: some Scene {
         WindowGroup {
@@ -19,8 +22,14 @@ struct LocalAIApp: App {
                 .environmentObject(downloadManager)
                 .environmentObject(templateManager)
                 .environmentObject(scriptManager)
+                .environmentObject(locationManager)
+                .environmentObject(notificationScheduler)
+                .environmentObject(buildStatusManager)
                 .onAppear {
                     browserController.downloadManager = downloadManager
+                    let notificationEnabled = settings.notificationEnabled && settings.dailyNewsEnabled
+                    notificationScheduler.requestAuthorization(enabled: notificationEnabled)
+                    notificationScheduler.scheduleDailySummary(enabled: notificationEnabled)
                 }
                 .environment(\.locale, settings.appLocale)
                 .preferredColorScheme(settings.colorScheme)
