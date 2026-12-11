@@ -1,4 +1,3 @@
-// Info.plist 基础配置。定位、通知、后台刷新权限在此声明。
 <plist version="1.0">
 <dict>
   <key>CFBundleDisplayName</key>
@@ -7,6 +6,8 @@
   <string>1.0.0</string>
   <key>CFBundleVersion</key>
   <string>1</string>
+  <key>UILaunchScreen</key>
+  <dict/>
   <key>NSLocationWhenInUseUsageDescription</key>
   <string>用于获取本地热点新闻与当地天气。</string>
   <key>UIBackgroundModes</key>
