@@ -1,0 +1,47 @@
+name: build-ipa
+
+# Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 编译归档 -> 导出 IPA。
+# 额度不足时：源码先推送到仓库，本次不触发流水线；额度恢复后再手动/定时触发构建。
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build and Archive
+        run: |
+          xcodebuild archive \
+            -project LocalAIApp.xcodeproj \
+            -scheme LocalAIApp \
+            -configuration Release \
+            -archivePath build/LocalAIApp.xcarchive \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Export IPA
+        run: |
+          mkdir -p build/ipa
+          xcodebuild -exportArchive \
+            -archivePath build/LocalAIApp.xcarchive \
+            -exportOptionsPlist ExportOptions.plist \
+            -exportPath build/ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalAIApp-IPA
+          path: build/ipa/*.ipa
