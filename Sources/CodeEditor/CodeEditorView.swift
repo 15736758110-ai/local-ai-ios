@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// 代码编辑界面：代码区手动编辑，支持复制、外部粘贴导入、清空；选中文本替换在后续版本细化。
+// 代码编辑界面：代码区手动编辑，支持复制、剪切、外部粘贴导入、清空。
 struct CodeEditorView: View {
     @StateObject private var editor = CodeEditorViewModel()
 
@@ -16,6 +16,9 @@ struct CodeEditorView: View {
                     Spacer()
                     Button(LocalizedKey.copy.text) {
                         UIPasteboard.general.string = editor.code
+                    }
+                    Button(LocalizedKey.cut.text) {
+                        editor.cut()
                     }
                     Button(LocalizedKey.paste.text) {
                         if let pasted = UIPasteboard.general.string, !pasted.isEmpty {

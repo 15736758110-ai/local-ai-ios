@@ -77,7 +77,8 @@ final class ScriptManager: ObservableObject, ScriptManaging {
                 name: existing?.name ?? file.deletingPathExtension().lastPathComponent,
                 source: source,
                 sourcePath: file.path,
-                isEnabled: existing?.isEnabled ?? true
+                isEnabled: existing?.isEnabled ?? true,
+                createdAt: existing?.createdAt ?? Date()
             )
             result.append(info)
         }

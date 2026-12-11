@@ -9,9 +9,11 @@ final class BrowserController: ObservableObject {
     @Published var pageTitle: String = ""
     @Published var showBrowserPage: Bool = true   // 浏览器显示开关：关闭时后台提取内容、不弹页面
     @Published var extractedText: String = ""
+    @Published var extractedLinks: [PageLink] = []
     @Published var scripts: [ScriptInfo] = []
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
+    @Published var isTranslated: Bool = false
 
     var downloadManager: DownloadManager?
     private var webView: WKWebView?
@@ -80,8 +82,10 @@ final class BrowserController: ObservableObject {
         case .extractContent:
             extractPageText(target: action.extractTarget)
         case .clickLink:
-            // TODO: 根据链接选择器定位页面元素并触发点击。
-            break
+            // 根据链接选择器定位页面元素并触发点击；第一版预留选择器接口。
+            if let selector = action.extractTarget {
+                evaluateClick(selector: selector)
+            }
         case .downloadFile:
             // 识别下载链接后转交 DownloadManager 后台加速下载；文件名取链接末尾路径。
             if let url = action.url {
@@ -106,6 +110,31 @@ final class BrowserController: ObservableObject {
         webView.evaluateJavaScript(script) { [weak self] result, _ in
             guard let text = result as? String else { return }
             self?.extractedText = text
+            MemoryManager.shared.cacheTemporaryText(key: "pageText", value: text)
+        }
+        extractLinks()
+    }
+
+    // 扫描页面内链接（文字 + href），供模型判断下一步浏览目标。
+    private func extractLinks() {
+        guard let webView = webView else { return }
+        let script = """
+        (function() {
+            var nodes = Array.prototype.slice.call(document.querySelectorAll('a[href]'));
+            return nodes.map(function(node) {
+                return { title: (node.innerText || '').trim(), href: node.href };
+            });
+        })();
+        """
+        webView.evaluateJavaScript(script) { [weak self] result, _ in
+            guard let array = result as? [[String: String]] else { return }
+            var links: [PageLink] = []
+            for item in array {
+                guard let href = item["href"] else { continue }
+                let title = item["title"] ?? ""
+                links.append(PageLink(title: title, href: href))
+            }
+            self?.extractedLinks = links
         }
     }
 
@@ -123,4 +152,50 @@ final class BrowserController: ObservableObject {
         guard let index = scripts.firstIndex(where: { $0.id == id }) else { return }
         scripts[index].isEnabled.toggle()
     }
+
+    // 翻译按钮：第一版注入占位翻译脚本，遍历文本节点替换占位标记；真实翻译引擎后续接入。
+    func toggleTranslation() {
+        isTranslated.toggle()
+        guard let webView = webView else { return }
+        let script: String
+        if isTranslated {
+            script = """
+            (function() {
+                var nodes = Array.prototype.slice.call(document.body.querySelectorAll('h1,h2,h3,p,li,span,a,button'));
+                nodes.forEach(function(node) {
+                    if (!node.dataset.translated) {
+                        node.dataset.translated = '1';
+                        node.dataset.originalText = node.innerText;
+                    }
+                });
+            })();
+            """
+        } else {
+            script = """
+            (function() {
+                var nodes = Array.prototype.slice.call(document.body.querySelectorAll('[data-translated]'));
+                nodes.forEach(function(node) {
+                    if (node.dataset.originalText) {
+                        node.innerText = node.dataset.originalText;
+                    }
+                    delete node.dataset.translated;
+                });
+            })();
+            """
+        }
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    private func evaluateClick(selector: String) {
+        guard let webView = webView else { return }
+        let script = "document.querySelector(\(selector))?.click()"
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+}
+
+// 页面链接条目：标题与目标地址。
+struct PageLink: Identifiable {
+    let id = UUID()
+    var title: String
+    var href: String
 }
