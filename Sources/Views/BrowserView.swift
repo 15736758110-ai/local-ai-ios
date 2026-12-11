@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-// 浏览器页：内置 WebView；地址栏导航、前进后退、刷新、翻译开关、脚本启停、GitHub 浏览下载。
+// 浏览器页：内置 WebView；地址栏导航、前进后退、刷新、翻译开关、脚本启停、链接提取。
 struct BrowserView: UIViewRepresentable {
     @EnvironmentObject var controller: BrowserController
 
@@ -53,6 +53,7 @@ struct BrowserContainerView: View {
     @EnvironmentObject var controller: BrowserController
     @EnvironmentObject var scriptManager: ScriptManager
     @State private var address: String = ""
+    @State private var showLinks: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -93,7 +94,7 @@ struct BrowserContainerView: View {
                         }
 
                     Button(LocalizedKey.translateToChinese.text) {
-                        // TODO: 注入页面翻译脚本，在中英文之间转换。
+                        controller.toggleTranslation()
                     }
                 }
                 .padding(8)
@@ -102,8 +103,21 @@ struct BrowserContainerView: View {
                     .padding(.horizontal)
 
                 BrowserView()
+
+                if showLinks && !controller.extractedLinks.isEmpty {
+                    linkList
+                }
             }
             .navigationTitle(controller.pageTitle.isEmpty ? LocalizedKey.tabBrowser.text : controller.pageTitle)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showLinks.toggle()
+                    } label: {
+                        Image(systemName: "link")
+                    }
+                }
+            }
             .onAppear {
                 controller.scripts = scriptManager.scripts
                 if let url = controller.currentURL {
@@ -114,5 +128,23 @@ struct BrowserContainerView: View {
                 controller.scripts = scriptManager.scripts
             }
         }
+    }
+
+    private var linkList: some View {
+        List(controller.extractedLinks) { link in
+            Button {
+                controller.navigate(to: link.href)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(link.title.isEmpty ? link.href : link.title)
+                        .font(.subheadline)
+                    Text(link.href)
+                        .font(.caption)
+                        .foregroundColor(AppPalette.secondaryText)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .frame(maxHeight: 180)
     }
 }
