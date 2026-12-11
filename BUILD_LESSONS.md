@@ -29,6 +29,7 @@
 2. 每个 `struct` 只能在一个 Swift 文件定义；避免同名类型拆分到多个文件导致重复定义。
 3. 列表遍历使用 `Identifiable` 结构体，不使用命名元组 keypath 作为 ID。
 4. Linux 云电脑没有 Swift/Xcode 工具链，不能本地编译验证；UI 与数据模型写法必须保持保守、标准。
+5. `LocalizedKey` 枚举、视图引用、中英文 strings 文件三方必须一致；新增界面文案时先补枚举 case，再补两个字符串表，避免编译期找不到枚举成员。
 
 ### XcodeGen 工程配置
 
@@ -54,3 +55,10 @@
 - 产物名称：`LocalAIApp-IPA`
 - IPA 内结构：`Payload/LocalAIApp.app/LocalAIApp`、`Info.plist`、`PkgInfo`
 - 说明：当前为骨架版未签名 IPA；安装需要本人 Apple ID 侧载，免费 Apple ID 签名包通常有时限，到期后需要重签。
+
+## 本地静态核验记录
+
+- 核验时间：2026-12-12；本次只在 Linux VM 本地检查源码，未推送 GitHub，未触发 Actions。
+- 已复核：`project.yml`、`Info.plist`、workflow 仍保持成功出包配置；Swift 版本保持 5.0；未使用 5.7+ 简写；类型名未发现重复定义。
+- 本次修复：补回 `statusQueued`、`statusRunning` 两个缺失的 `LocalizedKey` 枚举成员；下载完成提示音跟随设置开关；通知权限先申请再排期；模板拼装结果写入 Projects 目录；本机文件清单纳入工程目录与媒体素材目录。
+- 未完成编译验证：VM 无 Swift/Xcode 工具链；真正编译结果需后续 macOS runner 或本机 Xcode 构建确认。
