@@ -1,11 +1,14 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// 设置页：语言、主题、浏览器显示开关、定位、通知、脚本管理、下载目录、版本更新、通用设置。
+// 设置页：语言、主题、浏览器显示开关、定位、通知、脚本管理、下载目录、版本更新、构建状态。
 struct SettingsView: View {
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var scriptManager: ScriptManager
+    @EnvironmentObject var locationManager: LocationManager
+    @EnvironmentObject var buildStatusManager: BuildStatusManager
     @State private var showScriptImporter: Bool = false
+    @State private var showBuildRecords: Bool = false
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
@@ -36,7 +39,15 @@ struct SettingsView: View {
                 Section(LocalizedKey.tabBrowser.text) {
                     Toggle(LocalizedKey.tabBrowser.text, isOn: $settings.showBrowserPage)
                     Toggle(LocalizedKey.useLocation.text, isOn: $settings.useLocation)
+                    if !locationManager.cityName.isEmpty {
+                        Text("\(LocalizedKey.location.text)：\(locationManager.cityName)")
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                    }
                     Toggle(LocalizedKey.dailyNews.text, isOn: $settings.dailyNewsEnabled)
+                    Toggle(LocalizedKey.notification.text, isOn: $settings.notificationEnabled)
+                    Toggle(LocalizedKey.completionSound.text, isOn: $settings.completionSoundEnabled)
+                    Toggle(LocalizedKey.backgroundRefresh.text, isOn: $settings.backgroundRefreshEnabled)
                     Toggle(LocalizedKey.reduceMotion.text, isOn: $settings.reduceMotion)
                 }
 
@@ -63,6 +74,14 @@ struct SettingsView: View {
                     Text("\(LocalizedKey.downloadDirectory.text)：\(settings.defaultDownloadDirectory)")
                     Text("\(LocalizedKey.versionUpdate.text)：\(appVersion)")
                 }
+
+                Section(LocalizedKey.buildStatus.text) {
+                    Button {
+                        showBuildRecords = true
+                    } label: {
+                        Label(LocalizedKey.buildStatus.text, systemImage: "hammer")
+                    }
+                }
             }
             .navigationTitle(LocalizedKey.tabSettings.text)
             .fileImporter(
@@ -79,6 +98,60 @@ struct SettingsView: View {
                     break
                 }
             }
+            .sheet(isPresented: $showBuildRecords) {
+                BuildRecordsView()
+            }
+            .onAppear {
+                if settings.useLocation {
+                    locationManager.requestLocation()
+                }
+            }
+        }
+    }
+}
+
+// 构建历史记录列表：状态、分支、提交短号、日志摘要。
+struct BuildRecordsView: View {
+    @EnvironmentObject var buildStatusManager: BuildStatusManager
+
+    var body: some View {
+        NavigationStack {
+            List(buildStatusManager.records) { record in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Run \(record.runNumber)")
+                        Spacer()
+                        Text(statusText(record.status))
+                            .font(.caption)
+                    }
+                    Text("\(record.branch) · \(record.commitShort)")
+                        .font(.caption)
+                        .foregroundColor(AppPalette.secondaryText)
+                    if !record.logSummary.isEmpty {
+                        Text(record.logSummary)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                    }
+                }
+            }
+            .navigationTitle(LocalizedKey.buildStatus.text)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(LocalizedKey.clear.text) {
+                        buildStatusManager.clearRecords()
+                    }
+                }
+            }
+        }
+    }
+
+    private func statusText(_ status: BuildRecord.BuildStatus) -> String {
+        switch status {
+        case .queued: return LocalizedKey.statusQueued.text
+        case .running: return LocalizedKey.statusRunning.text
+        case .succeeded: return LocalizedKey.statusCompleted.text
+        case .failed: return LocalizedKey.statusFailed.text
+        case .cancelled: return LocalizedKey.statusCancelled.text
         }
     }
 }

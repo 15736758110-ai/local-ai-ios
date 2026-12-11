@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-// 模型 / 模板页：Core ML 模型管理、模板管理、下载任务、本地文件入口。
+// 模型 / 模板页：Core ML 模型管理、模板管理、下载任务、本地文件清单、媒体素材入口。
 struct ModelsTemplatesView: View {
     @EnvironmentObject var modelManager: ModelManager
     @EnvironmentObject var templateManager: TemplateManager
@@ -13,6 +13,7 @@ struct ModelsTemplatesView: View {
     @State private var showPreview: Bool = false
     @State private var previewText: String = ""
     @State private var showEditor: Bool = false
+    @State private var fileCatalog: [CatalogEntry] = []
 
     var body: some View {
         NavigationStack {
@@ -43,6 +44,11 @@ struct ModelsTemplatesView: View {
                                 }
                             }
                         }
+                    }
+                    if let loadError = modelManager.loadError, !loadError.isEmpty {
+                        Text(loadError)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
                     }
                     Button(LocalizedKey.importModel.text) {
                         showModelImporter = true
@@ -96,6 +102,22 @@ struct ModelsTemplatesView: View {
                         }
                     }
                 }
+
+                Section(LocalizedKey.view.text) {
+                    Button {
+                        fileCatalog = FileCatalogScanner.scan()
+                    } label: {
+                        Label(LocalizedKey.fileCatalog.text, systemImage: "folder")
+                    }
+                    ForEach(fileCatalog) { entry in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.name)
+                            Text("\(categoryText(entry.category)) · \(ByteFormat.bytes(entry.byteCount))")
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                        }
+                    }
+                }
             }
             .navigationTitle(LocalizedKey.tabModels.text)
             .fileImporter(
@@ -136,6 +158,9 @@ struct ModelsTemplatesView: View {
 
     private func buildPreview(_ id: String) {
         let result = templateManager.assemble(projectName: "LocalApp", templateId: id, parameters: [:])
+        if !result.isEmpty {
+            _ = templateManager.saveAssembledProject(projectName: "LocalApp", content: result)
+        }
         previewText = result.isEmpty ? "(模板内容为空)" : result
         showPreview = true
     }
@@ -215,6 +240,17 @@ struct ModelsTemplatesView: View {
             return LocalizedKey.statusFailed.text
         case .cancelled:
             return LocalizedKey.statusCancelled.text
+        }
+    }
+
+    private func categoryText(_ category: CatalogEntry.FileCategory) -> String {
+        switch category {
+        case .model: return LocalizedKey.tabModels.text
+        case .template: return LocalizedKey.importTemplate.text
+        case .script: return LocalizedKey.importScript.text
+        case .download: return LocalizedKey.download.text
+        case .project: return LocalizedKey.codeEditor.text
+        case .media: return LocalizedKey.media.text
         }
     }
 }
