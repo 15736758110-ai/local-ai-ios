@@ -22,6 +22,7 @@ struct DownloadTask: Identifiable, Codable {
     var status: DownloadStatus
     var fileSizeBytes: Int64
     var localPath: String
+    var failureReason: String
 }
 
 // 下载器协议：后台下载、断点续传；任务可暂停 / 继续 / 取消 / 重试；
@@ -69,7 +70,8 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             speedBytesPerSecond: 0,
             status: .waiting,
             fileSizeBytes: 0,
-            localPath: ""
+            localPath: "",
+            failureReason: ""
         )
         tasks.append(task)
         persist()
@@ -158,8 +160,12 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             self.tasks[index].fileName = fileName
             self.tasks[index].status = .completed
             self.tasks[index].progress = 1
+            self.tasks[index].failureReason = ""
             self.persist()
-            AudioServicesPlaySystemSound(1025)
+            let playSound = UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true
+            if playSound {
+                AudioServicesPlaySystemSound(1025)
+            }
         }
     }
 
@@ -184,9 +190,10 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard let uuid = taskIdentifierMap[task.taskIdentifier] else {
             return
         }
-        if error != nil {
+        if let error = error {
             DispatchQueue.main.async {
                 self.updateStatus(id: uuid, status: .failed)
+                self.setFailureReason(id: uuid, reason: error.localizedDescription)
                 self.persist()
             }
         }
@@ -212,6 +219,13 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             return
         }
         tasks[index].status = status
+    }
+
+    private func setFailureReason(id: UUID, reason: String) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        tasks[index].failureReason = reason
     }
 
     private func persist() {

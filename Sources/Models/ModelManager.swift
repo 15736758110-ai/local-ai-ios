@@ -27,11 +27,12 @@ protocol ModelManaging: ObservableObject {
 }
 
 // 模型管理实现：扫描本机模型目录、导入文件、保存列表元数据；
-// Core ML 推理与真实代码生成在后续版本接入，当前只维护模型生命周期与内存驻留策略。
+// 加载时尝试用 MLModel(contentsOf:) 载入编译产物；推理接口在后续版本接入，当前只维护生命周期与内存驻留策略。
 final class ModelManager: ObservableObject, ModelManaging {
     @Published var installedModels: [MLModelInfo] = []
     @Published var activeModelId: String?
     @Published var isLoaded: Bool = false
+    @Published var loadError: String?
 
     private var loadedModel: MLModel?
     private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
@@ -47,15 +48,34 @@ final class ModelManager: ObservableObject, ModelManaging {
             return
         }
         activeModelId = info.id
-        // TODO: 接入真实推理：用 MLModel(contentsOf:) 加载本机模型文件；模型对象赋值给 loadedModel，
-        // 释放时机由 unloadModel() 控制，保证任一时刻只有一个模型驻留内存。
-        isLoaded = true
+        loadError = nil
+
+        let modelURL = URL(fileURLWithPath: info.localPath)
+        BackgroundQueue.run { () -> MLModel? in
+            // 第一版加载 .mlmodelc 编译目录；.mlmodel 源文件需在 Mac 端编译后再放入目录。
+            if FileManager.default.fileExists(atPath: modelURL.path) {
+                return try MLModel(contentsOf: modelURL)
+            }
+            return nil
+        } completion: { [weak self] result in
+            guard let self = self else { return }
+            switch result {
+            case .success(let model):
+                self.loadedModel = model
+                self.isLoaded = true
+            case .failure(let error):
+                // 真实模型尚未提供时，本地占位状态保持可用；错误信息仅记录在界面上。
+                self.loadError = error.localizedDescription
+                self.isLoaded = false
+            }
+        }
     }
 
     func unloadModel() {
         loadedModel = nil
         activeModelId = nil
         isLoaded = false
+        loadError = nil
     }
 
     func switchModel(id: String) {

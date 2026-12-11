@@ -19,7 +19,7 @@ protocol TemplateManaging: ObservableObject {
 }
 
 // 模板管理实现：模板文件保存在本机 Templates 目录；
-// 拼装时把 {{参数名}} 占位符替换为实际参数，模板骨架与模型生成的差异代码在后续版本合并。
+// 拼装时把 {{参数名}} 占位符替换为实际参数；拼装结果可导出到本机工程目录。
 final class TemplateManager: ObservableObject, TemplateManaging {
     @Published var templates: [TemplateInfo] = []
     private let store = JsonStore<TemplateInfo>(fileName: "installed_templates")
@@ -44,6 +44,20 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         }
         text = text.replacingOccurrences(of: "{{projectName}}", with: projectName)
         return text
+    }
+
+    // 把拼装结果写入本机工程目录，供代码编辑区与后续提交流程读取。
+    @discardableResult
+    func saveAssembledProject(projectName: String, content: String) -> URL? {
+        let projectsFolder = AppDirectories.projects
+        let sanitized = projectName.isEmpty ? "LocalApp" : projectName
+        let destination = projectsFolder.appendingPathComponent(sanitized).appendingPathExtension("swift")
+        do {
+            try content.write(to: destination, atomically: true, encoding: .utf8)
+            return destination
+        } catch {
+            return nil
+        }
     }
 
     func refreshTemplateList() {
