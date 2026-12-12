@@ -6,13 +6,15 @@ struct ModelReply: Identifiable {
     var text: String
     var codeBlocks: [CodeBlock]
     var browserActions: [BrowserAction]
+    var isStreaming: Bool
     var createdAt: Date
 
-    init(id: UUID = UUID(), text: String, codeBlocks: [CodeBlock] = [], browserActions: [BrowserAction] = [], createdAt: Date = Date()) {
+    init(id: UUID = UUID(), text: String, codeBlocks: [CodeBlock] = [], browserActions: [BrowserAction] = [], isStreaming: Bool = false, createdAt: Date = Date()) {
         self.id = id
         self.text = text
         self.codeBlocks = codeBlocks
         self.browserActions = browserActions
+        self.isStreaming = isStreaming
         self.createdAt = createdAt
     }
 

@@ -11,6 +11,8 @@ final class ChatStore: ObservableObject {
     @Published var attachments: [FileAttachment] = []
     @Published var pendingPrompt: ConfirmationPrompt?
     @Published var isReplying: Bool = false
+    @Published var streamingFragmentCount: Int = 0
+    @Published var lastStreamingFragment: String = ""
 
     private let messageStore = JsonStore<ChatMessage>(fileName: "chat_messages")
     private let attachmentStore = JsonStore<FileAttachment>(fileName: "chat_attachments")
@@ -100,6 +102,8 @@ final class ChatStore: ObservableObject {
             return
         }
         messages[index].content += fragment
+        streamingFragmentCount += 1
+        lastStreamingFragment = fragment
         let result = CodeBlockParser.parse(messages[index].content)
         messages[index].codeBlocks = result.blocks
         persistMessages()
@@ -110,6 +114,8 @@ final class ChatStore: ObservableObject {
         attachments.removeAll()
         thinkingSteps.removeAll()
         pendingPrompt = nil
+        streamingFragmentCount = 0
+        lastStreamingFragment = ""
         persistMessages()
         persistAttachments()
     }
@@ -119,6 +125,8 @@ final class ChatStore: ObservableObject {
     private func startThinking(for text: String) {
         thinkingSteps.removeAll()
         isReplying = true
+        streamingFragmentCount = 0
+        lastStreamingFragment = ""
 
         let analyze = ThinkingStep(title: "分析需求", detail: text, status: .running)
         let plan = ThinkingStep(title: "规划执行步骤", detail: "判断是否需要浏览网页、调用模板或生成代码。", status: .pending)
@@ -279,6 +287,11 @@ final class ChatStore: ObservableObject {
     // 失败或取消下载任务数量；供对话状态判断下载阻塞。
     var failedDownloadTaskCount: Int {
         return browserController?.downloadManager?.failedTaskCount ?? 0
+    }
+
+    // 最近一次流式片段字符数；供流式回答状态与上下文占用估算。
+    var lastStreamingFragmentCharacterCount: Int {
+        return lastStreamingFragment.count
     }
 
     // 全部消息正文总字符数；供对话上下文占用估算。
