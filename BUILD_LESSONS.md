@@ -257,3 +257,11 @@
 - 保留远端 CI 改动：Homebrew 自动更新、清理与分析上报关闭；保留 `Data.write(to:options:)` 的 JSON 清单写文件修复。
 - 本地检查：39 个 Swift 文件；括号平衡、类型重复定义、Swift 5.7+ `guard let` 简写检查通过。
 - 仍未完成本地编译验证：VM 无 Swift/Xcode 工具链；真实编译结果以下一次 macOS Actions 为准。
+
+## 2026-12-13 第一百三十八批：成功基线经验与标量输出适配
+
+- 成功基线：Actions 运行 `49004615450` 全步骤成功，产物 `LocalAIApp-IPA` 大小 263971 字节；XcodeGen 改走官方 release 通用二进制，不再依赖 Homebrew 源码编译。
+- 编译规则沿用：转义后台闭包内访问实例成员必须显式写 `self.`；`Data.write` 只使用 `options:`，不能带 `atomically:` 或 `encoding:`；字符串写文件才使用 `String.write(to:atomically:encoding:)`。
+- 本轮改动：Core ML 输出除字符串外，补充 `.int64` 与 `.double` 标量到普通文本的转换；图像、多维数组、字典、序列仍跳过并留待具体模型适配。
+- 本地检查：39 个 Swift 文件；括号平衡、类型重复定义、Swift 5.7+ `guard let` 简写检查通过。
+- 仍未完成本地编译验证：VM 无 Swift/Xcode 工具链；真实编译结果以下一次 macOS Actions 为准。

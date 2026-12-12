@@ -352,7 +352,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     }
 
     // 最小推理入口：模型未加载或特征尚未适配时返回结构化兜底回复；适配完成后在此执行 prediction。
-    // 真实模型的非文本特征仍需按具体模型类型补充转换，当前只对接已映射的文本输入与文本输出。
+    // 输入仍对接已映射文本；输出支持字符串、整数和浮点标量，图像、数组、字典等待具体模型补充转换。
     func reply(for request: ModelRequest, completion: @escaping (Result<ModelReply, Error>) -> Void) {
         var predictionErrorText: String?
         BackgroundQueue.run { () -> ModelReply in
@@ -402,21 +402,33 @@ final class ModelManager: ObservableObject, ModelManaging {
         return try? MLDictionaryFeatureProvider(dictionary: rawValues)
     }
 
-    // 从输出特征提供器读取已映射的文本特征；非字符串特征留待具体模型类型适配。
+    // 从输出特征提供器读取已映射特征；文本、整数和浮点标量转成回复文本，图像、数组和字典仍留待具体模型适配。
     private func outputText(from provider: MLFeatureProvider) -> String {
         var parts: [String] = []
         for binding in outputFeatureBindings where binding.isMapped {
             guard let featureValue = provider.featureValue(for: binding.featureName) else {
                 continue
             }
-            if featureValue.type == .string {
-                let text = featureValue.stringValue
-                if !text.isEmpty {
-                    parts.append(text)
-                }
+            if let text = scalarOutputText(from: featureValue), !text.isEmpty {
+                parts.append(text)
             }
         }
         return parts.joined(separator: "\n")
+    }
+
+    // 把 Core ML 标量输出转成普通文本；不支持的类型返回 nil，由调用方跳过。
+    private func scalarOutputText(from featureValue: MLFeatureValue) -> String? {
+        switch featureValue.type {
+        case .string:
+            let text = featureValue.stringValue
+            return text.isEmpty ? nil : text
+        case .int64:
+            return String(featureValue.int64Value)
+        case .double:
+            return String(featureValue.doubleValue)
+        default:
+            return nil
+        }
     }
 
     // 把模型输出文本解析为结构化回复；真实 prediction 接入后在此解析输出特征中的文字、代码块和浏览器动作。
