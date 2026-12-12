@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 
+// 浏览器页：内置 WebView；地址栏导航、前进后退、刷新、翻译开关、脚本启停、链接提取。
 struct BrowserView: UIViewRepresentable {
     @EnvironmentObject var controller: BrowserController
 
@@ -30,6 +31,7 @@ struct BrowserView: UIViewRepresentable {
             controller?.refreshNavigationFlags()
         }
 
+        // 识别常见文件下载链接后转交下载器，不再在 WebView 内直接打开。
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = navigationAction.request.url else {
                 decisionHandler(.allow)
@@ -112,7 +114,7 @@ struct BrowserContainerView: View {
                     Button {
                         showLinks.toggle()
                     } label: {
-                        Image(systemName: "link")
+                        Label("\(controller.extractedLinks.count)", systemImage: "link")
                     }
                 }
             }
