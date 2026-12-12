@@ -8,6 +8,11 @@ struct TemplateInfo: Identifiable, Codable {
     var fileName: String
     var category: String
     var localPath: String
+
+    // 模板名称字符数；供模板清单占用与状态排查估算。
+    var nameCharacterCount: Int {
+        return name.count
+    }
 }
 
 // 模板管理协议：下载、导入、拼装、列表刷新。
@@ -75,6 +80,11 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     func assembledCharacterCount(projectName: String, templateId: String, parameters: [String: String]) -> Int {
         let result = assemble(projectName: projectName, templateId: templateId, parameters: parameters)
         return result.count
+    }
+
+    // 模板占位符参数数量；供缺失参数提示与模板状态展示。
+    func placeholderKeyCount(templateId: String) -> Int {
+        return placeholderKeys(templateId: templateId).count
     }
 
     // 把拼装结果写入本机工程目录，供代码编辑区与后续提交流程读取。
