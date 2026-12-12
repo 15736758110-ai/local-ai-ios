@@ -491,4 +491,8 @@
 - 工程新增 `swift-transformers` SPM 依赖；LLM 类型与调用全部放在 iOS 18.0 可用性守卫内，普通图像/分类 Core ML 模型继续走原标量预测兜底路径。
 - 模型扫描扩展到 `.mlpackage`；目录模型文件体积按递归文件大小统计；`.mlmodel`/`.mlpackage` 先经 `MLModel.compileModel` 编译后再载入。
 - 预防规则：SPM 依赖必须在 `project.yml` 的 `packages` 与目标 `dependencies` 分别声明，`sources` 资源路径不得误放进 `dependencies`；可用性不可用类型的属性、包装方法和调用点都要由 `if #available(iOS 18.0, *)` 包住；本地 LLM 必须同时具备模型权重和配套分词器，缺少分词器不得降级为联网下载。
-- Actions 结论待本轮构建完成后回填；VM 无 Swift/Xcode，提交前只完成 YAML、空白、路径与 Swift 5.0 保守写法静态检查。
+- Actions 运行 `49026495733`（#227，提交 `275febe5`）失败，Build and Archive 退出码 65；失败阶段为 Swift 编译 `Sources/Models/ModelManager.swift:76`。
+- 根因：Swift 不允许给存储属性直接标记 `@available(iOS 18.0, *)`，而 `LanguageModel` 本身是 iOS 18.0 可用类型；直接写成可选存储属性会触发 `stored properties cannot be marked potentially unavailable with '@available'`。
+- 修复：LLM 实例改由 `AnyObject?` 类型擦除容器持有，只在 iOS 18.0 可用性守卫内强转回 `LanguageModel`；分词器目录要求同时存在 `tokenizer.json` 与 `tokenizer_config.json`；输出 token 按 iPhone 13 Pro Max（A15、6GB 内存）限定在 64–256，控制 KV 缓存与常驻内存。
+- 预防规则：高版本专有类不能作为低版本部署目标的直接存储属性类型；需要类型擦除容器或可选包装，强转和使用仍留在可用性分支内；本地分词器配置缺失要在加载前拦截，不能等到生成阶段才报错。
+- Actions 结论待下一次构建完成后回填；VM 无 Swift/Xcode，提交前只完成 YAML、空白、路径与 Swift 5.0 保守写法静态检查。

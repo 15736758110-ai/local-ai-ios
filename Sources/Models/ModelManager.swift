@@ -7,11 +7,14 @@ import Tokenizers
 
 private enum LocalModelError: Error, LocalizedError {
     case missingTokenizerDirectory
+    case modelNotLoaded
 
     var errorDescription: String? {
         switch self {
         case .missingTokenizerDirectory:
-            return "缺少与模型同目录的本地分词器文件夹（需包含 tokenizer.json）"
+            return "缺少与模型同目录的本地分词器文件夹（需包含 tokenizer.json 与 tokenizer_config.json）"
+        case .modelNotLoaded:
+            return "本地语言模型尚未加载完成"
         }
     }
 }
@@ -73,8 +76,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     @Published var outputFeatureBindings: [MLFeatureBinding] = []
 
     private var loadedModel: MLModel?
-    @available(iOS 18.0, *)
-    private var llmModel: LanguageModel?
+    private var llmModelBox: AnyObject?
     private var hasLLMLoaded: Bool = false
     private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
 
@@ -128,9 +130,7 @@ final class ModelManager: ObservableObject, ModelManaging {
 
     func unloadModel() {
         loadedModel = nil
-        if #available(iOS 18.0, *) {
-            llmModel = nil
-        }
+        llmModelBox = nil
         hasLLMLoaded = false
         activeModelId = nil
         isLoaded = false
@@ -311,10 +311,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         guard isLoaded else {
             return false
         }
-        if #available(iOS 18.0, *) {
-            return llmModel != nil
-        }
-        return mappedInputBindingCount > 0 && mappedOutputBindingCount > 0
+        return llmModelBox != nil || (mappedInputBindingCount > 0 && mappedOutputBindingCount > 0)
     }
 
     // 根据 Core ML 描述判断是否为带 inputIds/logits 的自回归语言模型，避免把普通图像/分类模型交给 LLM 加载器。
@@ -352,8 +349,10 @@ final class ModelManager: ObservableObject, ModelManaging {
             guard isDirectory.boolValue else {
                 continue
             }
-            let tokenizerFile = candidate.appendingPathComponent("tokenizer.json")
-            if manager.fileExists(atPath: tokenizerFile.path) {
+            let tokenizerDataFile = candidate.appendingPathComponent("tokenizer.json")
+            let tokenizerConfigFile = candidate.appendingPathComponent("tokenizer_config.json")
+            if manager.fileExists(atPath: tokenizerDataFile.path),
+               manager.fileExists(atPath: tokenizerConfigFile.path) {
                 return candidate
             }
         }
@@ -414,7 +413,7 @@ final class ModelManager: ObservableObject, ModelManaging {
                 let tokenizer = try await AutoTokenizer.from(modelFolder: tokenizerURL)
                 let llm = LanguageModel(model: model, tokenizer: tokenizer)
                 await MainActor.run {
-                    self.llmModel = llm
+                    self.llmModelBox = llm
                     self.loadedModel = nil
                     self.hasLLMLoaded = true
                     self.isLoaded = true
@@ -677,7 +676,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         completion: @escaping (Result<ModelReply, Error>) -> Void
     ) {
         if #available(iOS 18.0, *) {
-            if llmModel != nil {
+            if llmModelBox != nil {
                 generateLLM(for: request, onFragment: onFragment, completion: completion)
                 return
             }
@@ -706,11 +705,12 @@ final class ModelManager: ObservableObject, ModelManaging {
             let prompt = request.composedPrompt()
             var emitted = ""
             do {
-                guard let llm = self.llmModel else {
-                    throw LocalModelError.missingTokenizerDirectory
+                guard let llm = self.llmModelBox as? LanguageModel else {
+                    throw LocalModelError.modelNotLoaded
                 }
                 var config = llm.defaultGenerationConfig
-                config.maxNewTokens = min(max(config.maxNewTokens, 128), 512)
+                // iPhone 13 Pro Max（A15、6GB 内存）限定输出长度，避免长生成占用过多内存与 KV 缓存。
+                config.maxNewTokens = min(max(config.maxNewTokens, 64), 256)
                 config.doSample = false
                 let fullText = try await llm.generate(config: config, prompt: prompt) { snapshot in
                     let previous = emitted
