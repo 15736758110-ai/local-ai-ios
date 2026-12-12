@@ -133,6 +133,15 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         return total
     }
 
+    // 全部模板占位符数量；供模板缺失参数汇总展示。
+    var totalPlaceholderKeyCount: Int {
+        var total = 0
+        for template in templates {
+            total += placeholderKeyCount(templateId: template.id)
+        }
+        return total
+    }
+
     // 把拼装结果写入本机工程目录，供代码编辑区与后续提交流程读取。
     @discardableResult
     func saveAssembledProject(projectName: String, content: String) -> URL? {
