@@ -3,6 +3,11 @@ import SwiftUI
 // 全局 App 入口（@main）。第一版骨架：挂载底部 4 Tab 根视图，注入各模块状态对象。
 @main
 struct LocalAIApp: App {
+    // 注入到根视图的管理器数量；供启动状态与依赖排查展示。
+    static var injectedManagerCount: Int {
+        return 9
+    }
+
     @StateObject private var settings = SettingsStore()
     @StateObject private var modelManager = ModelManager()
     @StateObject private var browserController = BrowserController()
