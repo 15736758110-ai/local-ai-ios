@@ -25,4 +25,9 @@ struct ModelReply: Identifiable {
     var browserActionCount: Int {
         return browserActions.count
     }
+
+    // 回复正文字符数；供对话上下文占用估算。
+    var textCharacterCount: Int {
+        return text.count
+    }
 }
