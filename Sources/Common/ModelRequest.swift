@@ -32,14 +32,27 @@ struct ModelRequest: Identifiable {
             var historyText: [String] = []
             for message in recentHistory {
                 let roleText = message.role == .user ? "用户" : "助手"
-                historyText.append("\(roleText)：\(message.content)")
+                let bodyText: String
+                if message.content.isEmpty {
+                    bodyText = message.codeBlocks.map { block in
+                        return block.title
+                    }.joined(separator: "、")
+                } else {
+                    bodyText = message.content
+                }
+                historyText.append("\(roleText)：\(bodyText)")
             }
             parts.append("历史对话：\n" + historyText.joined(separator: "\n"))
         }
 
         let limitedAttachments = Array(attachmentTexts.prefix(attachmentLimit))
         if !limitedAttachments.isEmpty {
-            parts.append("附件内容：\n" + limitedAttachments.joined(separator: "\n---\n"))
+            var attachmentLines: [String] = []
+            for text in limitedAttachments {
+                let preview = String(text.prefix(500))
+                attachmentLines.append(preview)
+            }
+            parts.append("附件内容：\n" + attachmentLines.joined(separator: "\n---\n"))
         }
 
         parts.append("当前问题：\n" + prompt)

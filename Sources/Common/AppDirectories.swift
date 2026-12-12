@@ -33,6 +33,10 @@ enum AppDirectories {
         folder("Media")
     }
 
+    static var exports: URL {
+        folder("Exports")
+    }
+
     static func folder(_ name: String) -> URL {
         let url = documents.appendingPathComponent(name, isDirectory: true)
         if !fileManager.fileExists(atPath: url.path) {
@@ -41,6 +45,7 @@ enum AppDirectories {
         return url
     }
 
+    // 读取文件体积；读不到时返回 0。
     static func fileSize(of url: URL) -> Int64 {
         guard let values = try? url.resourceValues(forKeys: [.fileSizeKey]) else {
             return 0
@@ -51,6 +56,7 @@ enum AppDirectories {
         return Int64(size)
     }
 
+    // 复制外部选择的文件到目标文件夹；重名时在文件名后追加序号避免覆盖。
     static func copyFile(from source: URL, to folder: URL) -> URL {
         let accessing = source.startAccessingSecurityScopedResource()
         defer {
@@ -80,6 +86,7 @@ enum AppDirectories {
         }
     }
 
+    // 列出文件夹内指定扩展名的文件（不递归子目录）。
     static func files(in folder: URL, extensions: [String]) -> [URL] {
         guard let contents = try? fileManager.contentsOfDirectory(
             at: folder,

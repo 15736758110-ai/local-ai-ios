@@ -85,7 +85,11 @@ struct SettingsView: View {
                 Section(LocalizedKey.versionTitle.text) {
                     Text("\(LocalizedKey.versionTitle.text)：\(appVersion)")
                     Text(LocalizedKey.updateUpToDate.text)
-                    Text("\(LocalizedKey.memoryStatus.text)：\(MemoryManager.shared.cachedTextCount)")
+                    Text("\(LocalizedKey.memoryStatus.text)：\(MemoryManager.shared.cachedTextCount) 条 · \(MemoryManager.shared.cachedTextCharacterCount) 字符")
+                }
+
+                Section(LocalizedKey.developerMode.text) {
+                    Toggle(LocalizedKey.developerMode.text, isOn: $settings.developerModeEnabled)
                 }
 
                 Section(LocalizedKey.buildStatus.text) {
@@ -139,6 +143,7 @@ struct SettingsView: View {
     }
 }
 
+// 构建历史记录列表：状态、分支、提交短号、日志摘要。
 struct BuildRecordsView: View {
     @EnvironmentObject var buildStatusManager: BuildStatusManager
 

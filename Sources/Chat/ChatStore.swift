@@ -2,6 +2,7 @@ import Foundation
 import Combine
 
 // 对话记录状态：消息列表持久化到本机 JSON；维护思考步骤、附件清单与待确认弹窗。
+// 模型推理与流式回答在后续版本接入；当前离线兜底回复只用于骨架演示，不联网、不购买 token。
 final class ChatStore: ObservableObject {
     static let pendingCommandKey = "pending_command"
 
@@ -14,6 +15,7 @@ final class ChatStore: ObservableObject {
     private let messageStore = JsonStore<ChatMessage>(fileName: "chat_messages")
     private let attachmentStore = JsonStore<FileAttachment>(fileName: "chat_attachments")
 
+    // 模型管理器由 App 入口注入；对话状态通过它发起推理请求。
     weak var modelManager: ModelManager?
     weak var browserController: BrowserController?
 
@@ -33,6 +35,7 @@ final class ChatStore: ObservableObject {
 
         startThinking(for: text)
 
+        prepareContextForNewRequest()
         let attachmentTexts = attachments.map { attachment in
             attachment.extractedText
         }
@@ -64,6 +67,7 @@ final class ChatStore: ObservableObject {
         }
     }
 
+    // 读取快捷指令 / Siri 唤起时传入的待处理指令；读取后清除队列。
     func consumePendingCommand() -> String? {
         guard let pending = UserDefaults.standard.string(forKey: Self.pendingCommandKey), !pending.isEmpty else {
             return nil
@@ -72,6 +76,7 @@ final class ChatStore: ObservableObject {
         return pending
     }
 
+    // 模型完整回复写入最后一条 assistant 消息；结构化代码块优先采用模型输出，缺失时再从围栏文本解析。
     func setAssistantReply(_ reply: ModelReply) {
         guard let index = messages.lastIndex(where: { $0.role == .assistant }) else {
             return
@@ -82,10 +87,12 @@ final class ChatStore: ObservableObject {
         persistMessages()
     }
 
+    // 兼容纯文本回复入口：先包成结构化回复再走同一落盘逻辑。
     func setAssistantReply(_ text: String) {
         setAssistantReply(ModelReply(text: text))
     }
 
+    // 流式片段追加到最后一条 assistant 消息；每次追加后重新解析代码围栏。
     func appendToLastAssistant(_ fragment: String) {
         guard let index = messages.lastIndex(where: { $0.role == .assistant }) else {
             return
@@ -105,6 +112,8 @@ final class ChatStore: ObservableObject {
         persistAttachments()
     }
 
+    // MARK: 思考步骤编排
+
     private func startThinking(for text: String) {
         thinkingSteps.removeAll()
         isReplying = true
@@ -123,6 +132,8 @@ final class ChatStore: ObservableObject {
         }
         isReplying = false
     }
+
+    // MARK: 附件
 
     func addAttachment(url: URL) {
         let text = TextFileParser.parse(url: url)
@@ -150,6 +161,7 @@ final class ChatStore: ObservableObject {
         persistAttachments()
     }
 
+    // 上下文精简：超长历史只保留最近若干轮，降低模型上下文占用；用完释放临时文本。
     func trimmedHistory(limit: Int = 12) -> [ChatMessage] {
         guard messages.count > limit else {
             return messages
@@ -158,10 +170,17 @@ final class ChatStore: ObservableObject {
         return Array(messages[start...])
     }
 
+    // 附件文本进入上下文前先清空已移除附件的临时缓存；避免旧文件文本继续占用内存。
     func releaseRemovedAttachmentCache() {
         for attachment in attachments {
             MemoryManager.shared.releaseTemporaryText(key: attachment.localPath)
         }
+    }
+
+    // 发起新一轮请求前，先释放上一轮浏览器正文缓存与已脱离列表的附件文本缓存。
+    func prepareContextForNewRequest() {
+        MemoryManager.shared.releaseTemporaryText(key: "pageText")
+        releaseRemovedAttachmentCache()
     }
 
     private func persistMessages() {

@@ -1,5 +1,7 @@
 import Foundation
 
+// 对话内发送的文件附件：第一版支持纯文本、代码、Markdown、JSON、CSV、TXT；
+// 读取文本后分段送入上下文，用完释放内存。PDF / Word / 图片 / 压缩包不在第一版范围。
 struct FileAttachment: Identifiable, Codable {
     let id: UUID
     var fileName: String
@@ -20,6 +22,7 @@ struct FileAttachment: Identifiable, Codable {
     }
 }
 
+// 文件解析器：读取沙盒内文本类文件，按扩展名识别编码；超大文本截断到上限，避免占用过多内存。
 enum TextFileParser {
     static let maxCharacters = 20_000
 
@@ -32,6 +35,11 @@ enum TextFileParser {
     static func canParse(url: URL) -> Bool {
         let ext = url.pathExtension.lowercased()
         return supportedExtensions.contains(ext)
+    }
+
+    // 附件文本字符数：供编辑页与上下文占用估算；空附件返回 0。
+    static func textCharacterCount(_ text: String) -> Int {
+        return text.count
     }
 
     static func parse(url: URL) -> String {
