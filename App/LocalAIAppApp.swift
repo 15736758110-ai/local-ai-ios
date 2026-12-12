@@ -45,6 +45,9 @@ struct LocalAIApp: App {
                 .onChange(of: settings.githubAccelerationEnabled) { enabled in
                     browserController.accelerationEnabled = enabled
                 }
+                .onChange(of: settings.developerModeEnabled) { _ in
+                    // 开发者模式开关只持久化偏好；后续调试入口按此开关显隐。
+                }
                 .environment(\.locale, settings.appLocale)
                 .preferredColorScheme(settings.colorScheme)
         }
