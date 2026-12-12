@@ -118,6 +118,15 @@ final class ModelManager: ObservableObject, ModelManaging {
         return installedModels.count - enabledModelCount
     }
 
+    // 本机模型文件总字节数；供模型目录存储占用汇总展示。
+    var totalModelByteCount: Int64 {
+        var total: Int64 = 0
+        for model in installedModels {
+            total += model.fileSizeBytes
+        }
+        return total
+    }
+
     func refreshModelList() {
         let files = AppDirectories.files(
             in: AppDirectories.models,
