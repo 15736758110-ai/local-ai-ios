@@ -268,7 +268,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
     var totalDownloadByteCount: Int64 {
         var total: Int64 = 0
         for task in tasks {
-            total += task.fileSizeBytes
+            total += max(0, task.fileSizeBytes)
         }
         return total
     }
@@ -376,12 +376,13 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             guard let index = self.tasks.firstIndex(where: { $0.id == uuid }) else {
                 return
             }
-            let progress = totalBytesExpectedToWrite > 0
+            let rawProgress = totalBytesExpectedToWrite > 0
                 ? Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
                 : 0
+            let progress = min(1, max(0, rawProgress))
             self.tasks[index].progress = progress
-            self.tasks[index].fileSizeBytes = totalBytesExpectedToWrite
-            self.tasks[index].speedBytesPerSecond = bytesWritten
+            self.tasks[index].fileSizeBytes = max(0, totalBytesExpectedToWrite)
+            self.tasks[index].speedBytesPerSecond = max(0, bytesWritten)
         }
     }
 

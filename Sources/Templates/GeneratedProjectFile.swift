@@ -17,7 +17,7 @@ struct GeneratedProjectFile: Identifiable, Codable {
         self.id = id
         self.relativePath = relativePath
         self.content = content
-        self.language = language
+        self.language = language.isEmpty ? "swift" : language
     }
 
     // 相对路径字符数；供生成工程文件清单占用估算。

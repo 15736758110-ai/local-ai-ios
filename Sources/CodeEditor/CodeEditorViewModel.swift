@@ -10,8 +10,8 @@ final class CodeEditorViewModel: ObservableObject {
 
     func load(code: String, fileName: String, language: String, localPath: String) {
         self.code = code
-        self.fileName = fileName
-        self.language = language
+        self.fileName = fileName.isEmpty ? "ContentView.swift" : fileName
+        self.language = language.isEmpty ? "swift" : language
         self.localPath = localPath
     }
 

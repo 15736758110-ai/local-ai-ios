@@ -17,7 +17,7 @@ struct FileAttachment: Identifiable, Codable {
         self.fileExtension = fileExtension
         self.localPath = localPath
         self.extractedText = extractedText
-        self.byteCount = byteCount
+        self.byteCount = max(0, byteCount)
         self.createdAt = createdAt
     }
 

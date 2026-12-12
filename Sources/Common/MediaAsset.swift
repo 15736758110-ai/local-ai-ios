@@ -23,9 +23,9 @@ struct MediaAsset: Identifiable, Codable {
         self.fileName = fileName
         self.assetType = assetType
         self.localPath = localPath
-        self.byteCount = byteCount
-        self.orderIndex = orderIndex
-        self.durationSeconds = durationSeconds
+        self.byteCount = max(0, byteCount)
+        self.orderIndex = max(0, orderIndex)
+        self.durationSeconds = max(0, durationSeconds)
         self.createdAt = createdAt
     }
 
@@ -59,7 +59,7 @@ struct MediaAsset: Identifiable, Codable {
     static func totalByteCount(in assets: [MediaAsset]) -> Int64 {
         var total: Int64 = 0
         for asset in assets {
-            total += asset.byteCount
+            total += max(0, asset.byteCount)
         }
         return total
     }
