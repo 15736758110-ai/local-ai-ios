@@ -22,6 +22,16 @@ struct ScriptInfo: Identifiable, Codable {
     var nameCharacterCount: Int {
         return name.count
     }
+
+    // 脚本源码字符数；供脚本条目上下文占用估算。
+    var sourceCharacterCount: Int {
+        return source.count
+    }
+
+    // 脚本本机路径字符数；供脚本条目元信息占用估算。
+    var sourcePathCharacterCount: Int {
+        return sourcePath.count
+    }
 }
 
 // 脚本管理协议：导入、启停、删除、列表刷新。
