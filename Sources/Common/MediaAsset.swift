@@ -50,6 +50,11 @@ struct MediaAsset: Identifiable, Codable {
         return localPath.count
     }
 
+    // 素材类型标识字符数；供媒体清单元信息占用估算。
+    var assetTypeRawValueCharacterCount: Int {
+        return assetType.rawValue.count
+    }
+
     // 媒体素材清单总字节数；供本地素材目录存储占用汇总展示。
     static func totalByteCount(in assets: [MediaAsset]) -> Int64 {
         var total: Int64 = 0

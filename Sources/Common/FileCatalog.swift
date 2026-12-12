@@ -37,6 +37,11 @@ struct CatalogEntry: Identifiable, Codable {
     var localPathCharacterCount: Int {
         return localPath.count
     }
+
+    // 分类标识字符数；供文件清单元信息占用估算。
+    var categoryRawValueCharacterCount: Int {
+        return category.rawValue.count
+    }
 }
 
 // 扫描各业务目录，汇总为统一文件清单；不递归系统目录，只覆盖沙盒内固定子文件夹。
@@ -96,7 +101,7 @@ enum FileCatalogScanner {
                 if let fileSize = values.fileSize {
                     size = Int64(fileSize)
                 }
-                if let date = values.contentModificationDate {
+                if let date = values.contentModificationDateKey {
                     modified = date
                 }
             }
