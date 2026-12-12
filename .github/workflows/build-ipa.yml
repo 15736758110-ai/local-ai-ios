@@ -5,8 +5,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 无签名归档 -> Payload 手动打包 IPA。
-# 不调用 xcodebuild -exportArchive，避免归档后再走签名/描述文件导出流程；产物为未签名 IPA。
+# Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 无签名编译 -> Payload 手动打包 IPA。
+# 不调用归档导出流程；产物为未签名 IPA。编译产物放入固定 DerivedData，便于后续增量缓存复用。
 on:
   push:
     branches: [ main, ci-check ]
@@ -46,17 +46,17 @@ jobs:
       - name: Generate Xcode Project
         run: xcodegen generate
 
-      - name: Build and Archive
+      - name: Build App
         env:
           COMPILER_INDEX_STORE_ENABLE: 'NO'
         run: |
           set -o pipefail
-          xcodebuild archive \
+          xcodebuild build \
             -project LocalAIApp.xcodeproj \
             -scheme LocalAIApp \
             -configuration Release \
             -destination generic/platform=iOS \
-            -archivePath build/LocalAIApp.xcarchive \
+            -derivedDataPath build/DerivedData \
             -quiet \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -65,7 +65,7 @@ jobs:
       - name: Package Unsigned IPA
         run: |
           set -euo pipefail
-          APP_PATH=$(find build/LocalAIApp.xcarchive/Products/Applications -maxdepth 1 -type d -name '*.app' | head -n 1)
+          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 2 -type d -name '*.app' | head -n 1)
           if [ -z "$APP_PATH" ]; then
             echo "未找到归档产物中的 .app"
             exit 1
