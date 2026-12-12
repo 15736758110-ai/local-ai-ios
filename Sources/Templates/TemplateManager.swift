@@ -77,21 +77,22 @@ final class TemplateManager: ObservableObject, TemplateManaging {
             return []
         }
         let text = (try? String(contentsOfFile: template.localPath, encoding: .utf8)) ?? ""
-        let pattern = "\\\\{\\\\{([^}]+)\\\\}\\\\}"
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return []
-        }
-        let range = NSRange(text.startIndex..., in: text)
         var keys: [String] = []
-        regex.enumerateMatches(in: text, range: range) { match, _, _ in
-            guard let match = match, match.numberOfRanges > 1 else { return }
-            let keyRange = Range(match.range(at: 1), in: text)
-            if let keyRange = keyRange {
-                let key = String(text[keyRange])
-                if !keys.contains(key) {
-                    keys.append(key)
-                }
+        var searchStart = text.startIndex
+
+        while true {
+            guard let openRange = text[searchStart...].range(of: "{{") else {
+                break
             }
+            let afterOpen = text.index(openRange.lowerBound, offsetBy: 2)
+            guard let closeRange = text[afterOpen...].range(of: "}}") else {
+                break
+            }
+            let key = String(text[afterOpen..<closeRange.lowerBound])
+            if !keys.contains(key) {
+                keys.append(key)
+            }
+            searchStart = text.index(after: closeRange.lowerBound)
         }
         return keys
     }
