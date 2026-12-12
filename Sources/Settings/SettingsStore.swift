@@ -67,4 +67,17 @@ final class SettingsStore: ObservableObject {
     var colorScheme: ColorScheme? {
         theme.colorScheme
     }
+
+    // 已开启的功能开关数量；供设置页状态角标展示。
+    var enabledFeatureCount: Int {
+        var count = 0
+        if useLocation { count += 1 }
+        if dailyNewsEnabled { count += 1 }
+        if notificationEnabled { count += 1 }
+        if completionSoundEnabled { count += 1 }
+        if backgroundRefreshEnabled { count += 1 }
+        if githubAccelerationEnabled { count += 1 }
+        if developerModeEnabled { count += 1 }
+        return count
+    }
 }
