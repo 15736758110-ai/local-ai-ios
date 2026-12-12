@@ -86,6 +86,16 @@ enum AppDirectories {
         }
     }
 
+    // 固定业务文件夹数量；供目录状态与存储占用排查展示。
+    static var fixedFolderCount: Int {
+        return 7
+    }
+
+    // 列出文件夹内指定扩展名的文件数量；不递归子目录。
+    static func fileCount(in folder: URL, extensions: [String]) -> Int {
+        return files(in: folder, extensions: extensions).count
+    }
+
     // 列出文件夹内指定扩展名的文件（不递归子目录）。
     static func files(in folder: URL, extensions: [String]) -> [URL] {
         guard let contents = try? fileManager.contentsOfDirectory(
