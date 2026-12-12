@@ -30,6 +30,16 @@ struct FileAttachment: Identifiable, Codable {
     var fileNameCharacterCount: Int {
         return fileName.count
     }
+
+    // 附件扩展名字符数；供附件元信息占用估算。
+    var fileExtensionCharacterCount: Int {
+        return fileExtension.count
+    }
+
+    // 附件本机路径字符数；供附件清单上下文占用估算。
+    var localPathCharacterCount: Int {
+        return localPath.count
+    }
 }
 
 // 文件解析器：读取沙盒内文本类文件，按扩展名识别编码；超大文本截断到上限，避免占用过多内存。
