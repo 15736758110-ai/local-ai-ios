@@ -97,7 +97,8 @@ enum FileCatalogScanner {
         for url in contents {
             var size: Int64 = 0
             var modified = Date()
-            if let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) {
+            if let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]) {
+                guard values.isRegularFile ?? true else { continue }
                 if let fileSize = values.fileSize {
                     size = Int64(fileSize)
                 }

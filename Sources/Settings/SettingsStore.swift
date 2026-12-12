@@ -57,12 +57,28 @@ final class SettingsStore: ObservableObject {
         useLocation = UserDefaults.standard.object(forKey: "useLocation") as? Bool ?? true
         dailyNewsEnabled = UserDefaults.standard.object(forKey: "dailyNewsEnabled") as? Bool ?? true
         reduceMotion = UserDefaults.standard.object(forKey: "reduceMotion") as? Bool ?? false
-        defaultDownloadDirectory = UserDefaults.standard.string(forKey: "downloadDirectory") ?? "Downloads"
+        let savedDirectory = UserDefaults.standard.string(forKey: "downloadDirectory") ?? "Downloads"
+        defaultDownloadDirectory = safeDirectory(savedDirectory)
         notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true
         completionSoundEnabled = UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true
         backgroundRefreshEnabled = UserDefaults.standard.object(forKey: "backgroundRefreshEnabled") as? Bool ?? true
         githubAccelerationEnabled = UserDefaults.standard.object(forKey: "githubAccelerationEnabled") as? Bool ?? true
         developerModeEnabled = UserDefaults.standard.object(forKey: "developerModeEnabled") as? Bool ?? false
+    }
+
+    // 下载目录只保留安全相对路径；非法目录回退到默认 Downloads。
+    private func safeDirectory(_ path: String) -> String {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("/"), !trimmed.contains("\\") else {
+            return "Downloads"
+        }
+        let components = trimmed.components(separatedBy: "/")
+        for component in components {
+            if component.isEmpty || component == "." || component == ".." {
+                return "Downloads"
+            }
+        }
+        return trimmed
     }
 
     var appLocale: Locale {

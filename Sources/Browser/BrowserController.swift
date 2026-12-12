@@ -48,6 +48,9 @@ final class BrowserController: ObservableObject {
         guard let url = URL(string: candidate) else {
             return
         }
+        guard let scheme = url.scheme, scheme == "http" || scheme == "https" else {
+            return
+        }
         currentURL = acceleratedURL(for: url)
         loadURL()
     }
@@ -264,8 +267,11 @@ final class BrowserController: ObservableObject {
         webView.evaluateJavaScript(script) { [weak self] result, _ in
             guard let array = result as? [[String: String]] else { return }
             var links: [PageLink] = []
+            var seenHrefs = Set<String>()
             for item in array {
                 guard let href = item["href"] else { continue }
+                if seenHrefs.contains(href) { continue }
+                seenHrefs.insert(href)
                 let title = item["title"] ?? ""
                 links.append(PageLink(title: title, href: href))
             }

@@ -70,7 +70,7 @@ enum AppDirectories {
             }
         }
 
-        let originalName = source.lastPathComponent
+        let originalName = source.lastPathComponent.isEmpty ? "imported-file" : source.lastPathComponent
         var destination = folder.appendingPathComponent(originalName)
         var index = 2
         while fileManager.fileExists(atPath: destination.path) {
