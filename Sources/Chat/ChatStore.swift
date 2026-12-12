@@ -161,6 +161,21 @@ final class ChatStore: ObservableObject {
         persistAttachments()
     }
 
+    // 消息数量；供对话分区角标与上下文占用估算。
+    var messageCount: Int {
+        return messages.count
+    }
+
+    // 附件数量；供对话分区角标展示。
+    var attachmentCount: Int {
+        return attachments.count
+    }
+
+    // 思考步骤数量；供思考进度状态展示。
+    var thinkingStepCount: Int {
+        return thinkingSteps.count
+    }
+
     // 上下文精简：超长历史只保留最近若干轮，降低模型上下文占用；用完释放临时文本。
     func trimmedHistory(limit: Int = 12) -> [ChatMessage] {
         guard messages.count > limit else {
