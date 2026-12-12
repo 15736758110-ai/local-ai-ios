@@ -28,9 +28,10 @@ struct ModelRequest: Identifiable {
         }
 
         let recentHistory = Array(history.suffix(historyLimit))
-        if !recentHistory.isEmpty {
+        let validHistory = recentHistory.filter { !$0.content.isEmpty || !$0.codeBlocks.isEmpty }
+        if !validHistory.isEmpty {
             var historyText: [String] = []
-            for message in recentHistory {
+            for message in validHistory {
                 let roleText = message.role == .user ? "用户" : "助手"
                 let bodyText: String
                 if message.content.isEmpty {
