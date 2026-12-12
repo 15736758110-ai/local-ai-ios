@@ -27,6 +27,11 @@ struct CatalogEntry: Identifiable, Codable {
         self.byteCount = byteCount
         self.modifiedAt = modifiedAt
     }
+
+    // 文件名字符数；供文件清单占用与状态排查估算。
+    var nameCharacterCount: Int {
+        return name.count
+    }
 }
 
 // 扫描各业务目录，汇总为统一文件清单；不递归系统目录，只覆盖沙盒内固定子文件夹。
@@ -47,6 +52,15 @@ enum FileCatalogScanner {
 
         entries.sort { $0.modifiedAt > $1.modifiedAt }
         return entries
+    }
+
+    // 文件清单总字节数；供本地存储占用汇总展示。
+    static func totalByteCount(in entries: [CatalogEntry]) -> Int64 {
+        var total: Int64 = 0
+        for entry in entries {
+            total += entry.byteCount
+        }
+        return total
     }
 
     // 按分类统计条目数量；供文件清单分区角标使用。
