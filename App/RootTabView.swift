@@ -2,8 +2,10 @@ import SwiftUI
 
 // 底部固定 4 Tab 根视图：对话、浏览器、模型/模板、设置/我的。
 struct RootTabView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var browserController: BrowserController
     @EnvironmentObject private var scriptManager: ScriptManager
+    @EnvironmentObject private var settings: SettingsStore
     @State private var selectedTab: Tab = .chat
     @Namespace private var tabNamespace
 
@@ -11,6 +13,7 @@ struct RootTabView: View {
     @State private var showBookmarks: Bool = false
     @State private var showBrowserScripts: Bool = false
     @State private var showScriptImporter: Bool = false
+    @State private var showBrowserSettings: Bool = false
 
     enum Tab: Hashable {
         case chat
@@ -44,12 +47,8 @@ struct RootTabView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [AppPalette.pageTop, AppPalette.pageBottom],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            AppPalette.pageGradient(for: colorScheme)
+                .ignoresSafeArea()
 
             switch selectedTab {
             case .chat:
@@ -91,6 +90,18 @@ struct RootTabView: View {
         }
         .sheet(isPresented: $showBrowserScripts) {
             BrowserScriptsSheet(scriptManager: scriptManager, showImporter: $showScriptImporter)
+        }
+        .sheet(isPresented: $showBrowserSettings) {
+            BrowserSettingsSheet(
+                controller: browserController,
+                scriptManager: scriptManager,
+                settings: settings,
+                showHistory: $showHistory,
+                showScripts: $showBrowserScripts
+            ) {
+                selectedTab = .settings
+                showBrowserSettings = false
+            }
         }
         .fileImporter(
             isPresented: $showScriptImporter,
@@ -152,30 +163,6 @@ struct RootTabView: View {
             }
 
             Button {
-                browserController.toggleBookmark()
-            } label: {
-                Image(systemName: browserController.isBookmarked ? "bookmark.fill" : "bookmark")
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 40)
-            }
-
-            Button {
-                showHistory = true
-            } label: {
-                Image(systemName: "clock")
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 40)
-            }
-
-            Button {
-                browserController.cycleBrowserTheme()
-            } label: {
-                Image(systemName: browserThemeIcon)
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 40)
-            }
-
-            Button {
                 browserController.toggleTranslation()
             } label: {
                 Group {
@@ -192,9 +179,9 @@ struct RootTabView: View {
             .disabled(browserController.isTranslating)
 
             Button {
-                showBrowserScripts = true
+                showBrowserSettings = true
             } label: {
-                Image(systemName: "curlybraces")
+                Image(systemName: "gear")
                     .font(.system(size: 18, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 40)
             }
@@ -204,17 +191,6 @@ struct RootTabView: View {
         .background(.ultraThinMaterial)
         .clipShape(Capsule())
         .padding(.horizontal, 20)
-    }
-
-    private var browserThemeIcon: String {
-        switch browserController.browserTheme {
-        case .system:
-            return "circle.lefthalf.fill"
-        case .light:
-            return "sun.max"
-        case .dark:
-            return "moon.fill"
-        }
     }
 
     private func toolbarButton(icon: String, disabled: Bool, action: @escaping () -> Void) -> some View {
@@ -320,6 +296,105 @@ private struct BrowserScriptsSheet: View {
             }
             .scrollContentBackground(.hidden)
             .navigationTitle(LocalizedKey.browserScripts.text)
+        }
+    }
+}
+
+// 浏览器设置：收纳书签、历史、主题、脚本入口，并跳转 App 设置中的下载镜像配置。
+private struct BrowserSettingsSheet: View {
+    @ObservedObject var controller: BrowserController
+    @ObservedObject var scriptManager: ScriptManager
+    @ObservedObject var settings: SettingsStore
+    @Binding var showHistory: Bool
+    @Binding var showScripts: Bool
+    let openAppSettings: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private var themeIcon: String {
+        switch controller.browserTheme {
+        case .system:
+            return "circle.lefthalf.fill"
+        case .light:
+            return "sun.max"
+        case .dark:
+            return "moon.fill"
+        }
+    }
+
+    private var themeName: String {
+        switch controller.browserTheme {
+        case .system:
+            return LocalizedKey.appearanceSystem.text
+        case .light:
+            return LocalizedKey.appearanceLight.text
+        case .dark:
+            return LocalizedKey.appearanceDark.text
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button {
+                        controller.toggleBookmark()
+                    } label: {
+                        AppRowView(
+                            icon: controller.isBookmarked ? "bookmark.fill" : "bookmark",
+                            title: LocalizedKey.browserBookmarks.text,
+                            subtitle: "\(controller.bookmarks.count)",
+                            showsChevron: true
+                        ) {}
+                    }
+                    Button {
+                        showHistory = true
+                        dismiss()
+                    } label: {
+                        AppRowView(
+                            icon: "clock",
+                            title: LocalizedKey.browserHistory.text,
+                            subtitle: "\(controller.history.count)",
+                            showsChevron: true
+                        ) {}
+                    }
+                    Button {
+                        showScripts = true
+                        dismiss()
+                    } label: {
+                        AppRowView(
+                            icon: "curlybraces",
+                            title: LocalizedKey.browserScripts.text,
+                            subtitle: "\(scriptManager.scripts.count)",
+                            showsChevron: true
+                        ) {}
+                    }
+                    Button {
+                        controller.cycleBrowserTheme()
+                    } label: {
+                        AppRowView(
+                            icon: themeIcon,
+                            title: LocalizedKey.appearance.text,
+                            subtitle: themeName,
+                            showsChevron: false
+                        ) {}
+                    }
+                }
+
+                Section {
+                    Button {
+                        openAppSettings()
+                    } label: {
+                        AppRowView(
+                            icon: "arrow.down.circle",
+                            title: LocalizedKey.downloadBehavior.text,
+                            subtitle: "\(settings.downloadMirrors.count)",
+                            showsChevron: true
+                        ) {}
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .navigationTitle(LocalizedKey.browserSettings.text)
         }
     }
 }

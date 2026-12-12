@@ -63,6 +63,16 @@
 "offline_model" = "Offline Model";
 "memory_status" = "Temporary Text Cache";
 "developer_mode" = "Developer Mode";
+"download_behavior" = "Download Behavior";
+"download_mirror_enabled" = "Enable Download Mirror Acceleration";
+"download_mirror_desc" = "Use the first enabled mirror prefix for GitHub repository, Raw, and release asset URLs. Mirror names and addresses are editable.";
+"mirror_name" = "Mirror Name";
+"mirror_url" = "Mirror Prefix URL";
+"add_mirror" = "Add Mirror";
+"browser_settings" = "Browser Settings";
+"appearance_system" = "System";
+"appearance_light" = "Light";
+"appearance_dark" = "Dark";
 "language" = "Language";
 "appearance" = "Appearance";
 "general" = "General";

@@ -1,8 +1,10 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 // 设置页：语言、主题、浏览器显示开关、定位、通知、脚本管理、下载目录、版本更新、构建状态。
 struct SettingsView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var scriptManager: ScriptManager
     @EnvironmentObject var locationManager: LocationManager
@@ -49,15 +51,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.05, green: 0.08, blue: 0.16),
-                        Color(red: 0.03, green: 0.12, blue: 0.28)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
+                AppPalette.pageGradient(for: colorScheme)
+                    .ignoresSafeArea()
 
                 Form {
                 Section(header: AppSectionTitle(text: LocalizedKey.language.text)) {
@@ -133,6 +128,42 @@ struct SettingsView: View {
 
                 Section(header: AppSectionTitle(text: LocalizedKey.githubAcceleration.text)) {
                     settingRow(title: .githubAcceleration, description: .githubAccelerationDesc, icon: "link", isOn: $settings.githubAccelerationEnabled)
+                }
+
+                Section(header: AppSectionTitle(text: LocalizedKey.downloadBehavior.text)) {
+                    settingRow(title: .downloadMirrorEnabled, description: .downloadMirrorDesc, icon: "arrow.down.circle", isOn: $settings.downloadMirrorEnabled)
+                    ForEach(Array(settings.downloadMirrors.enumerated()), id: \.element.id) { index, mirror in
+                        VStack(alignment: .leading, spacing: 8) {
+                            TextField(LocalizedKey.mirrorName.text, text: mirrorNameBinding(index))
+                                .textFieldStyle(.plain)
+                            TextField(LocalizedKey.mirrorURL.text, text: mirrorURLBinding(index))
+                                .textFieldStyle(.plain)
+                            HStack(spacing: 12) {
+                                Toggle("", isOn: mirrorEnabledBinding(index))
+                                    .labelsHidden()
+                                Button {
+                                    UIPasteboard.general.string = mirror.urlString
+                                } label: {
+                                    Text(LocalizedKey.copy.text)
+                                }
+                                Button(LocalizedKey.delete.text, role: .destructive) {
+                                    settings.removeMirror(id: mirror.id)
+                                }
+                            }
+                        }
+                        .listRowBackground(AppPalette.groupedCard)
+                    }
+                    Button {
+                        settings.addMirror()
+                    } label: {
+                        AppRowView(
+                            icon: "plus",
+                            title: LocalizedKey.addMirror.text,
+                            subtitle: "\(settings.downloadMirrors.count)",
+                            showsChevron: true
+                        ) {}
+                    }
+                    .listRowBackground(AppPalette.groupedCard)
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.versionTitle.text)) {
@@ -231,6 +262,36 @@ struct SettingsView: View {
                 .labelsHidden()
         }
         .listRowBackground(AppPalette.groupedCard)
+    }
+
+    private func mirrorNameBinding(_ index: Int) -> Binding<String> {
+        return Binding(
+            get: { settings.downloadMirrors[index].name },
+            set: { newValue in
+                let mirror = settings.downloadMirrors[index]
+                settings.updateMirror(id: mirror.id, name: newValue, urlString: mirror.urlString, enabled: mirror.enabled)
+            }
+        )
+    }
+
+    private func mirrorURLBinding(_ index: Int) -> Binding<String> {
+        return Binding(
+            get: { settings.downloadMirrors[index].urlString },
+            set: { newValue in
+                let mirror = settings.downloadMirrors[index]
+                settings.updateMirror(id: mirror.id, name: mirror.name, urlString: newValue, enabled: mirror.enabled)
+            }
+        )
+    }
+
+    private func mirrorEnabledBinding(_ index: Int) -> Binding<Bool> {
+        return Binding(
+            get: { settings.downloadMirrors[index].enabled },
+            set: { newValue in
+                let mirror = settings.downloadMirrors[index]
+                settings.updateMirror(id: mirror.id, name: mirror.name, urlString: mirror.urlString, enabled: newValue)
+            }
+        )
     }
 
     private func themeDisplayName(_ theme: AppTheme) -> String {

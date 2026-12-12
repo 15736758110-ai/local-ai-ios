@@ -91,6 +91,15 @@ protocol DownloadManaging: ObservableObject {
 final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDelegate {
     @Published var tasks: [DownloadTask] = []
 
+    var mirrorEnabled: Bool = false
+    var mirrorPrefixes: [String] = []
+
+    private static let mirrorHosts: Set<String> = [
+        "github.com",
+        "raw.githubusercontent.com",
+        "objects.githubusercontent.com",
+        "codeload.github.com"
+    ]
     private var backgroundTasks: [UUID: URLSessionDownloadTask] = [:]
     private var taskIdentifierMap: [Int: UUID] = [:]
     private var resumeDataMap: [UUID: Data] = [:]
@@ -107,7 +116,8 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
     }
 
     func enqueue(sourceURL: String, fileName: String, directory: String) {
-        guard let url = URL(string: sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+        let resolvedSourceURL = mirroredDownloadURL(sourceURL)
+        guard let url = URL(string: resolvedSourceURL) else {
             return
         }
         guard isValidHTTPURL(url) else {
@@ -156,7 +166,8 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard let record = tasks.first(where: { $0.id == id }) else {
             return
         }
-        guard let url = URL(string: record.sourceURL), isValidHTTPURL(url) else {
+        let resolvedSourceURL = mirroredDownloadURL(record.sourceURL)
+        guard let url = URL(string: resolvedSourceURL), isValidHTTPURL(url) else {
             return
         }
         let resumeData = resumeDataMap[id]
@@ -179,7 +190,8 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard record.status == .failed || record.status == .cancelled else {
             return
         }
-        guard let url = URL(string: record.sourceURL), isValidHTTPURL(url) else {
+        let resolvedSourceURL = mirroredDownloadURL(record.sourceURL)
+        guard let url = URL(string: resolvedSourceURL), isValidHTTPURL(url) else {
             return
         }
         resumeDataMap[id] = nil
@@ -467,6 +479,20 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             .replacingOccurrences(of: "\\", with: "-")
         result = result.trimmingCharacters(in: .whitespacesAndNewlines)
         return result.isEmpty ? cleanedFallback : result
+    }
+
+    private func mirroredDownloadURL(_ source: String) -> String {
+        guard mirrorEnabled, let prefix = mirrorPrefixes.first, !prefix.isEmpty else {
+            return source
+        }
+        let trimmedSource = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let original = URL(string: trimmedSource),
+              let host = original.host,
+              DownloadManager.mirrorHosts.contains(host) else {
+            return source
+        }
+        let base = prefix.hasSuffix("/") ? prefix : prefix + "/"
+        return base + original.absoluteString
     }
 
     // 下载地址必须是 http/https，且不能缺少主机名。

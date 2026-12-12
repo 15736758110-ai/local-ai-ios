@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 // 对话页：DeepSeek / 豆包风格单列聊天气泡；底部输入框 + 语音按钮 + 附件按钮 + 发送按钮。
 struct ChatView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var modelManager: ModelManager
     @EnvironmentObject var browserController: BrowserController
     @EnvironmentObject var templateManager: TemplateManager
@@ -60,12 +61,8 @@ struct ChatView: View {
                 inputBar
             }
             .background(
-                LinearGradient(
-                    colors: [AppPalette.pageTop, AppPalette.pageBottom],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
+                AppPalette.pageGradient(for: colorScheme)
+                    .ignoresSafeArea()
             )
             .navigationTitle(LocalizedKey.tabChat.text)
             .navigationBarTitleDisplayMode(.inline)

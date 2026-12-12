@@ -27,6 +27,7 @@ final class BrowserController: ObservableObject {
     var downloadManager: DownloadManager?
     var lastActionSummary: String = ""
     var accelerationEnabled: Bool = true
+    var mirrorPrefixes: [String] = []
     private var webView: WKWebView?
     private var progressObserver: NSKeyValueObservation?
     private var translationMap: [String: String] = [:]
@@ -48,6 +49,7 @@ final class BrowserController: ObservableObject {
             self.pageProgress = min(max(observed.estimatedProgress, 0), 1)
         }
         applyEnabledScripts()
+        applyBrowserTheme()
     }
 
     func stopLoading() {
@@ -94,8 +96,8 @@ final class BrowserController: ObservableObject {
         return true
     }
 
-    // GitHub 加速映射：只在开关开启且原始域名属于 github.com / raw.githubusercontent.com 时替换；
-    // 其余站点保持原始地址。镜像域名后续可按实际可用性调整。
+    // GitHub 加速映射：只在开关开启且原始域名属于 GitHub 相关域名时替换；
+    // 其余站点保持原始地址。镜像前缀来自设置页保存的启用条目。
     private func acceleratedURL(for url: URL) -> URL {
         guard accelerationEnabled else {
             return url
@@ -103,19 +105,27 @@ final class BrowserController: ObservableObject {
         guard let host = url.host else {
             return url
         }
-        if host == "github.com" {
-            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            components?.host = "gh-proxy.com"
-            components?.path = "/https://github.com" + url.path
-            return components?.url ?? url
-        }
-        if host == "raw.githubusercontent.com" {
-            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            components?.host = "gh-proxy.com"
-            components?.path = "/https://raw.githubusercontent.com" + url.path
-            return components?.url ?? url
+        if host == "github.com" || host == "raw.githubusercontent.com" {
+            return mirroredURL(for: url, originalHost: host) ?? url
         }
         return url
+    }
+
+    private func mirroredURL(for url: URL, originalHost: String) -> URL? {
+        guard let mirrorPrefix = mirrorPrefixes.first,
+              let mirrorURL = URL(string: mirrorPrefix),
+              let mirrorHost = mirrorURL.host else {
+            var fallback = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            fallback?.host = "gh-proxy.com"
+            fallback?.path = "/https://" + originalHost + url.path
+            return fallback?.url
+        }
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.host = mirrorHost
+        let mirrorPath = mirrorURL.path
+        let separator = mirrorPath.isEmpty || mirrorPath.hasSuffix("/") ? "" : "/"
+        components?.path = mirrorPath + separator + "https://" + originalHost + url.path
+        return components?.url
     }
 
     func goBack() {
@@ -815,6 +825,17 @@ enum BrowserTheme: String, CaseIterable, Identifiable {
 
     var id: String {
         return rawValue
+    }
+
+    init(appTheme: AppTheme) {
+        switch appTheme {
+        case .system:
+            self = .system
+        case .light:
+            self = .light
+        case .dark:
+            self = .dark
+        }
     }
 
     static let lightCss = """

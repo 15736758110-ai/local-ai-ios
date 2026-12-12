@@ -36,6 +36,11 @@ struct LocalAIApp: App {
                 .onAppear {
                     browserController.downloadManager = downloadManager
                     browserController.accelerationEnabled = settings.githubAccelerationEnabled
+                    browserController.mirrorPrefixes = settings.enabledMirrorURLs
+                    browserController.browserTheme = BrowserTheme(appTheme: settings.theme)
+                    browserController.applyBrowserTheme()
+                    downloadManager.mirrorEnabled = settings.downloadMirrorEnabled
+                    downloadManager.mirrorPrefixes = settings.enabledMirrorURLs
                     let notificationEnabled = settings.notificationEnabled && settings.dailyNewsEnabled
                     notificationScheduler.requestAuthorization(enabled: notificationEnabled)
                     notificationScheduler.scheduleDailySummary(enabled: notificationEnabled)
@@ -52,6 +57,17 @@ struct LocalAIApp: App {
                 }
                 .onChange(of: settings.githubAccelerationEnabled) { enabled in
                     browserController.accelerationEnabled = enabled
+                }
+                .onChange(of: settings.theme) { theme in
+                    browserController.browserTheme = BrowserTheme(appTheme: theme)
+                    browserController.applyBrowserTheme()
+                }
+                .onChange(of: settings.downloadMirrorEnabled) { enabled in
+                    downloadManager.mirrorEnabled = enabled
+                }
+                .onChange(of: settings.downloadMirrors) { _ in
+                    browserController.mirrorPrefixes = settings.enabledMirrorURLs
+                    downloadManager.mirrorPrefixes = settings.enabledMirrorURLs
                 }
                 .onChange(of: settings.developerModeEnabled) { _ in
                     // 开发者模式开关只持久化偏好；后续调试入口按此开关显隐。

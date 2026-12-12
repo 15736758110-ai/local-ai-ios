@@ -25,6 +25,7 @@ struct BrowserView: UIViewRepresentable {
         uiView.scrollView.backgroundColor = .systemBackground
         uiView.underPageBackgroundColor = .systemBackground
         uiView.isOpaque = false
+        controller.applyBrowserTheme()
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
@@ -63,6 +64,7 @@ struct BrowserView: UIViewRepresentable {
 }
 
 struct BrowserContainerView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var controller: BrowserController
     @EnvironmentObject var scriptManager: ScriptManager
     @State private var address: String = ""
@@ -104,12 +106,8 @@ struct BrowserContainerView: View {
                 BrowserView()
             }
             .background(
-                LinearGradient(
-                    colors: [AppPalette.pageTop, AppPalette.pageBottom],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
+                AppPalette.pageGradient(for: colorScheme)
+                    .ignoresSafeArea()
             )
             .navigationTitle(controller.pageTitle.isEmpty ? LocalizedKey.tabBrowser.text : controller.pageTitle)
             .navigationBarTitleDisplayMode(.inline)

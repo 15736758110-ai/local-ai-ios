@@ -33,6 +33,18 @@ struct AppPalette {
     static let accent = Color.accentColor
     static let danger = Color(uiColor: .systemRed)
     static let iconBackground = Color(red: 0.08, green: 0.24, blue: 0.46)
-    static let pageTop = Color(red: 0.02, green: 0.03, blue: 0.07)
-    static let pageBottom = Color(red: 0.03, green: 0.14, blue: 0.32)
+    static let pageTopDark = Color(red: 0.02, green: 0.03, blue: 0.07)
+    static let pageBottomDark = Color(red: 0.03, green: 0.14, blue: 0.32)
+    static let pageTopLight = Color(red: 0.95, green: 0.97, blue: 1.0)
+    static let pageBottomLight = Color(red: 0.88, green: 0.93, blue: 1.0)
+
+    static func pageGradient(for scheme: ColorScheme) -> LinearGradient {
+        let top = scheme == .dark ? pageTopDark : pageTopLight
+        let bottom = scheme == .dark ? pageBottomDark : pageBottomLight
+        return LinearGradient(
+            colors: [top, bottom],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
 }

@@ -87,8 +87,18 @@ enum LocalizedKey: String {
     case backgroundRefreshDesc = "background_refresh_desc"
     case githubAccelerationDesc = "github_acceleration_desc"
     case developerModeDesc = "developer_mode_desc"
+    case downloadBehavior = "download_behavior"
+    case downloadMirrorEnabled = "download_mirror_enabled"
+    case downloadMirrorDesc = "download_mirror_desc"
+    case mirrorName = "mirror_name"
+    case mirrorURL = "mirror_url"
+    case addMirror = "add_mirror"
     case languageDesc = "language_desc"
     case appearanceDesc = "appearance_desc"
+    case browserSettings = "browser_settings"
+    case appearanceSystem = "appearance_system"
+    case appearanceLight = "appearance_light"
+    case appearanceDark = "appearance_dark"
 
     // 当前界面语言；设置页切换后写入，视图由 SettingsStore 的 ObservableObject 驱动刷新。
     static var currentLanguage: AppLanguage = .zh
@@ -184,8 +194,18 @@ enum LocalizedKey: String {
         "background_refresh_desc": "后台刷新网页缓存和临时文本状态。",
         "github_acceleration_desc": "通过备用镜像加速 GitHub 与 raw 文件访问；镜像不可用时可关闭。",
         "developer_mode_desc": "开发者调试入口，目前为预留开关。",
+        "download_behavior": "下载器行为",
+        "download_mirror_enabled": "启用下载镜像加速",
+        "download_mirror_desc": "对 GitHub 仓库、Raw 和 Release 资源地址使用首个启用的镜像前缀；镜像名称和地址可编辑。",
+        "mirror_name": "镜像名称",
+        "mirror_url": "镜像前缀地址",
+        "add_mirror": "新增镜像",
         "language_desc": "切换界面显示语言，设置后保持不变。",
-        "appearance_desc": "选择浅色、深色外观，或跟随系统主题。"
+        "appearance_desc": "选择浅色、深色外观，或跟随系统主题。",
+        "browser_settings": "浏览器设置",
+        "appearance_system": "跟随系统",
+        "appearance_light": "浅色",
+        "appearance_dark": "深色"
     ]
 
     private static let enStrings: [String: String] = [
@@ -274,8 +294,18 @@ enum LocalizedKey: String {
         "background_refresh_desc": "Refresh web cache and temporary text state in the background.",
         "github_acceleration_desc": "Speed up GitHub and raw file access through a mirror; turn it off if the mirror fails.",
         "developer_mode_desc": "Developer debugging entry; this switch is currently reserved.",
+        "download_behavior": "Download Behavior",
+        "download_mirror_enabled": "Enable Download Mirror Acceleration",
+        "download_mirror_desc": "Use the first enabled mirror prefix for GitHub repository, Raw, and release asset URLs. Mirror names and addresses are editable.",
+        "mirror_name": "Mirror Name",
+        "mirror_url": "Mirror Prefix URL",
+        "add_mirror": "Add Mirror",
         "language_desc": "Switch the interface language; the choice stays saved.",
-        "appearance_desc": "Choose light, dark, or the system appearance."
+        "appearance_desc": "Choose light, dark, or the system appearance.",
+        "browser_settings": "Browser Settings",
+        "appearance_system": "System",
+        "appearance_light": "Light",
+        "appearance_dark": "Dark"
     ]
 }
 

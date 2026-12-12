@@ -63,6 +63,16 @@
 "offline_model" = "离线模型";
 "memory_status" = "临时文本缓存";
 "developer_mode" = "开发者模式";
+"download_behavior" = "下载器行为";
+"download_mirror_enabled" = "启用下载镜像加速";
+"download_mirror_desc" = "对 GitHub 仓库、Raw 和 Release 资源地址使用首个启用的镜像前缀；镜像名称和地址可编辑。";
+"mirror_name" = "镜像名称";
+"mirror_url" = "镜像前缀地址";
+"add_mirror" = "新增镜像";
+"browser_settings" = "浏览器设置";
+"appearance_system" = "跟随系统";
+"appearance_light" = "浅色";
+"appearance_dark" = "深色";
 "language" = "语言";
 "appearance" = "外观";
 "general" = "通用";
