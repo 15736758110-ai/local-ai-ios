@@ -80,4 +80,14 @@ final class SettingsStore: ObservableObject {
         if developerModeEnabled { count += 1 }
         return count
     }
+
+    // 设置页功能开关总数；供开关状态比例展示。
+    var totalFeatureCount: Int {
+        return 7
+    }
+
+    // 已关闭的功能开关数量；供设置页状态角标展示。
+    var disabledFeatureCount: Int {
+        return totalFeatureCount - enabledFeatureCount
+    }
 }
