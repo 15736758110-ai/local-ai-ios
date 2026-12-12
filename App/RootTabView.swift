@@ -11,6 +11,11 @@ struct RootTabView: View {
         case settings
     }
 
+    // 底部 Tab 固定数量；供界面状态与无障碍朗读展示。
+    static var tabCount: Int {
+        return 4
+    }
+
     // 当前选中 Tab 的本地化标题；供导航栏与无障碍朗读使用。
     var selectedTabTitle: String {
         switch selectedTab {
