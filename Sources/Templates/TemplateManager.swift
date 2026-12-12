@@ -277,7 +277,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         return saveAssembledProject(projectName: projectName, files: [file])
     }
 
-    // 模板未提供首页或 App 入口时，补入最小 SwiftUI 骨架文件，避免生成工程缺少入口。
+    // 模板未提供首页、App 入口或 Info.plist 时，补入最小骨架文件，避免生成工程缺少入口与包元信息。
     private func defaultProjectFiles(files: [GeneratedProjectFile]) -> [GeneratedProjectFile] {
         var result = files
         if !result.contains(where: { $0.relativePath == "ContentView.swift" }) {
@@ -295,6 +295,15 @@ final class TemplateManager: ObservableObject, TemplateManaging {
                     relativePath: "App/LocalGeneratedApp.swift",
                     content: defaultAppEntrySource(),
                     language: "swift"
+                )
+            )
+        }
+        if !result.contains(where: { $0.relativePath == "Resources/Info.plist" }) {
+            result.append(
+                GeneratedProjectFile(
+                    relativePath: "Resources/Info.plist",
+                    content: defaultInfoPlistSource(),
+                    language: "plist"
                 )
             )
         }
@@ -328,7 +337,31 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         """
     }
 
-    // 生成子工程的 XcodeGen 配置骨架；入口文件、资源引用和完整工程文件仍需后续补齐。
+    private func defaultInfoPlistSource() -> String {
+        return """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <plist version="1.0">
+        <dict>
+            <key>CFBundleDisplayName</key>
+            <string>Local App</string>
+            <key>CFBundleIdentifier</key>
+            <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+            <key>CFBundleExecutable</key>
+            <string>$(EXECUTABLE_NAME)</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.0.0</string>
+            <key>CFBundleVersion</key>
+            <string>1</string>
+            <key>UILaunchScreen</key>
+            <dict/>
+        </dict>
+        </plist>
+        """
+    }
+
+    // 生成子工程的 XcodeGen 配置骨架；入口文件、包元信息和资源引用仍需后续按具体模板补齐。
     private func projectConfigurationContent(projectName: String) -> String {
         let targetName = projectTargetName(from: projectName)
         let bundleIdentifier = "com.localaiapp." + targetName.lowercased()
@@ -348,6 +381,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
             settings:
               base:
                 SWIFT_VERSION: "5.0"
+                INFOPLIST_FILE: Resources/Info.plist
                 CODE_SIGNING_ALLOWED: "NO"
         """
     }

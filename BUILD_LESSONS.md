@@ -316,3 +316,10 @@
 - 类初始化器内先把 UserDefaults 读取结果存入局部常量，再赋值 `@Published` 属性和静态状态；不在全部存储属性初始化前读取 `self.属性`。
 - Core ML 枚举分支必须对照 Apple 当前 SDK 文档；当前可用标量/结构类型为 `string`、`int64`、`double`、`multiArray`、`dictionary`、`image`、`sequence`、`state`、`invalid`，并保留 `@unknown default`；不猜测 `bool` 等不存在成员。
 - 提交前完成本地静态检查：本地化键枚举与中英文字典一致、括号平衡、类型无重复、无 Swift 5.7 简写；真实编译结果仍以 macOS Actions 的 Build and Archive 日志为准。
+
+## 2026-12-13 第一百四十四批：补齐模板子工程 Info.plist 包元信息
+
+- 模板生成工程缺少首页或 App 入口时，继续补入最小 SwiftUI 骨架；本轮新增 `Resources/Info.plist` 默认文件，并在生成的 XcodeGen 配置中通过 `INFOPLIST_FILE` 指向该文件。
+- Info.plist 使用 `$(PRODUCT_BUNDLE_IDENTIFIER)`、`$(EXECUTABLE_NAME)` 等工程变量，不硬编码可执行文件名；包类型为 `APPL`，包含启动屏空字典和版本号占位。
+- 本次只改动模板生成器的字符串文件清单；主工程 `project.yml`、工作流 runner、签名、XcodeGen、Swift 版本和最低 iOS 版本保持成功基线不变。
+- 后续模板工程仍未生成完整 `.xcodeproj`、资源引用或可在本机直接打开的独立 Xcode 工程；这些属于下一批次待验证项。
