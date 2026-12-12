@@ -21,8 +21,14 @@ struct ChatMessage: Identifiable, Codable {
         self.codeBlocks = codeBlocks
         self.createdAt = createdAt
     }
+
+    // 消息携带的代码块数量；供列表角标与上下文占用估算。
+    var codeBlockCount: Int {
+        return codeBlocks.count
+    }
 }
 
+// 代码块：卡片化展示，代码区支持复制 / 剪切 / 粘贴 / 手动编辑。
 struct CodeBlock: Identifiable, Codable {
     let id: UUID
     var language: String
