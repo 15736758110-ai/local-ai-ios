@@ -6,7 +6,7 @@ concurrency:
   cancel-in-progress: true
 
 # Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 无签名归档 -> Payload 手动打包 IPA。
-# 不调用 xcodebuild -exportArchive，避免归档后再走签名/描述文件导出流程；第一版产物为未签名 IPA。
+# 不调用 xcodebuild -exportArchive，避免归档后再走签名/描述文件导出流程；产物为未签名 IPA。
 on:
   push:
     branches: [ main ]
@@ -15,26 +15,30 @@ on:
 jobs:
   build:
     runs-on: macos-15-intel
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app
+      - name: Verify Xcode
+        run: xcodebuild -version
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      # macOS runner 镜像已预装 XcodeGen，缺失时才联网安装，省 1-2 分钟。
+      - name: Ensure XcodeGen
+        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
 
       - name: Generate Xcode Project
         run: xcodegen generate
 
       - name: Build and Archive
         run: |
+          set -o pipefail
           xcodebuild archive \
             -project LocalAIApp.xcodeproj \
             -scheme LocalAIApp \
             -configuration Release \
             -archivePath build/LocalAIApp.xcarchive \
+            -quiet \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_IDENTITY=""
@@ -58,3 +62,4 @@ jobs:
         with:
           name: LocalAIApp-IPA
           path: build/ipa/*.ipa
+          retention-days: 7
