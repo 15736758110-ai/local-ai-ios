@@ -81,9 +81,16 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard let url = URL(string: sourceURL) else {
             return
         }
+        guard let scheme = url.scheme, scheme == "http" || scheme == "https" else {
+            return
+        }
+        guard isSafeRelativePath(directory) else {
+            return
+        }
+        let safeName = safeFileName(fileName, fallback: url.lastPathComponent.isEmpty ? "downloaded-file" : url.lastPathComponent)
         let task = DownloadTask(
             id: UUID(),
-            fileName: fileName,
+            fileName: safeName,
             sourceURL: sourceURL,
             savedDirectory: directory,
             progress: 0,
@@ -341,10 +348,8 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         } else {
             directory = AppDirectories.root.appendingPathComponent(savedDirectory)
         }
-        var fileName = tasks[index].fileName
-        if fileName.isEmpty {
-            fileName = downloadTask.response?.suggestedFilename ?? "downloaded-file"
-        }
+        let suggestedName = downloadTask.response?.suggestedFilename ?? "downloaded-file"
+        var fileName = safeFileName(tasks[index].fileName, fallback: suggestedName)
         let destination = directory.appendingPathComponent(fileName)
         AppDirectories.removeFile(at: destination)
         try? FileManager.default.moveItem(at: location, to: destination)
@@ -420,6 +425,32 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             return
         }
         tasks[index].failureReason = reason
+    }
+
+    // 下载文件名去掉路径分隔符；为空时回退到备用文件名，避免下载任务写到目录外。
+    private func safeFileName(_ name: String, fallback: String) -> String {
+        let cleanedFallback = fallback
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: "\\", with: "-")
+        var result = name
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: "\\", with: "-")
+        result = result.trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.isEmpty ? cleanedFallback : result
+    }
+
+    // 下载目录只允许安全相对路径；禁止绝对路径、反斜杠、当前目录和上级目录跳转。
+    private func isSafeRelativePath(_ path: String) -> Bool {
+        if path.isEmpty || path.hasPrefix("/") || path.contains("\\") {
+            return false
+        }
+        let components = path.components(separatedBy: "/")
+        for component in components {
+            if component.isEmpty || component == "." || component == ".." {
+                return false
+            }
+        }
+        return true
     }
 
     private func persist() {
