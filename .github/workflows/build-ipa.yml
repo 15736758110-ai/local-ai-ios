@@ -47,12 +47,15 @@ jobs:
         run: xcodegen generate
 
       - name: Build and Archive
+        env:
+          COMPILER_INDEX_STORE_ENABLE: 'NO'
         run: |
           set -o pipefail
           xcodebuild archive \
             -project LocalAIApp.xcodeproj \
             -scheme LocalAIApp \
             -configuration Release \
+            -destination generic/platform=iOS \
             -archivePath build/LocalAIApp.xcarchive \
             -quiet \
             CODE_SIGNING_ALLOWED=NO \

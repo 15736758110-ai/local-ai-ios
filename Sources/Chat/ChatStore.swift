@@ -200,7 +200,7 @@ final class ChatStore: ObservableObject {
     var totalAttachmentByteCount: Int64 {
         var total: Int64 = 0
         for attachment in attachments {
-            total += attachment.byteCount
+            total += max(0, attachment.byteCount)
         }
         return total
     }
@@ -342,10 +342,11 @@ final class ChatStore: ObservableObject {
 
     // 上下文精简：超长历史只保留最近若干轮，降低模型上下文占用；用完释放临时文本。
     func trimmedHistory(limit: Int = 12) -> [ChatMessage] {
-        guard messages.count > limit else {
+        let safeLimit = max(0, limit)
+        guard messages.count > safeLimit else {
             return messages
         }
-        let start = messages.count - limit
+        let start = messages.count - safeLimit
         return Array(messages[start...])
     }
 
