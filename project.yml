@@ -11,9 +11,10 @@ targets:
     sources:
       - App
       - Sources
-    resources:
-      - Resources/Assets.xcassets
-      - Localizable
+      - path: Resources/Assets.xcassets
+        buildPhase: resources
+      - path: Localizable
+        buildPhase: resources
     settings:
       base:
         SWIFT_VERSION: "5.0"

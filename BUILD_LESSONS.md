@@ -407,6 +407,13 @@
 - 设置行使用左侧标题/说明、右侧开关的标准分组列表结构；不把说明文字堆进开关标题，避免标题过长或字号混乱。
 - 预防规则：新增设置文案必须同时补 `LocalizedKey` 枚举、中文表和英文表；开关说明只描述当前已接通行为，预留功能需明确标注为预留。
 
+## 2026-12-13 第一百七十二批：AppIcon 资源未进入 IPA 修复
+
+- Actions 运行 `49018132402`（#210，提交 `c727bc1`，台账-only）成功；缓存恢复 3.34 秒，Build and Archive 53.90 秒，IPA 工件上传 1.56 秒。
+- 检查 #209 IPA：`.app` 内只有 `Info.plist`、可执行文件和 `PkgInfo`，不存在 `Assets.car`、AppIcon 图片或 `Localizable.strings`。根因是 `project.yml` 顶层 `resources:` 不是 XcodeGen Target 支持的键；XcodeGen 只解析 `sources:`，资源目录被忽略，iOS 找不到图标后回退为白色占位图标。
+- 修复：把 `Resources/Assets.xcassets` 与 `Localizable` 移入 `sources:`，并显式标记 `buildPhase: resources`；AppIcon 替换为 1024×1024 深蓝渐变、白色 AI 对话气泡与星芒图标。
+- 预防规则：改动工程资源后，必须下载 IPA 解压核对 `.app` 内存在 `Assets.car` 和本地化 strings；编译成功不等于资源已经打包进 Bundle。
+
 ## 2026-12-13 第一百五十二批运行 188 编译失败修复
 
 - 运行编号：`49009906051`，提交 `b185425`，Build and Archive 退出码 65；作业结论为 `failure`，不是并发取消。
