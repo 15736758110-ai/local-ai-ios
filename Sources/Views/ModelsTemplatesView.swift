@@ -327,7 +327,7 @@ struct ModelsTemplatesView: View {
                 AppPalette.pageGradient(for: colorScheme)
                     .ignoresSafeArea()
             )
-            .padding(.bottom, 88)
+            .padding(.bottom, 72)
             .navigationTitle(LocalizedKey.tabModels.text)
             .navigationBarTitleDisplayMode(.inline)
             .fileImporter(

@@ -66,13 +66,13 @@ struct RootTabView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
+            VStack(spacing: 4) {
                 if selectedTab == .browser {
                     browserToolbar
                 }
                 dock
             }
-            .padding(.bottom, 10)
+            .padding(.bottom, 6)
         }
         .sheet(isPresented: $showHistory) {
             BrowserRecordListView(
@@ -136,22 +136,22 @@ struct RootTabView: View {
                             Capsule()
                                 .fill(AppPalette.cardBackground)
                                 .matchedGeometryEffect(id: "activeTab", in: tabNamespace)
-                                .padding(6)
+                                .padding(5)
                         }
                         Image(systemName: item.icon)
                             .font(.title3)
                             .foregroundColor(selectedTab == item.tab ? AppPalette.primaryText : AppPalette.secondaryText)
                             .scaleEffect(selectedTab == item.tab ? 1.08 : 1.0)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54)
+                    .frame(maxWidth: .infinity, minHeight: 46, maxHeight: 46)
                 }
                 .accessibilityLabel(item.title.text)
             }
         }
-        .padding(8)
+        .padding(6)
         .background(AppPalette.secondaryBackground)
         .clipShape(Capsule())
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
     }
 
     private var browserToolbar: some View {

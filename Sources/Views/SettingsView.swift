@@ -252,7 +252,7 @@ struct SettingsView: View {
                     locationManager.requestLocation()
                 }
             }
-            .padding(.bottom, 88)
+            .padding(.bottom, 72)
         }
     }
 

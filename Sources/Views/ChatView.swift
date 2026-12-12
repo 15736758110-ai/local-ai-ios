@@ -73,6 +73,7 @@ struct ChatView: View {
             VStack(spacing: 0) {
                 ScrollView {
                     LazyVStack(spacing: 12) {
+                        modelStatusRow
                         if !chat.thinkingSteps.isEmpty {
                             ThinkingStepsView(steps: chat.thinkingSteps)
                         }
@@ -91,9 +92,8 @@ struct ChatView: View {
                 }
 
                 inputBar
-                modelStatusRow
             }
-            .padding(.bottom, 88)
+            .padding(.bottom, 72)
             .background(
                 AppPalette.pageGradient(for: colorScheme)
                     .ignoresSafeArea()
@@ -162,7 +162,7 @@ struct ChatView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
     }
 
     private var inputBar: some View {
@@ -174,8 +174,8 @@ struct ChatView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, 4)
-        .padding(.bottom, 10)
+        .padding(.top, 2)
+        .padding(.bottom, 6)
     }
 
     private var textInputRow: some View {
