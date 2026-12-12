@@ -74,7 +74,6 @@ struct ChatView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
             Button {
-                // 语音按钮：聚焦输入框，唤起输入法自带语音识别；App 不自带语音引擎、不接外部语音服务。
                 inputFocused = true
             } label: {
                 Image(systemName: "mic")
@@ -127,7 +126,6 @@ struct ChatView: View {
     }
 }
 
-// 思考步骤分区展示：步骤标题、说明与状态图标。
 struct ThinkingStepsView: View {
     let steps: [ThinkingStep]
 
@@ -178,6 +176,11 @@ struct MessageBubble: View {
             .padding(12)
             .background(AppPalette.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 12))
+            .contextMenu {
+                Button(LocalizedKey.copy.text) {
+                    UIPasteboard.general.string = message.content
+                }
+            }
             if message.role == .assistant { Spacer() }
         }
     }
@@ -203,10 +206,14 @@ struct CodeCardView: View {
         .padding(10)
         .background(AppPalette.secondaryBackground)
         .clipShape(RoundedRectangle(cornerRadius: 10))
+        .contextMenu {
+            Button(LocalizedKey.copy.text) {
+                UIPasteboard.general.string = block.code
+            }
+        }
     }
 }
 
-// 已发送附件清单：文件名、体积；可单独移除。
 struct AttachmentStrip: View {
     let attachments: [FileAttachment]
     let remove: (UUID) -> Void

@@ -23,7 +23,6 @@ struct ChatMessage: Identifiable, Codable {
     }
 }
 
-// 代码块：卡片化展示，代码区支持复制 / 剪切 / 粘贴 / 手动编辑。
 struct CodeBlock: Identifiable, Codable {
     let id: UUID
     var language: String
@@ -53,6 +52,7 @@ struct BrowserAction: Identifiable, Codable {
         case clickLink
         case downloadFile
         case finish
+        case submitForm
     }
 
     init(id: UUID = UUID(), type: ActionType, url: String? = nil, extractTarget: String? = nil, shouldDownload: Bool = false) {

@@ -118,6 +118,10 @@ final class BrowserController: ObservableObject {
             if let selector = action.extractTarget {
                 evaluateClick(selector: selector)
             }
+        case .submitForm:
+            if let selector = action.extractTarget {
+                evaluateSubmit(selector: selector)
+            }
         case .downloadFile:
             if let url = action.url {
                 let name = URL(string: url)?.lastPathComponent ?? "download"
@@ -161,6 +165,8 @@ final class BrowserController: ObservableObject {
             return "已提取页面正文"
         case .clickLink:
             return "已触发页面元素点击"
+        case .submitForm:
+            return "已提交页面表单"
         case .downloadFile:
             guard let url = action.url else { return "已加入下载任务" }
             return "已加入下载：\(url)"
@@ -252,6 +258,12 @@ final class BrowserController: ObservableObject {
     private func evaluateClick(selector: String) {
         guard let webView = webView else { return }
         let script = "document.querySelector(\(selector))?.click()"
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    private func evaluateSubmit(selector: String) {
+        guard let webView = webView else { return }
+        let script = "document.querySelector(\(selector))?.submit()"
         webView.evaluateJavaScript(script, completionHandler: nil)
     }
 }
