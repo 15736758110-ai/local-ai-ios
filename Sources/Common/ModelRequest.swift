@@ -19,6 +19,21 @@ struct ModelRequest: Identifiable {
         self.createdAt = createdAt
     }
 
+    // 历史消息数量；供请求上下文占用估算。
+    var historyCount: Int {
+        return history.count
+    }
+
+    // 附件文本数量；供请求上下文占用估算。
+    var attachmentCount: Int {
+        return attachmentTexts.count
+    }
+
+    // 当前问题字符数；供请求上下文占用估算。
+    var promptCharacterCount: Int {
+        return prompt.count
+    }
+
     // 合并上下文，避免把超长历史全部送入模型；只保留最近对话和附件摘要。
     func composedPrompt(historyLimit: Int = 12, attachmentLimit: Int = 3) -> String {
         var parts: [String] = []
