@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 
+// 对话记录状态：消息列表持久化到本机 JSON；维护思考步骤、附件清单与待确认弹窗。
 final class ChatStore: ObservableObject {
     static let pendingCommandKey = "pending_command"
 
@@ -141,6 +142,10 @@ final class ChatStore: ObservableObject {
     }
 
     func removeAttachment(id: UUID) {
+        guard let attachment = attachments.first(where: { $0.id == id }) else {
+            return
+        }
+        MemoryManager.shared.releaseTemporaryText(key: attachment.localPath)
         attachments.removeAll { $0.id == id }
         persistAttachments()
     }
@@ -151,6 +156,12 @@ final class ChatStore: ObservableObject {
         }
         let start = messages.count - limit
         return Array(messages[start...])
+    }
+
+    func releaseRemovedAttachmentCache() {
+        for attachment in attachments {
+            MemoryManager.shared.releaseTemporaryText(key: attachment.localPath)
+        }
     }
 
     private func persistMessages() {

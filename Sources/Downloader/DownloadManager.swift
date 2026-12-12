@@ -152,6 +152,8 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         if !record.localPath.isEmpty {
             AppDirectories.removeFile(at: URL(fileURLWithPath: record.localPath))
         }
+        resumeDataMap[id] = nil
+        backgroundTasks[id] = nil
         tasks.removeAll { $0.id == id }
         persist()
     }

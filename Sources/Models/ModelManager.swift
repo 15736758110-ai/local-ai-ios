@@ -2,6 +2,7 @@ import Foundation
 import CoreML
 import Combine
 
+// Core ML 模型描述（本机已安装模型文件）。
 struct MLModelInfo: Identifiable, Codable {
     let id: String
     var name: String
@@ -12,6 +13,7 @@ struct MLModelInfo: Identifiable, Codable {
     var isEnabled: Bool
 }
 
+// 模型管理协议：加载 / 卸载 / 切换；第一版预留推理请求入口。只驻留当前模型，不用即释放，控制 RAM。
 protocol ModelManaging: ObservableObject {
     var installedModels: [MLModelInfo] { get }
     var activeModelId: String? { get }
@@ -25,6 +27,8 @@ protocol ModelManaging: ObservableObject {
     func reply(for request: ModelRequest, completion: @escaping (Result<ModelReply, Error>) -> Void)
 }
 
+// 模型管理实现：扫描本机模型目录、导入文件、保存列表元数据；
+// 加载时尝试用 MLModel(contentsOf:) 载入编译产物；推理接口在后续版本接入，当前只维护生命周期与内存驻留策略。
 final class ModelManager: ObservableObject, ModelManaging {
     @Published var installedModels: [MLModelInfo] = []
     @Published var activeModelId: String?
@@ -108,10 +112,18 @@ final class ModelManager: ObservableObject, ModelManaging {
         store.save(result)
     }
 
+    // 最小推理入口：当前模型未接通真实 Core ML 输出时，返回结构化兜底回复。
+    // 真实模型适配时，在这里把 ModelRequest 转成模型输入、执行 prediction、再解析输出为 ModelReply。
     func reply(for request: ModelRequest, completion: @escaping (Result<ModelReply, Error>) -> Void) {
         BackgroundQueue.run { () -> ModelReply in
             let composed = request.composedPrompt()
-            let replyText = "已收到本轮问题：\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。\n\n组装后的上下文长度：\(composed.count) 字符。"
+            let replyText: String
+            if let loaded = loadedModel {
+                _ = loaded
+                replyText = "模型已加载；当前骨架尚未接通 prediction 输入输出适配。\n\n当前问题：\(request.prompt)\n\n上下文长度：\(composed.count) 字符。"
+            } else {
+                replyText = "已收到本轮问题：\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。\n\n组装后的上下文长度：\(composed.count) 字符。"
+            }
             return ModelReply(text: replyText, codeBlocks: [], browserActions: [])
         } completion: { completedResult in
             completion(completedResult)
