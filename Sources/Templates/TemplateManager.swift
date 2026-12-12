@@ -71,6 +71,12 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         return keys
     }
 
+    // 拼装结果字符数；供模板预览与代码编辑页占用估算。
+    func assembledCharacterCount(projectName: String, templateId: String, parameters: [String: String]) -> Int {
+        let result = assemble(projectName: projectName, templateId: templateId, parameters: parameters)
+        return result.count
+    }
+
     // 把拼装结果写入本机工程目录，供代码编辑区与后续提交流程读取。
     @discardableResult
     func saveAssembledProject(projectName: String, content: String) -> URL? {
