@@ -69,6 +69,8 @@ struct ModelRequest: Identifiable {
 
     // 合并上下文，避免把超长历史全部送入模型；只保留最近对话和附件摘要。
     func composedPrompt(historyLimit: Int = 12, attachmentLimit: Int = 3) -> String {
+        let safeHistoryLimit = max(0, historyLimit)
+        let safeAttachmentLimit = max(0, attachmentLimit)
         var parts: [String] = []
 
         if !browserContext.isEmpty {
@@ -83,7 +85,7 @@ struct ModelRequest: Identifiable {
             parts.append("本机生成工程：\n\(projectContext)")
         }
 
-        let recentHistory = Array(history.suffix(historyLimit))
+        let recentHistory = Array(history.suffix(safeHistoryLimit))
         let validHistory = recentHistory.filter { !$0.content.isEmpty || !$0.codeBlocks.isEmpty }
         if !validHistory.isEmpty {
             var historyText: [String] = []
@@ -102,7 +104,8 @@ struct ModelRequest: Identifiable {
             parts.append("历史对话：\n" + historyText.joined(separator: "\n"))
         }
 
-        let limitedAttachments = Array(attachmentTexts.prefix(attachmentLimit))
+        let nonEmptyAttachments = attachmentTexts.filter { !$0.isEmpty }
+        let limitedAttachments = Array(nonEmptyAttachments.prefix(safeAttachmentLimit))
         if !limitedAttachments.isEmpty {
             var attachmentLines: [String] = []
             for text in limitedAttachments {

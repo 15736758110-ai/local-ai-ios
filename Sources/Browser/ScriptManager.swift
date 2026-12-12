@@ -54,6 +54,10 @@ final class ScriptManager: ObservableObject, ScriptManaging {
     }
 
     func importScript(fileURL: URL) {
+        let extensionName = fileURL.pathExtension.lowercased()
+        guard extensionName == "js" else {
+            return
+        }
         _ = AppDirectories.copyFile(from: fileURL, to: AppDirectories.scripts)
         refreshScriptList()
     }
