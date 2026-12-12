@@ -262,6 +262,16 @@ final class BrowserController: ObservableObject {
         return pageTitle.count
     }
 
+    // 当前地址字符数；无地址返回 0；供浏览器上下文占用估算。
+    var currentURLCharacterCount: Int {
+        return currentURL?.absoluteString.count ?? 0
+    }
+
+    // 最近动作摘要字符数；供浏览器动作结果上下文占用估算。
+    var lastActionSummaryCharacterCount: Int {
+        return lastActionSummary.count
+    }
+
     // 已提取链接标题总字符数；供浏览器链接清单上下文占用估算。
     var totalLinkTitleCharacterCount: Int {
         var total = 0
