@@ -84,8 +84,9 @@ jobs:
           zip -qr LocalAIApp.ipa Payload
 
       - name: Upload IPA Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: LocalAIApp-IPA
-          path: build/ipa/*.ipa
+          name: LocalAIApp.ipa
+          path: build/ipa/LocalAIApp.ipa
+          archive: false
           retention-days: 7
