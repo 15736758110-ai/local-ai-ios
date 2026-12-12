@@ -16,6 +16,7 @@ struct ChatView: View {
     @State private var showAttachmentImporter: Bool = false
     // 语音展示态：App 不自带录音引擎，此状态只在“按住说话”外观与键盘输入外观之间切换。
     @State private var voiceMode: Bool = true
+    @State private var voicePressing: Bool = false
     @FocusState private var inputFocused: Bool
 
     // 当前对话消息数量；供对话页状态角标展示。
@@ -76,7 +77,7 @@ struct ChatView: View {
             }
             .fileImporter(
                 isPresented: $showAttachmentImporter,
-                allowedContentTypes: [.fileURL],
+                allowedContentTypes: [.fileURL, .image],
                 allowsMultipleSelection: true
             ) { result in
                 handleAttachmentImport(result: result)
@@ -115,53 +116,56 @@ struct ChatView: View {
     }
 
     private var voiceInputBar: some View {
-        HStack(spacing: 12) {
-            Button {
-                showAttachmentImporter = true
-            } label: {
-                Image(systemName: "camera")
-                    .frame(width: 40, height: 40)
-            }
-
-            Button {
-                switchToTextInput()
-            } label: {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: voicePressing ? "mic.fill" : "mic")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(voicePressing ? AppPalette.accent : AppPalette.secondaryText)
                 Text(LocalizedKey.holdToTalk.text)
+                    .font(.body)
                     .foregroundColor(AppPalette.secondaryText)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                Spacer()
             }
+            .frame(minHeight: 44)
+            .padding(.horizontal, 14)
+            .background(voicePressing ? AppPalette.accent.opacity(0.12) : AppPalette.secondaryBackground)
+            .clipShape(Capsule())
+            .contentShape(Rectangle())
+            .onLongPressGesture(
+                minimumDuration: 0.25,
+                maximumDistance: .infinity,
+                pressing: { pressing in
+                    voicePressing = pressing
+                    if !pressing {
+                        switchToTextInput()
+                    }
+                },
+                perform: {}
+            )
 
             Button {
                 switchToTextInput()
             } label: {
-                ZStack {
-                    Circle()
-                        .strokeBorder(Color.primary, lineWidth: 1.5)
-                    Image(systemName: "square.grid.3x3")
-                        .font(.subheadline)
-                }
-                .frame(width: 40, height: 40)
+                Image(systemName: "keyboard")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(AppPalette.secondaryBackground))
             }
 
             Button {
                 showAttachmentImporter = true
             } label: {
-                ZStack {
-                    Circle()
-                        .strokeBorder(Color.primary, lineWidth: 1.5)
-                    Image(systemName: "plus")
-                        .font(.headline)
-                }
-                .frame(width: 40, height: 40)
+                Image(systemName: "plus")
+                    .font(.system(size: 19, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(AppPalette.secondaryBackground))
             }
         }
         .padding(.horizontal, 8)
-        .background(AppPalette.secondaryBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private func switchToTextInput() {
+        voicePressing = false
         voiceMode = false
         inputFocused = true
     }
