@@ -134,13 +134,13 @@ struct RootTabView: View {
                     ZStack {
                         if selectedTab == item.tab {
                             Capsule()
-                                .fill(Color(.secondarySystemBackground))
+                                .fill(AppPalette.cardBackground)
                                 .matchedGeometryEffect(id: "activeTab", in: tabNamespace)
                                 .padding(6)
                         }
                         Image(systemName: item.icon)
                             .font(.title3)
-                            .foregroundColor(selectedTab == item.tab ? Color.primary : Color.secondary)
+                            .foregroundColor(selectedTab == item.tab ? AppPalette.primaryText : AppPalette.secondaryText)
                             .scaleEffect(selectedTab == item.tab ? 1.08 : 1.0)
                     }
                     .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54)
@@ -149,7 +149,7 @@ struct RootTabView: View {
             }
         }
         .padding(8)
-        .background(.ultraThinMaterial)
+        .background(AppPalette.secondaryBackground)
         .clipShape(Capsule())
         .padding(.horizontal, 20)
     }
@@ -192,7 +192,7 @@ struct RootTabView: View {
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 6)
-        .background(.ultraThinMaterial)
+        .background(AppPalette.secondaryBackground)
         .clipShape(Capsule())
         .padding(.horizontal, 20)
     }
