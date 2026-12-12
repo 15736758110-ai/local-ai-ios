@@ -22,6 +22,7 @@ struct LocalAIApp: App {
     var body: some Scene {
         WindowGroup {
             RootTabView()
+                .id(settings.appLanguage.rawValue)
                 .environmentObject(settings)
                 .environmentObject(modelManager)
                 .environmentObject(browserController)
