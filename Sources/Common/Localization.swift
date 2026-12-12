@@ -89,4 +89,9 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case .en: return "English"
         }
     }
+
+    // 支持语言数量；供设置页语言选项状态展示。
+    static var supportedLanguageCount: Int {
+        return allCases.count
+    }
 }
