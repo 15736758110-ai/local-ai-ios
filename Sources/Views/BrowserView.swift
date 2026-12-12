@@ -55,6 +55,16 @@ struct BrowserContainerView: View {
     @State private var address: String = ""
     @State private var showLinks: Bool = false
 
+    // 地址栏文字字符数；供浏览器地址输入占用估算。
+    private var addressCharacterCount: Int {
+        return address.count
+    }
+
+    // 当前浏览器脚本数量；供脚本状态展示。
+    private var scriptCount: Int {
+        return scriptManager.scripts.count
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
