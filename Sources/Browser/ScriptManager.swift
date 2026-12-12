@@ -92,6 +92,11 @@ final class ScriptManager: ObservableObject, ScriptManaging {
         return info.source.count
     }
 
+    // 全部脚本数量；供脚本分区角标展示。
+    var totalScriptCount: Int {
+        return scripts.count
+    }
+
     // 已启用脚本数量；供脚本分区角标展示。
     var enabledScriptCount: Int {
         var count = 0

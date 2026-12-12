@@ -178,6 +178,11 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         return record.failureReason
     }
 
+    // 全部下载任务数量；供下载分区角标展示。
+    var totalTaskCount: Int {
+        return tasks.count
+    }
+
     // 已完成任务数量；供下载分区角标展示。
     var completedTaskCount: Int {
         var count = 0

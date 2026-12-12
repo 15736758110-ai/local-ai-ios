@@ -108,6 +108,11 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         return placeholderKeys(templateId: templateId).count
     }
 
+    // 全部模板数量；供模板分区角标展示。
+    var totalTemplateCount: Int {
+        return templates.count
+    }
+
     // 本机模板文件总字节数；供模板目录存储占用汇总展示。
     var totalTemplateByteCount: Int64 {
         var total: Int64 = 0

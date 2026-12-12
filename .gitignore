@@ -1,0 +1,10 @@
+# 构建产物与临时目录
+build/
+build-artifact/
+*.ipa
+*.zip
+.DS_Store
+
+# 本地规划表格，不纳入源码仓库
+*.csv
+*.xlsx

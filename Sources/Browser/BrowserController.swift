@@ -236,6 +236,11 @@ final class BrowserController: ObservableObject {
         scripts[index].isEnabled.toggle()
     }
 
+    // 全部脚本数量；供浏览器脚本状态角标展示。
+    var totalScriptCount: Int {
+        return scripts.count
+    }
+
     // 已启用脚本数量；供浏览器脚本状态角标展示。
     var enabledScriptCount: Int {
         var count = 0
