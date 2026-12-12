@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ChatView: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var modelManager: ModelManager
+    @EnvironmentObject var remoteStore: RemoteModelStore
     @EnvironmentObject var browserController: BrowserController
     @EnvironmentObject var templateManager: TemplateManager
     @StateObject private var chat: ChatStore
@@ -36,6 +37,24 @@ struct ChatView: View {
         return inputText.count
     }
 
+    private var activeLocalModel: MLModelInfo? {
+        return modelManager.installedModels.first { $0.id == modelManager.activeModelId }
+    }
+
+    private var isRemoteModelActive: Bool {
+        return remoteStore.enabled && remoteStore.isConfigured
+    }
+
+    private var currentModelName: String {
+        if isRemoteModelActive {
+            return remoteStore.modelName
+        }
+        if let model = activeLocalModel {
+            return model.name
+        }
+        return LocalizedKey.noSelectedModel.text
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -58,6 +77,7 @@ struct ChatView: View {
                     .padding(.horizontal)
                 }
 
+                modelStatusRow
                 inputBar
             }
             .background(
@@ -109,6 +129,28 @@ struct ChatView: View {
         }
     }
 
+    private var modelStatusRow: some View {
+        HStack(spacing: 6) {
+            Image(systemName: isRemoteModelActive ? "wifi" : "cpu")
+                .font(.caption)
+                .foregroundColor(AppPalette.secondaryText)
+            Text(LocalizedKey.chatModelStatus.text)
+                .font(.caption)
+                .foregroundColor(AppPalette.secondaryText)
+            Text(currentModelName)
+                .font(.caption)
+                .foregroundColor(AppPalette.primaryText)
+                .lineLimit(1)
+            Spacer()
+            if chat.isReplying {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+    }
+
     private var inputBar: some View {
         VStack(spacing: 8) {
             if voiceMode {
@@ -119,7 +161,7 @@ struct ChatView: View {
         }
         .padding(.horizontal, 10)
         .padding(.top, 8)
-        .padding(.bottom, 6)
+        .padding(.bottom, 14)
         .background(.ultraThinMaterial)
     }
 

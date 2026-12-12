@@ -75,6 +75,8 @@ enum LocalizedKey: String {
     case remoteConnecting = "remote_connecting"
     case remoteConnected = "remote_connected"
     case remoteFailed = "remote_failed"
+    case chatModelStatus = "chat_model_status"
+    case noSelectedModel = "no_selected_model"
     case memoryStatus = "memory_status"
     case developerMode = "developer_mode"
     case language = "language"
@@ -191,6 +193,8 @@ enum LocalizedKey: String {
         "remote_connecting": "连接中…",
         "remote_connected": "连接成功",
         "remote_failed": "连接失败",
+        "chat_model_status": "当前模型",
+        "no_selected_model": "未选择模型",
         "memory_status": "临时文本缓存",
         "developer_mode": "开发者模式",
         "language": "语言",
@@ -300,6 +304,8 @@ enum LocalizedKey: String {
         "remote_connecting": "Connecting…",
         "remote_connected": "Connected",
         "remote_failed": "Connection Failed",
+        "chat_model_status": "Current Model",
+        "no_selected_model": "No Model Selected",
         "memory_status": "Temporary Text Cache",
         "developer_mode": "Developer Mode",
         "language": "Language",
