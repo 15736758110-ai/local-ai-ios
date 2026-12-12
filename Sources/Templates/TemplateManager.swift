@@ -13,6 +13,21 @@ struct TemplateInfo: Identifiable, Codable {
     var nameCharacterCount: Int {
         return name.count
     }
+
+    // 模板版本字符数；供模板清单元信息占用估算。
+    var versionCharacterCount: Int {
+        return version.count
+    }
+
+    // 模板文件名字符数；供模板清单元信息占用估算。
+    var fileNameCharacterCount: Int {
+        return fileName.count
+    }
+
+    // 模板本机路径字符数；供模板清单上下文占用估算。
+    var localPathCharacterCount: Int {
+        return localPath.count
+    }
 }
 
 // 模板管理协议：下载、导入、拼装、列表刷新。
