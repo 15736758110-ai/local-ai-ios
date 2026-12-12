@@ -35,6 +35,11 @@ final class CodeEditorViewModel: ObservableObject {
         return code.count
     }
 
+    // 编辑文件名字符数；供代码编辑页状态与占用估算。
+    var fileNameCharacterCount: Int {
+        return fileName.count
+    }
+
     // 把编辑结果写回本机工程文件；保存失败时返回 nil，界面保留当前编辑内容。
     @discardableResult
     func save() -> URL? {
