@@ -176,6 +176,20 @@ final class ChatStore: ObservableObject {
         return thinkingSteps.count
     }
 
+    // 待确认弹窗选项数量；无弹窗返回 0。
+    var pendingPromptOptionCount: Int {
+        return pendingPrompt?.optionCount ?? 0
+    }
+
+    // 全部消息正文总字符数；供对话上下文占用估算。
+    var totalMessageCharacterCount: Int {
+        var total = 0
+        for message in messages {
+            total += message.contentCharacterCount
+        }
+        return total
+    }
+
     // 上下文精简：超长历史只保留最近若干轮，降低模型上下文占用；用完释放临时文本。
     func trimmedHistory(limit: Int = 12) -> [ChatMessage] {
         guard messages.count > limit else {
