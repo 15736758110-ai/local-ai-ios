@@ -32,6 +32,17 @@ final class MemoryManager {
         return value
     }
 
+    // 临时文本总字符数：供低内存排查估算文本缓存占用；不计模型对象与媒体文件本体。
+    var cachedTextCharacterCount: Int {
+        lock.lock()
+        var total = 0
+        for (_, value) in temporaryTexts {
+            total += value.count
+        }
+        lock.unlock()
+        return total
+    }
+
     func releaseTemporaryText(key: String) {
         lock.lock()
         temporaryTexts.removeValue(forKey: key)
@@ -56,15 +67,13 @@ final class MemoryManager {
         return count
     }
 
-    // 临时文本总字符数：供低内存排查估算文本缓存占用；不计模型对象与媒体文件本体。
-    var cachedTextCharacterCount: Int {
-        lock.lock()
-        var total = 0
-        for (_, value) in temporaryTexts {
-            total += value.count
+    // 单条临时文本平均字符数；供缓存规模排查估算。
+    var averageCachedTextLength: Int {
+        let count = cachedTextCount
+        guard count > 0 else {
+            return 0
         }
-        lock.unlock()
-        return total
+        return cachedTextCharacterCount / count
     }
 
     @objc private func handleLowMemory(_ notification: Notification) {
