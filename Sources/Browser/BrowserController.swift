@@ -15,6 +15,7 @@ final class BrowserController: ObservableObject {
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
     @Published var isTranslated: Bool = false
+    @Published var isTranslating: Bool = false
     @Published var history: [BrowserRecord] = []
     @Published var bookmarks: [BrowserRecord] = []
     @Published var browserTheme: BrowserTheme = .system
@@ -249,6 +250,7 @@ final class BrowserController: ObservableObject {
         translationRequestID += 1
         translationMap.removeAll()
         isTranslated = false
+        isTranslating = false
     }
 
     // 批量执行模型下发的浏览器动作；按顺序导航、提取、点击或下载，并记录执行摘要供下一轮模型上下文使用。
@@ -554,9 +556,9 @@ final class BrowserController: ObservableObject {
         return total
     }
 
-    // 翻译按钮：采集页面文本节点，通过网络翻译接口替换为中文；关闭时恢复原始文本。
+    // 翻译按钮：遍历页面全部文本节点、链接文字、按钮文字与输入框提示；关闭时恢复原文。
     func toggleTranslation() {
-        guard let webView = webView else { return }
+        guard let webView = webView, !isTranslating else { return }
         translationRequestID += 1
         let requestID = translationRequestID
 
@@ -564,11 +566,24 @@ final class BrowserController: ObservableObject {
             isTranslated = false
             let restoreScript = """
             (function() {
-                var nodes = Array.prototype.slice.call(document.body.querySelectorAll('[data-original-text]'));
-                nodes.forEach(function(node) {
-                    if (node.dataset.originalText) {
-                        node.innerText = node.dataset.originalText;
+                var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+                while (walker.nextNode()) {
+                    var node = walker.currentNode;
+                    if (node.__originalText != null) {
+                        node.textContent = node.__originalText;
                     }
+                }
+
+                var attrNames = ['placeholder', 'title', 'aria-label'];
+                var elements = Array.prototype.slice.call(document.body.querySelectorAll('[' + attrNames.join('],[') + ']'));
+                elements.forEach(function(element) {
+                    attrNames.forEach(function(name) {
+                        var originalKey = 'original' + name.charAt(0).toUpperCase() + name.slice(1);
+                        if (element.dataset[originalKey] != null) {
+                            element.setAttribute(name, element.dataset[originalKey]);
+                            delete element.dataset[originalKey];
+                        }
+                    });
                 });
             })();
             """
@@ -576,36 +591,54 @@ final class BrowserController: ObservableObject {
             return
         }
 
-        isTranslated = true
+        isTranslating = true
         let collectScript = """
         (function() {
-            var nodes = Array.prototype.slice.call(document.body.querySelectorAll('h1,h2,h3,p,li,td,th,label'));
-            var originals = [];
-            nodes.forEach(function(node) {
-                if (node.dataset.originalText == null) {
-                    node.dataset.originalText = node.innerText;
+            var items = [];
+            function addItem(kind, value) {
+                var text = (value || '').trim();
+                var key = kind + ':' + text;
+                if (text && items.indexOf(key) === -1) {
+                    items.push(key);
                 }
-                var text = (node.dataset.originalText || '').trim();
-                if (text && originals.indexOf(text) === -1) {
-                    originals.push(text);
+            }
+
+            var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+            while (walker.nextNode()) {
+                var node = walker.currentNode;
+                if (node.__originalText == null) {
+                    node.__originalText = node.textContent || '';
                 }
+                addItem('text', node.__originalText);
+            }
+
+            var attrNames = ['placeholder', 'title', 'aria-label'];
+            var elements = Array.prototype.slice.call(document.body.querySelectorAll('[' + attrNames.join('],[') + ']'));
+            elements.forEach(function(element) {
+                attrNames.forEach(function(name) {
+                    addItem(name, element.getAttribute(name));
+                });
             });
-            return originals;
+            return items;
         })();
         """
         webView.evaluateJavaScript(collectScript) { [weak self] result, _ in
-            guard let self = self, requestID == self.translationRequestID, let texts = result as? [String] else { return }
+            guard let self = self, requestID == self.translationRequestID, let texts = result as? [String] else {
+                self?.isTranslating = false
+                return
+            }
             self.translateOriginalTexts(texts, requestID: requestID)
         }
     }
 
     private func translateOriginalTexts(_ texts: [String], requestID: Int) {
         let uniqueTexts = Array(Set(texts)).filter { !$0.isEmpty }
-        let targets = Array(uniqueTexts.prefix(40))
+        let targets = Array(uniqueTexts.prefix(80))
         guard !targets.isEmpty else {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self, requestID == self.translationRequestID else { return }
                 self.isTranslated = false
+                self.isTranslating = false
             }
             return
         }
@@ -630,11 +663,13 @@ final class BrowserController: ObservableObject {
 
         group.notify(queue: DispatchQueue.main) { [weak self] in
             guard let self = self, requestID == self.translationRequestID else { return }
+            self.isTranslating = false
             if results.isEmpty {
                 self.isTranslated = false
                 return
             }
             self.applyTranslationMap(results)
+            self.isTranslated = true
         }
     }
 
@@ -675,15 +710,30 @@ final class BrowserController: ObservableObject {
               let json = String(data: data, encoding: .utf8) else { return }
         let script = """
         (function(translations) {
-            var nodes = Array.prototype.slice.call(document.body.querySelectorAll('h1,h2,h3,p,li,td,th,label'));
-            nodes.forEach(function(node) {
-                if (node.dataset.originalText == null) {
-                    node.dataset.originalText = node.innerText;
+            var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+            while (walker.nextNode()) {
+                var node = walker.currentNode;
+                var original = (node.__originalText || '').trim();
+                if (original && translations['text:' + original]) {
+                    node.textContent = translations['text:' + original];
                 }
-                var original = (node.dataset.originalText || '').trim();
-                if (translations[original]) {
-                    node.innerText = translations[original];
-                }
+            }
+
+            var attrNames = ['placeholder', 'title', 'aria-label'];
+            var elements = Array.prototype.slice.call(document.body.querySelectorAll('[' + attrNames.join('],[') + ']'));
+            elements.forEach(function(element) {
+                attrNames.forEach(function(name) {
+                    var original = (element.getAttribute(name) || '').trim();
+                    if (!original) { return; }
+                    var originalKey = 'original' + name.charAt(0).toUpperCase() + name.slice(1);
+                    if (element.dataset[originalKey] == null) {
+                        element.dataset[originalKey] = element.getAttribute(name);
+                    }
+                    var key = name + ':' + original;
+                    if (translations[key]) {
+                        element.setAttribute(name, translations[key]);
+                    }
+                });
             });
         })(\(json))
         """

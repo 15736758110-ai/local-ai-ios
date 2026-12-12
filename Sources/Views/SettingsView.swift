@@ -47,42 +47,42 @@ struct SettingsView: View {
             Form {
                 Section(LocalizedKey.language.text) {
                     ForEach(AppLanguage.allCases) { language in
-                        Button {
-                            settings.appLanguage = language
-                        } label: {
-                            HStack(spacing: 10) {
-                                Text(language.displayName)
-                                    .font(.body)
-                                    .foregroundColor(AppPalette.primaryText)
-                                Spacer()
-                                if settings.appLanguage == language {
-                                    Image(systemName: "checkmark")
-                                        .foregroundColor(.accentColor)
-                                }
+                        HStack(spacing: 10) {
+                            Text(language.displayName)
+                                .font(.body)
+                                .foregroundColor(AppPalette.primaryText)
+                            Spacer()
+                            if settings.appLanguage == language {
+                                Image(systemName: "checkmark")
+                                    .foregroundColor(.accentColor)
                             }
                         }
-                        .buttonStyle(.plain)
+                        .contentShape(Rectangle())
+                        .frame(minHeight: 44)
+                        .onTapGesture {
+                            settings.appLanguage = language
+                        }
                     }
                     descriptionText(.languageDesc)
                 }
 
                 Section(LocalizedKey.appearance.text) {
                     ForEach(AppTheme.allCases) { theme in
-                        Button {
-                            settings.theme = theme
-                        } label: {
-                            HStack(spacing: 10) {
-                                Text(themeDisplayName(theme))
-                                    .font(.body)
-                                    .foregroundColor(AppPalette.primaryText)
-                                Spacer()
-                                if settings.theme == theme {
-                                    Image(systemName: "checkmark")
-                                        .foregroundColor(.accentColor)
-                                }
+                        HStack(spacing: 10) {
+                            Text(themeDisplayName(theme))
+                                .font(.body)
+                                .foregroundColor(AppPalette.primaryText)
+                            Spacer()
+                            if settings.theme == theme {
+                                Image(systemName: "checkmark")
+                                    .foregroundColor(.accentColor)
                             }
                         }
-                        .buttonStyle(.plain)
+                        .contentShape(Rectangle())
+                        .frame(minHeight: 44)
+                        .onTapGesture {
+                            settings.theme = theme
+                        }
                     }
                     descriptionText(.appearanceDesc)
                 }

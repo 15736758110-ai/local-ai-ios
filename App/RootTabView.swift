@@ -133,7 +133,7 @@ struct RootTabView: View {
     }
 
     private var browserToolbar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 2) {
             toolbarButton(icon: "chevron.left", disabled: !browserController.canGoBack) {
                 browserController.goBack()
             }
@@ -148,44 +148,52 @@ struct RootTabView: View {
                 browserController.toggleBookmark()
             } label: {
                 Image(systemName: browserController.isBookmarked ? "bookmark.fill" : "bookmark")
-                    .font(.title3)
-                    .frame(width: 32, height: 32)
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 40)
             }
 
             Button {
                 showHistory = true
             } label: {
                 Image(systemName: "clock")
-                    .font(.title3)
-                    .frame(width: 32, height: 32)
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 40)
             }
 
             Button {
                 browserController.cycleBrowserTheme()
             } label: {
                 Image(systemName: browserThemeIcon)
-                    .font(.title3)
-                    .frame(width: 32, height: 32)
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 40)
             }
 
             Button {
                 browserController.toggleTranslation()
             } label: {
-                Image(systemName: browserController.isTranslated ? "globe.fill" : "globe")
-                    .font(.title3)
-                    .frame(width: 32, height: 32)
-                    .foregroundColor(browserController.isTranslated ? .accentColor : AppPalette.secondaryText)
+                Group {
+                    if browserController.isTranslating {
+                        ProgressView()
+                    } else {
+                        Image(systemName: browserController.isTranslated ? "globe.fill" : "globe")
+                            .foregroundColor(browserController.isTranslated ? .accentColor : AppPalette.secondaryText)
+                    }
+                }
+                .font(.system(size: 18, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 40)
             }
+            .disabled(browserController.isTranslating)
 
             Button {
                 showBrowserScripts = true
             } label: {
                 Image(systemName: "curlybraces")
-                    .font(.title3)
-                    .frame(width: 32, height: 32)
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 40)
             }
         }
-        .padding(10)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
         .background(.ultraThinMaterial)
         .clipShape(Capsule())
         .padding(.horizontal, 20)
@@ -205,8 +213,8 @@ struct RootTabView: View {
     private func toolbarButton(icon: String, disabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.title3)
-                .frame(width: 32, height: 32)
+                .font(.system(size: 18, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 40)
         }
         .disabled(disabled)
     }
