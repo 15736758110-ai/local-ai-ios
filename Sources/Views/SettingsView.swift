@@ -32,6 +32,16 @@ struct SettingsView: View {
         return locationManager.cityName.count
     }
 
+    // 应用版本号字符数；供版本信息展示占用估算。
+    private var appVersionCharacterCount: Int {
+        return appVersion.count
+    }
+
+    // 脚本预览文本字符数；供脚本预览占用估算。
+    private var scriptPreviewTextCharacterCount: Int {
+        return scriptPreviewText.count
+    }
+
     var body: some View {
         NavigationStack {
             Form {

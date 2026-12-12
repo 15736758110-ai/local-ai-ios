@@ -21,6 +21,16 @@ struct CodeEditorView: View {
         return editor.language.count
     }
 
+    // 编辑文件名字符数；供编辑页元信息展示。
+    private var fileNameCharacterCount: Int {
+        return editor.fileName.count
+    }
+
+    // 编辑本机路径字符数；供编辑页元信息展示。
+    private var localPathCharacterCount: Int {
+        return editor.localPath.count
+    }
+
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 10) {
