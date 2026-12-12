@@ -142,6 +142,11 @@ final class ModelManager: ObservableObject, ModelManaging {
         return total
     }
 
+    // 模型加载错误字符数；无错误返回 0；供模型状态排查估算。
+    var loadErrorCharacterCount: Int {
+        return loadError?.count ?? 0
+    }
+
     func refreshModelList() {
         let files = AppDirectories.files(
             in: AppDirectories.models,
