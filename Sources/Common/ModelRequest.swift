@@ -67,26 +67,34 @@ struct ModelRequest: Identifiable {
         return composedPrompt().count
     }
 
+    private static func trimmed(_ text: String) -> String {
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func isBlank(_ text: String) -> Bool {
+        return trimmed(text).isEmpty
+    }
+
     // 合并上下文，避免把超长历史全部送入模型；只保留最近对话和附件摘要。
     func composedPrompt(historyLimit: Int = 12, attachmentLimit: Int = 3) -> String {
         let safeHistoryLimit = max(0, historyLimit)
         let safeAttachmentLimit = max(0, attachmentLimit)
         var parts: [String] = []
 
-        if !browserContext.isEmpty {
-            parts.append("浏览器上下文：\n\(browserContext)")
+        if !ModelRequest.isBlank(browserContext) {
+            parts.append("浏览器上下文：\n\(ModelRequest.trimmed(browserContext))")
         }
 
-        if !downloadContext.isEmpty {
-            parts.append("下载任务状态：\n\(downloadContext)")
+        if !ModelRequest.isBlank(downloadContext) {
+            parts.append("下载任务状态：\n\(ModelRequest.trimmed(downloadContext))")
         }
 
-        if !projectContext.isEmpty {
-            parts.append("本机生成工程：\n\(projectContext)")
+        if !ModelRequest.isBlank(projectContext) {
+            parts.append("本机生成工程：\n\(ModelRequest.trimmed(projectContext))")
         }
 
         let recentHistory = Array(history.suffix(safeHistoryLimit))
-        let validHistory = recentHistory.filter { !$0.content.isEmpty || !$0.codeBlocks.isEmpty }
+        let validHistory = recentHistory.filter { !ModelRequest.isBlank($0.content) || !$0.codeBlocks.isEmpty }
         if !validHistory.isEmpty {
             var historyText: [String] = []
             for message in validHistory {
@@ -104,12 +112,12 @@ struct ModelRequest: Identifiable {
             parts.append("历史对话：\n" + historyText.joined(separator: "\n"))
         }
 
-        let nonEmptyAttachments = attachmentTexts.filter { !$0.isEmpty }
+        let nonEmptyAttachments = attachmentTexts.filter { !ModelRequest.isBlank($0) }
         let limitedAttachments = Array(nonEmptyAttachments.prefix(safeAttachmentLimit))
         if !limitedAttachments.isEmpty {
             var attachmentLines: [String] = []
             for text in limitedAttachments {
-                let preview = String(text.prefix(500))
+                let preview = String(ModelRequest.trimmed(text).prefix(500))
                 attachmentLines.append(preview)
             }
             parts.append("附件内容：\n" + attachmentLines.joined(separator: "\n---\n"))
