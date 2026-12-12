@@ -24,6 +24,35 @@ struct DownloadTask: Identifiable, Codable {
     var localPath: String
     var failureReason: String
 
+    init(id: UUID = UUID(), fileName: String, sourceURL: String, savedDirectory: String, progress: Double, speedBytesPerSecond: Int64, status: DownloadStatus, fileSizeBytes: Int64, localPath: String, failureReason: String) {
+        self.id = id
+        self.fileName = fileName
+        self.sourceURL = sourceURL
+        self.savedDirectory = savedDirectory
+        self.progress = min(1, max(0, progress))
+        self.speedBytesPerSecond = max(0, speedBytesPerSecond)
+        self.status = status
+        self.fileSizeBytes = max(0, fileSizeBytes)
+        self.localPath = localPath
+        self.failureReason = failureReason
+    }
+
+    // 旧持久化记录经过解码时不会调用初始化器；读取后统一兜底数值范围和空白字符。
+    func sanitized() -> DownloadTask {
+        return DownloadTask(
+            id: id,
+            fileName: fileName.trimmingCharacters(in: .whitespacesAndNewlines),
+            sourceURL: sourceURL.trimmingCharacters(in: .whitespacesAndNewlines),
+            savedDirectory: savedDirectory.trimmingCharacters(in: .whitespacesAndNewlines),
+            progress: progress,
+            speedBytesPerSecond: speedBytesPerSecond,
+            status: status,
+            fileSizeBytes: fileSizeBytes,
+            localPath: localPath.trimmingCharacters(in: .whitespacesAndNewlines),
+            failureReason: failureReason.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+    }
+
     // 下载文件名字符数；供任务清单占用与状态排查估算。
     var fileNameCharacterCount: Int {
         return fileName.count
@@ -74,14 +103,14 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             withIdentifier: "com.localaiapp.downloads"
         )
         session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
-        tasks = store.load()
+        tasks = store.load().map { $0.sanitized() }
     }
 
     func enqueue(sourceURL: String, fileName: String, directory: String) {
-        guard let url = URL(string: sourceURL) else {
+        guard let url = URL(string: sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)) else {
             return
         }
-        guard let scheme = url.scheme, scheme == "http" || scheme == "https" else {
+        guard isValidHTTPURL(url) else {
             return
         }
         guard isSafeRelativePath(directory) else {
@@ -127,7 +156,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard let record = tasks.first(where: { $0.id == id }) else {
             return
         }
-        guard let url = URL(string: record.sourceURL) else {
+        guard let url = URL(string: record.sourceURL), isValidHTTPURL(url) else {
             return
         }
         let resumeData = resumeDataMap[id]
@@ -150,7 +179,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard record.status == .failed || record.status == .cancelled else {
             return
         }
-        guard let url = URL(string: record.sourceURL) else {
+        guard let url = URL(string: record.sourceURL), isValidHTTPURL(url) else {
             return
         }
         resumeDataMap[id] = nil
@@ -438,6 +467,17 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             .replacingOccurrences(of: "\\", with: "-")
         result = result.trimmingCharacters(in: .whitespacesAndNewlines)
         return result.isEmpty ? cleanedFallback : result
+    }
+
+    // 下载地址必须是 http/https，且不能缺少主机名。
+    private func isValidHTTPURL(_ url: URL) -> Bool {
+        guard let scheme = url.scheme, scheme == "http" || scheme == "https" else {
+            return false
+        }
+        guard let host = url.host, !host.isEmpty else {
+            return false
+        }
+        return true
     }
 
     // 下载目录只允许安全相对路径；禁止绝对路径、反斜杠、当前目录和上级目录跳转。

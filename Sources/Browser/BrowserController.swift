@@ -45,14 +45,29 @@ final class BrowserController: ObservableObject {
         if !candidate.contains("://") {
             candidate = "https://" + candidate
         }
-        guard let url = URL(string: candidate) else {
-            return
-        }
-        guard let scheme = url.scheme, scheme == "http" || scheme == "https" else {
+        guard isValidHTTPURL(candidate), let url = URL(string: candidate) else {
             return
         }
         currentURL = acceleratedURL(for: url)
         loadURL()
+    }
+
+    // 导航链接必须是 http/https，且不能缺少主机名；空主机地址不进入 WebView。
+    private func isValidHTTPURL(_ raw: String?) -> Bool {
+        guard let raw = raw else {
+            return false
+        }
+        let candidate = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: candidate) else {
+            return false
+        }
+        guard let scheme = url.scheme, scheme == "http" || scheme == "https" else {
+            return false
+        }
+        guard let host = url.host, !host.isEmpty else {
+            return false
+        }
+        return true
     }
 
     // GitHub 加速映射：只在开关开启且原始域名属于 github.com / raw.githubusercontent.com 时替换；
@@ -199,7 +214,7 @@ final class BrowserController: ObservableObject {
     private func actionIsValid(_ action: BrowserAction) -> Bool {
         switch action.type {
         case .open, .navigate, .downloadFile:
-            return !(action.url ?? "").isEmpty
+            return isValidHTTPURL(action.url)
         case .clickLink, .submitForm:
             return !(action.extractTarget ?? "").isEmpty
         case .extractContent, .finish:
