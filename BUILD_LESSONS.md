@@ -250,3 +250,10 @@
 - 修正 Core ML 字符串输出特征读取：当前 SDK 的 `stringValue` 为非可选 `String`，直接按文本类型读取并判空，不再做可选绑定。
 - 本地检查：39 个 Swift 文件；括号平衡、类型重复定义、Swift 5.7+ `guard let` 简写检查通过。
 - 仍未完成编译验证：VM 无 Swift/Xcode 工具链；真实编译结果以 macOS runner 或本机 Xcode 构建为准。
+
+## 2026-12-13 第一百三十七批：恢复模型管理实现类结构
+
+- 对齐远端后复核发现：`ModelManager` 的 `final class` 实现体缺失，协议内默认方法引用了不存在的 `loadedModel`、`store` 等成员；本地完整实现已恢复。
+- 保留远端 CI 改动：Homebrew 自动更新、清理与分析上报关闭；保留 `Data.write(to:options:)` 的 JSON 清单写文件修复。
+- 本地检查：39 个 Swift 文件；括号平衡、类型重复定义、Swift 5.7+ `guard let` 简写检查通过。
+- 仍未完成本地编译验证：VM 无 Swift/Xcode 工具链；真实编译结果以下一次 macOS Actions 为准。

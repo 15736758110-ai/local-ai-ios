@@ -9,6 +9,11 @@ enum AppDirectories {
         fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
 
+    // 业务文件根目录；自定义下载子目录相对该目录拼接。
+    static var root: URL {
+        return documents
+    }
+
     static var models: URL {
         folder("Models")
     }
