@@ -42,4 +42,17 @@ struct BuildRecord: Identifiable, Codable {
             return false
         }
     }
+
+    // 日志摘要字符数；供构建记录占用估算。
+    var logCharacterCount: Int {
+        return logSummary.count
+    }
+
+    // 构建耗时秒数；未结束时返回 0。
+    var durationSeconds: Double {
+        guard let finishedAt = finishedAt else {
+            return 0
+        }
+        return finishedAt.timeIntervalSince(startedAt)
+    }
 }
