@@ -349,7 +349,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             directory = AppDirectories.root.appendingPathComponent(savedDirectory)
         }
         let suggestedName = downloadTask.response?.suggestedFilename ?? "downloaded-file"
-        var fileName = safeFileName(tasks[index].fileName, fallback: suggestedName)
+        let fileName = safeFileName(tasks[index].fileName, fallback: suggestedName)
         let destination = directory.appendingPathComponent(fileName)
         AppDirectories.removeFile(at: destination)
         try? FileManager.default.moveItem(at: location, to: destination)

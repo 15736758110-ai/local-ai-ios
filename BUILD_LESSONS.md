@@ -313,7 +313,7 @@
 - Swift 5.0 保守写法：不用 5.7+ 可选绑定简写；列表遍历使用 Identifiable 结构体；后台闭包访问实例成员显式写 `self.`；路径使用 `URL`。
 - `Data.write` 只使用 `options:`；字符串写文件才使用 `String.write(to:atomically:encoding:)`。
 - 同一 `struct`、`class`、`enum`、`protocol` 只能在一个文件定义；新增类型后检查重复定义。
-- 类初始化器内先把 UserDefaults 读取结果存入局部常量，再赋值 `@Published` 属性和静态状态；不在全部存储属性初始化前读取 `self.属性`。
+- 类初始化器内先把 UserDefaults 读取结果存入局部常量，再赋值 `@Published` 属性和静态状态；不在全部存储属性初始化前读取 `self.属性`，也不能调用依赖 `self` 的实例方法；纯校验辅助函数改为 `static`。
 - Core ML 枚举分支必须对照 Apple 当前 SDK 文档；当前可用标量/结构类型为 `string`、`int64`、`double`、`multiArray`、`dictionary`、`image`、`sequence`、`state`、`invalid`，并保留 `@unknown default`；不猜测 `bool` 等不存在成员。
 - 提交前完成本地静态检查：本地化键枚举与中英文字典一致、括号平衡、类型无重复、无 Swift 5.7 简写；真实编译结果仍以 macOS Actions 的 Build and Archive 日志为准。
 
@@ -347,4 +347,13 @@
 - 文件清单只纳入常规文件；导入文件名为空时补备用名；浏览器导航只接受 `http` / `https` 地址。
 - 工作流并发组配置为同分支新推送取消旧运行；因此连续推送产生的 `cancelled` 作业不是编译失败，也不代表 xcodebuild 报错。后续先等当前运行结束，再推送下一组改动。
 - 本次待提交改动涉及设置存储、浏览器链接、文件清单和目录工具；工作流、`project.yml`、签名、XcodeGen、Swift 版本和最低 iOS 版本保持成功基线不变。
+- 体积与字符数格式化先把负数归零；代码编辑器加载时为空文件名补 `ContentView.swift`，为空语言标识补 `swift`。
+- 本次待提交改动只涉及格式化工具与代码编辑器状态；工作流、`project.yml`、签名、XcodeGen、Swift 版本和最低 iOS 版本保持成功基线不变。
+## 2026-12-13 第一百五十二批运行 188 编译失败修复
+
+- 运行编号：`49009906051`，提交 `b185425`，Build and Archive 退出码 65；作业结论为 `failure`，不是并发取消。
+- 失败阶段：Swift 编译 `Sources/Settings/SettingsStore.swift`。
+- 根因：初始化器在全部存储属性初始化完成前调用实例方法 `safeDirectory`，Swift 报 `self` 已在方法调用中使用；实例方法首参携带 `self`，初始化阶段不可用。
+- 修复方式：目录校验辅助函数改为 `private static func`，初始化器通过 `SettingsStore.safeDirectory(_:)` 调用；下载管理器未再修改的局部变量由 `var` 改为 `let`，消除编译警告。
+- 预防规则：初始化器内的纯字符串、路径校验只使用局部常量、顶层或静态方法；新增此类辅助函数时直接标 `static`，避免把实例方法填入 `init`。
 - 仍未接通完整 Xcode 工程文件生成、真实 GitHub 网络提交与鉴权、真实翻译引擎、表单字段填写和网页内容深度识别；这些属于后续待验证项。
