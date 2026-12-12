@@ -105,6 +105,11 @@ struct ModelsTemplatesView: View {
                             Text(downloadMetaText(task))
                                 .font(.caption)
                                 .foregroundColor(AppPalette.secondaryText)
+                            if let failureReason = failureReasonText(task), !failureReason.isEmpty {
+                                Text(failureReason)
+                                    .font(.caption)
+                                    .foregroundColor(AppPalette.secondaryText)
+                            }
                             downloadActions(for: task)
                         }
                     }
@@ -219,6 +224,10 @@ struct ModelsTemplatesView: View {
         let size = ByteFormat.bytes(task.fileSizeBytes)
         let speed = ByteFormat.speed(task.speedBytesPerSecond)
         return size + " · " + speed
+    }
+
+    private func failureReasonText(_ task: DownloadTask) -> String? {
+        return downloadManager.failureReasonText(id: task.id)
     }
 
     private func handleImport(result: Result<[URL], Error>, importer: (URL) -> Void) {

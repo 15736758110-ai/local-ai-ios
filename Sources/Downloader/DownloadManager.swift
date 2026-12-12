@@ -45,7 +45,9 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
 
     override init() {
         super.init()
-        let configuration = URLSessionConfiguration.background(withIdentifier: "com.localaiapp.downloads")
+        let configuration = URLSessionConfiguration.background(
+            withIdentifier: "com.localaiapp.downloads"
+        )
         session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
         tasks = store.load()
     }
@@ -134,6 +136,13 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
 
     func hasLocalFile(id: UUID) -> Bool {
         return localFileURL(id: id) != nil
+    }
+
+    func failureReasonText(id: UUID) -> String {
+        guard let record = tasks.first(where: { $0.id == id }) else {
+            return ""
+        }
+        return record.failureReason
     }
 
     func removeTaskAndFile(id: UUID) {

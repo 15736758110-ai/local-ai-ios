@@ -1,6 +1,5 @@
 import Foundation
 
-// 浏览器脚本：可导入、独立开关启停；仅作用于浏览器页面，不访问本机其他数据。
 struct ScriptInfo: Identifiable, Codable {
     let id: UUID
     var name: String
@@ -19,7 +18,6 @@ struct ScriptInfo: Identifiable, Codable {
     }
 }
 
-// 脚本管理协议：导入、启停、删除、列表刷新。
 protocol ScriptManaging: ObservableObject {
     var scripts: [ScriptInfo] { get }
     func importScript(fileURL: URL)
@@ -28,8 +26,6 @@ protocol ScriptManaging: ObservableObject {
     func refreshScriptList()
 }
 
-// 脚本管理实现：脚本文件放在本机 Scripts 目录，元数据持久化；
-// 开关状态只影响注入浏览器页面，不读取本机其他应用数据。
 final class ScriptManager: ObservableObject, ScriptManaging {
     @Published var scripts: [ScriptInfo] = []
     private let store = JsonStore<ScriptInfo>(fileName: "installed_scripts")
@@ -59,6 +55,13 @@ final class ScriptManager: ObservableObject, ScriptManaging {
         AppDirectories.removeFile(at: URL(fileURLWithPath: info.sourcePath))
         scripts.remove(at: index)
         persist()
+    }
+
+    func sourceText(id: UUID) -> String {
+        guard let info = scripts.first(where: { $0.id == id }) else {
+            return ""
+        }
+        return info.source
     }
 
     func refreshScriptList() {

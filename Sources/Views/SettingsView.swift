@@ -1,13 +1,14 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// 设置页：语言、主题、浏览器显示开关、定位、通知、脚本管理、下载目录、版本更新、构建状态。
 struct SettingsView: View {
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var scriptManager: ScriptManager
     @EnvironmentObject var locationManager: LocationManager
     @EnvironmentObject var buildStatusManager: BuildStatusManager
     @State private var showScriptImporter: Bool = false
+    @State private var showScriptPreview: Bool = false
+    @State private var scriptPreviewText: String = ""
     @State private var showBuildRecords: Bool = false
 
     private var appVersion: String {
@@ -54,7 +55,13 @@ struct SettingsView: View {
                 Section(LocalizedKey.importScript.text) {
                     ForEach(scriptManager.scripts) { script in
                         HStack {
-                            Text(script.name)
+                            Button {
+                                scriptPreviewText = scriptManager.sourceText(id: script.id)
+                                showScriptPreview = true
+                            } label: {
+                                Text(script.name)
+                                    .foregroundColor(AppPalette.secondaryText)
+                            }
                             Spacer()
                             Toggle("", isOn: Binding(
                                 get: { script.isEnabled },
@@ -98,6 +105,22 @@ struct SettingsView: View {
                     break
                 }
             }
+            .sheet(isPresented: $showScriptPreview) {
+                NavigationStack {
+                    ScrollView {
+                        Text(scriptPreviewText)
+                            .padding()
+                    }
+                    .navigationTitle(LocalizedKey.importScript.text)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(LocalizedKey.copy.text) {
+                                UIPasteboard.general.string = scriptPreviewText
+                            }
+                        }
+                    }
+                }
+            }
             .sheet(isPresented: $showBuildRecords) {
                 BuildRecordsView()
             }
@@ -110,7 +133,6 @@ struct SettingsView: View {
     }
 }
 
-// 构建历史记录列表：状态、分支、提交短号、日志摘要。
 struct BuildRecordsView: View {
     @EnvironmentObject var buildStatusManager: BuildStatusManager
 
