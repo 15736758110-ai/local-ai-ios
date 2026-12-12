@@ -24,6 +24,11 @@ final class NotificationScheduler: ObservableObject {
         scheduledCount = 0
     }
 
+    // 是否存在已排期通知；供设置页通知状态角标展示。
+    var hasScheduledNotification: Bool {
+        return scheduledCount > 0
+    }
+
     // 当前待排期通知条数：供设置页通知状态展示。
     func pendingNotificationCount(completion: @escaping (Int) -> Void) {
         center.getPendingNotificationRequests { requests in
