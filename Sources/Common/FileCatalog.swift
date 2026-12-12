@@ -32,6 +32,11 @@ struct CatalogEntry: Identifiable, Codable {
     var nameCharacterCount: Int {
         return name.count
     }
+
+    // 本机路径字符数；供文件清单上下文占用估算。
+    var localPathCharacterCount: Int {
+        return localPath.count
+    }
 }
 
 // 扫描各业务目录，汇总为统一文件清单；不递归系统目录，只覆盖沙盒内固定子文件夹。
