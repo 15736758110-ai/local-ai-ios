@@ -484,3 +484,11 @@
 - 模型/模板页原先只隐藏 List 滚动背景，没有挂载 `AppPalette.pageGradient(for:)`，页面会露出默认列表底色，与对话、浏览器、设置页的深浅渐变不一致。
 - 修复为在 List 后读取 `colorScheme`，并复用全局深浅渐变背景；行背景、标题色和副标题色继续使用 `AppPalette` 动态令牌，不写死深色或浅色。
 - 预防规则：新增 List/Form 页面时必须同时处理 `scrollContentBackground(.hidden)` 与全局页面渐变背景；主题统一先查背景容器，再查卡片和文字令牌。
+
+## 2026-12-13 第一百八十三批：接入 Core ML LLM 本地推理链路
+
+- 本轮接入 Swift Transformers 的 `LanguageModel` 包装层：先按 `inputIds`/`logits` 描述识别自回归语言模型，再从同模型旁的本地分词器目录读取 `tokenizer.json`，避免首次推理联网回 Hugging Face；生成阶段由库内部完成分词、KV 状态缓存和逐 token 解码。
+- 工程新增 `swift-transformers` SPM 依赖；LLM 类型与调用全部放在 iOS 18.0 可用性守卫内，普通图像/分类 Core ML 模型继续走原标量预测兜底路径。
+- 模型扫描扩展到 `.mlpackage`；目录模型文件体积按递归文件大小统计；`.mlmodel`/`.mlpackage` 先经 `MLModel.compileModel` 编译后再载入。
+- 预防规则：SPM 依赖必须在 `project.yml` 的 `packages` 与目标 `dependencies` 分别声明，`sources` 资源路径不得误放进 `dependencies`；可用性不可用类型的属性、包装方法和调用点都要由 `if #available(iOS 18.0, *)` 包住；本地 LLM 必须同时具备模型权重和配套分词器，缺少分词器不得降级为联网下载。
+- Actions 结论待本轮构建完成后回填；VM 无 Swift/Xcode，提交前只完成 YAML、空白、路径与 Swift 5.0 保守写法静态检查。

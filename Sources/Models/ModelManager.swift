@@ -1,6 +1,20 @@
 import Foundation
 import CoreML
 import Combine
+import Generation
+import Models
+import Tokenizers
+
+private enum LocalModelError: Error, LocalizedError {
+    case missingTokenizerDirectory
+
+    var errorDescription: String? {
+        switch self {
+        case .missingTokenizerDirectory:
+            return "缺少与模型同目录的本地分词器文件夹（需包含 tokenizer.json）"
+        }
+    }
+}
 
 // Core ML 模型描述（本机已安装模型文件）。
 struct MLModelInfo: Identifiable, Codable {
@@ -59,6 +73,9 @@ final class ModelManager: ObservableObject, ModelManaging {
     @Published var outputFeatureBindings: [MLFeatureBinding] = []
 
     private var loadedModel: MLModel?
+    @available(iOS 18.0, *)
+    private var llmModel: LanguageModel?
+    private var hasLLMLoaded: Bool = false
     private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
 
     init() {
@@ -75,27 +92,35 @@ final class ModelManager: ObservableObject, ModelManaging {
         loadError = nil
         isLoaded = false
 
-        let modelURL = URL(fileURLWithPath: info.localPath)
+        let sourceURL = URL(fileURLWithPath: info.localPath)
         BackgroundQueue.run { () -> MLModel? in
-            // 第一版加载 .mlmodelc 编译目录；.mlmodel 源文件需在 Mac 端编译后再放入目录。
-            if FileManager.default.fileExists(atPath: modelURL.path) {
-                return try MLModel(contentsOf: modelURL)
+            guard FileManager.default.fileExists(atPath: sourceURL.path) else {
+                return nil
             }
-            return nil
+            let compiledURL = try Self.compiledModelURL(for: sourceURL)
+            return try MLModel(contentsOf: compiledURL)
         } completion: { [weak self] result in
             guard let self = self else { return }
             switch result {
             case .success(let model):
-                self.loadedModel = model
-                self.isLoaded = model != nil
-                if let loaded = model {
-                    self.registerDescriptionBindings(model: loaded)
-                } else {
+                guard let loaded = model else {
                     self.loadError = "模型文件不存在或目录无效"
+                    self.isLoaded = false
+                    return
                 }
+                self.loadedModel = loaded
+                if self.isLanguageModel(loaded) {
+                    if #available(iOS 18.0, *) {
+                        self.attachLanguageModel(underlying: loaded, info: info)
+                        return
+                    }
+                }
+                self.isLoaded = true
+                self.registerDescriptionBindings(model: loaded)
             case .failure(let error):
                 // 真实模型尚未提供时，本地占位状态保持可用；错误信息仅记录在界面上。
                 self.loadError = error.localizedDescription
+                self.predictionError = error.localizedDescription
                 self.isLoaded = false
             }
         }
@@ -103,6 +128,10 @@ final class ModelManager: ObservableObject, ModelManaging {
 
     func unloadModel() {
         loadedModel = nil
+        if #available(iOS 18.0, *) {
+            llmModel = nil
+        }
+        hasLLMLoaded = false
         activeModelId = nil
         isLoaded = false
         loadError = nil
@@ -277,12 +306,77 @@ final class ModelManager: ObservableObject, ModelManaging {
         return outputFeatureBindings.count - mappedOutputBindingCount
     }
 
-    // 模型是否具备 prediction 条件：已加载模型，且至少有一个可用文本输入和标量文本输出。
+    // 模型是否具备 prediction 条件：已加载 LLM 直接可推理；普通标量 Core ML 需输入输出映射完成。
     var predictionReady: Bool {
         guard isLoaded else {
             return false
         }
+        if #available(iOS 18.0, *) {
+            return llmModel != nil
+        }
         return mappedInputBindingCount > 0 && mappedOutputBindingCount > 0
+    }
+
+    // 根据 Core ML 描述判断是否为带 inputIds/logits 的自回归语言模型，避免把普通图像/分类模型交给 LLM 加载器。
+    private func isLanguageModel(_ model: MLModel) -> Bool {
+        let description = model.modelDescription
+        let hasInputIds = description.inputDescriptionsByName["inputIds"] != nil
+        let hasLogits = description.outputDescriptionsByName["logits"] != nil
+        return hasInputIds && hasLogits
+    }
+
+    // 编译未编译的 Core ML 源文件；已编译目录直接返回。
+    private static func compiledModelURL(for source: URL) throws -> URL {
+        let extensionName = source.pathExtension.lowercased()
+        guard extensionName != "mlmodelc" else {
+            return source
+        }
+        return try MLModel.compileModel(at: source)
+    }
+
+    // 查找同模型旁边的本地分词器目录；目录内必须包含 tokenizer.json，避免首次推理再联网回 Hugging Face。
+    private func tokenizerDirectory(for modelURL: URL) -> URL? {
+        let manager = FileManager.default
+        let parent = modelURL.deletingLastPathComponent()
+        let baseName = modelURL.deletingPathExtension().lastPathComponent
+        let candidates = [
+            parent.appendingPathComponent(baseName + "-tokenizer"),
+            parent.appendingPathComponent("tokenizer"),
+            modelURL
+        ]
+        for candidate in candidates {
+            var isDirectory: ObjCBool = false
+            guard manager.fileExists(atPath: candidate.path, isDirectory: &isDirectory) else {
+                continue
+            }
+            guard isDirectory.boolValue else {
+                continue
+            }
+            let tokenizerFile = candidate.appendingPathComponent("tokenizer.json")
+            if manager.fileExists(atPath: tokenizerFile.path) {
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    private func modelByteCount(for url: URL) -> Int64 {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return AppDirectories.fileSize(of: url)
+        }
+        let enumerator = FileManager.default.enumerator(
+            at: url,
+            includingPropertiesForKeys: [.fileSizeKey],
+            options: [.skipsHiddenFiles]
+        )
+        var total: Int64 = 0
+        while let item = enumerator?.nextObject() as? URL {
+            if let values = try? item.resourceValues(forKeys: [.fileSizeKey]), let size = values.fileSize {
+                total += Int64(size)
+            }
+        }
+        return total
     }
 
     // 读取模型描述并自动登记特征；字符串输入、字符串/整数/浮点标量输出先标记为可用映射。
@@ -302,6 +396,39 @@ final class ModelManager: ObservableObject, ModelManaging {
             let isMapped = mappedTypes.contains(featureDescription.type)
             let note = isMapped ? "模型描述自动登记的标量文本输出" : "该输出类型需结合具体模型适配"
             setOutputBinding(featureName: featureName, featureType: featureType, isMapped: isMapped, note: note)
+        }
+    }
+
+    // 把已编译的 MLModel 包装成可自回归生成的 LanguageModel；分词器只从本地目录读取。
+    @available(iOS 18.0, *)
+    private func attachLanguageModel(underlying model: MLModel, info: MLModelInfo) {
+        Task.detached { [weak self] in
+            guard let self = self else {
+                return
+            }
+            do {
+                let modelURL = URL(fileURLWithPath: info.localPath)
+                guard let tokenizerURL = self.tokenizerDirectory(for: modelURL) else {
+                    throw LocalModelError.missingTokenizerDirectory
+                }
+                let tokenizer = try await AutoTokenizer.from(modelFolder: tokenizerURL)
+                let llm = LanguageModel(model: model, tokenizer: tokenizer)
+                await MainActor.run {
+                    self.llmModel = llm
+                    self.loadedModel = nil
+                    self.hasLLMLoaded = true
+                    self.isLoaded = true
+                    self.loadError = nil
+                    self.predictionError = nil
+                }
+            } catch {
+                await MainActor.run {
+                    self.loadError = error.localizedDescription
+                    self.predictionError = error.localizedDescription
+                    self.isLoaded = false
+                    self.hasLLMLoaded = false
+                }
+            }
         }
     }
 
@@ -381,7 +508,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     func refreshModelList() {
         let files = AppDirectories.files(
             in: AppDirectories.models,
-            extensions: ["mlmodel", "mlmodelc"]
+            extensions: ["mlmodel", "mlmodelc", "mlpackage"]
         )
         let persisted = store.load()
         var result: [MLModelInfo] = []
@@ -393,7 +520,7 @@ final class ModelManager: ObservableObject, ModelManaging {
                 id: existing?.id ?? file.lastPathComponent,
                 name: existing?.name ?? displayName,
                 version: existing?.version ?? "1.0",
-                fileSizeBytes: AppDirectories.fileSize(of: file),
+                fileSizeBytes: modelByteCount(for: file),
                 fileName: file.lastPathComponent,
                 localPath: file.path,
                 isEnabled: existing?.isEnabled ?? true
@@ -543,13 +670,18 @@ final class ModelManager: ObservableObject, ModelManaging {
         let shouldDownload: Bool?
     }
 
-    // 流式回复入口：完整回复生成后，按行拆成片段交给界面追加，再回传结构化结果。
-    // 真实逐 token 输出接入后，onFragment 会按模型返回的小片段持续回调。
+    // 流式回复入口：已加载 LLM 时走自回归生成；普通 Core ML 模型继续走原有标量预测兜底路径。
     func replyStream(
         for request: ModelRequest,
         onFragment: @escaping (String) -> Void,
         completion: @escaping (Result<ModelReply, Error>) -> Void
     ) {
+        if #available(iOS 18.0, *) {
+            if llmModel != nil {
+                generateLLM(for: request, onFragment: onFragment, completion: completion)
+                return
+            }
+        }
         reply(for: request) { result in
             if case .success(let reply) = result {
                 for fragment in self.replyFragments(reply.text) {
@@ -560,7 +692,53 @@ final class ModelManager: ObservableObject, ModelManaging {
         }
     }
 
-    // 兜底回复按行拆分片段；空行不触发界面追加。真实模型可替换为逐 token 切片。
+    // Core ML LLM 自回归生成：分词、状态缓存、采样解码由 LanguageModel 内部完成；这里只把累计输出切片成界面片段。
+    @available(iOS 18.0, *)
+    private func generateLLM(
+        for request: ModelRequest,
+        onFragment: @escaping (String) -> Void,
+        completion: @escaping (Result<ModelReply, Error>) -> Void
+    ) {
+        Task.detached { [weak self] in
+            guard let self = self else {
+                return
+            }
+            let prompt = request.composedPrompt()
+            var emitted = ""
+            do {
+                guard let llm = self.llmModel else {
+                    throw LocalModelError.missingTokenizerDirectory
+                }
+                var config = llm.defaultGenerationConfig
+                config.maxNewTokens = min(max(config.maxNewTokens, 128), 512)
+                config.doSample = false
+                let fullText = try await llm.generate(config: config, prompt: prompt) { snapshot in
+                    let previous = emitted
+                    emitted = snapshot
+                    guard snapshot.count > previous.count else {
+                        return
+                    }
+                    let fragment = String(snapshot[previous.endIndex...])
+                    DispatchQueue.main.async {
+                        onFragment(fragment)
+                    }
+                }
+                let reply = self.makeReply(from: fullText)
+                DispatchQueue.main.async {
+                    completion(.success(reply))
+                }
+            } catch {
+                await MainActor.run {
+                    self.predictionError = error.localizedDescription
+                }
+                DispatchQueue.main.async {
+                    completion(.failure(error))
+                }
+            }
+        }
+    }
+
+    // 兜底回复按行拆分片段；空行不触发界面追加。普通模型仍可替换为逐 token 切片。
     private func replyFragments(_ text: String) -> [String] {
         let lines = text.components(separatedBy: .newlines)
         return lines.filter { !$0.isEmpty }

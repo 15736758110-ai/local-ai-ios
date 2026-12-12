@@ -75,9 +75,9 @@ final class ChatStore: ObservableObject {
                     self.finishThinking()
                     self.setAssistantReply(reply)
                     self.browserController?.perform(actions: reply.browserActions)
-                case .failure:
+                case .failure(let error):
                     self.finishThinking()
-                    self.setAssistantReply("本地模型暂不可用，请导入并加载 Core ML 模型后再试。")
+                    self.setAssistantReply("本地模型不可用：\(error.localizedDescription)")
                 }
             }
         )
