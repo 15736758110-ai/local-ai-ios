@@ -45,6 +45,31 @@ struct ModelsTemplatesView: View {
         return fileCatalog.count
     }
 
+    // 预览文本字符数；供模板预览占用估算。
+    private var previewTextCharacterCount: Int {
+        return previewText.count
+    }
+
+    // 编辑器代码字符数；供代码编辑入口占用估算。
+    private var editorCodeCharacterCount: Int {
+        return editorCode.count
+    }
+
+    // 编辑器文件名字符数；供代码编辑入口元信息占用估算。
+    private var editorFileNameCharacterCount: Int {
+        return editorFileName.count
+    }
+
+    // 编辑器语言标识字符数；供代码编辑入口元信息占用估算。
+    private var editorLanguageCharacterCount: Int {
+        return editorLanguage.count
+    }
+
+    // 编辑器本机路径字符数；供代码编辑入口元信息占用估算。
+    private var editorPathCharacterCount: Int {
+        return editorPath.count
+    }
+
     var body: some View {
         NavigationStack {
             List {
