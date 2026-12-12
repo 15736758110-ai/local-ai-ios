@@ -16,6 +16,21 @@ struct MLModelInfo: Identifiable, Codable {
     var nameCharacterCount: Int {
         return name.count
     }
+
+    // 模型版本字符数；供模型清单元信息占用估算。
+    var versionCharacterCount: Int {
+        return version.count
+    }
+
+    // 模型文件名字符数；供模型清单元信息占用估算。
+    var fileNameCharacterCount: Int {
+        return fileName.count
+    }
+
+    // 模型本机路径字符数；供模型清单上下文占用估算。
+    var localPathCharacterCount: Int {
+        return localPath.count
+    }
 }
 
 // 模型管理协议：加载 / 卸载 / 切换；第一版预留推理请求入口。只驻留当前模型，不用即释放，控制 RAM。
