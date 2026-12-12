@@ -38,6 +38,11 @@ struct DownloadTask: Identifiable, Codable {
     var savedDirectoryCharacterCount: Int {
         return savedDirectory.count
     }
+
+    // 本机保存路径字符数；供下载任务元信息占用估算。
+    var localPathCharacterCount: Int {
+        return localPath.count
+    }
 }
 
 // 下载器协议：后台下载、断点续传；任务可暂停 / 继续 / 取消 / 重试；
@@ -229,6 +234,33 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         var total = 0
         for task in tasks {
             total += task.sourceURLCharacterCount
+        }
+        return total
+    }
+
+    // 全部下载文件名字符数；供下载清单元信息占用估算。
+    var totalFileNameCharacterCount: Int {
+        var total = 0
+        for task in tasks {
+            total += task.fileNameCharacterCount
+        }
+        return total
+    }
+
+    // 全部保存目录字符数；供下载清单元信息占用估算。
+    var totalSavedDirectoryCharacterCount: Int {
+        var total = 0
+        for task in tasks {
+            total += task.savedDirectoryCharacterCount
+        }
+        return total
+    }
+
+    // 全部本机保存路径字符数；供下载清单元信息占用估算。
+    var totalLocalPathCharacterCount: Int {
+        var total = 0
+        for task in tasks {
+            total += task.localPathCharacterCount
         }
         return total
     }
