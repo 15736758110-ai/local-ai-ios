@@ -22,4 +22,9 @@ enum ByteFormat {
     static func characters(_ count: Int) -> String {
         return bytes(Int64(count))
     }
+
+    // 体积单位分级数量；供格式化能力说明与状态排查展示。
+    static var sizeUnitCount: Int {
+        return 3
+    }
 }
