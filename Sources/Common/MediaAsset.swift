@@ -44,6 +44,15 @@ struct MediaAsset: Identifiable, Codable {
     var fileNameCharacterCount: Int {
         return fileName.count
     }
+
+    // 媒体素材清单总字节数；供本地素材目录存储占用汇总展示。
+    static func totalByteCount(in assets: [MediaAsset]) -> Int64 {
+        var total: Int64 = 0
+        for asset in assets {
+            total += asset.byteCount
+        }
+        return total
+    }
 }
 
 // 本地媒体目录：合成图片、剪辑成片与临时素材统一归类存放。
