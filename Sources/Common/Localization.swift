@@ -72,6 +72,17 @@ enum LocalizedKey: String {
     case general = "general"
     case scriptManagement = "script_management"
     case showBrowserPage = "show_browser_page"
+    case browserPageDesc = "browser_page_desc"
+    case useLocationDesc = "use_location_desc"
+    case dailyNewsDesc = "daily_news_desc"
+    case notificationDesc = "notification_desc"
+    case completionSoundDesc = "completion_sound_desc"
+    case backgroundRefreshDesc = "background_refresh_desc"
+    case reduceMotionDesc = "reduce_motion_desc"
+    case githubAccelerationDesc = "github_acceleration_desc"
+    case developerModeDesc = "developer_mode_desc"
+    case languageDesc = "language_desc"
+    case appearanceDesc = "appearance_desc"
 
     // 当前界面语言；设置页切换后写入，视图由 SettingsStore 的 ObservableObject 驱动刷新。
     static var currentLanguage: AppLanguage = .zh
@@ -151,7 +162,18 @@ enum LocalizedKey: String {
         "appearance": "外观",
         "general": "通用",
         "script_management": "脚本管理",
-        "show_browser_page": "显示浏览器页面"
+        "show_browser_page": "显示浏览器页面",
+        "browser_page_desc": "关闭后只在后台提取网页内容，不再弹出浏览器页面。",
+        "use_location_desc": "允许读取当前城市，仅用于定位相关上下文。",
+        "daily_news_desc": "每日热点摘要与本地通知提醒。",
+        "notification_desc": "控制任务完成和每日摘要的本地通知。",
+        "completion_sound_desc": "任务完成时播放提示音。",
+        "background_refresh_desc": "后台刷新网页缓存和临时文本状态。",
+        "reduce_motion_desc": "减弱标签栏切换等界面动画。",
+        "github_acceleration_desc": "通过备用镜像加速 GitHub 与 raw 文件访问；镜像不可用时可关闭。",
+        "developer_mode_desc": "开发者调试入口，目前为预留开关。",
+        "language_desc": "切换界面显示语言，设置后保持不变。",
+        "appearance_desc": "选择浅色、深色外观，或跟随系统主题。"
     ]
 
     private static let enStrings: [String: String] = [
@@ -224,7 +246,18 @@ enum LocalizedKey: String {
         "appearance": "Appearance",
         "general": "General",
         "script_management": "Script Management",
-        "show_browser_page": "Show Browser Page"
+        "show_browser_page": "Show Browser Page",
+        "browser_page_desc": "Extract page content in the background when hidden.",
+        "use_location_desc": "Read the current city only for location-related context.",
+        "daily_news_desc": "Daily hotspot summary and local notification reminders.",
+        "notification_desc": "Controls local notifications for completed tasks and daily summaries.",
+        "completion_sound_desc": "Play a sound when a task completes.",
+        "background_refresh_desc": "Refresh web cache and temporary text state in the background.",
+        "reduce_motion_desc": "Reduce tab switching and other interface animations.",
+        "github_acceleration_desc": "Speed up GitHub and raw file access through a mirror; turn it off if the mirror fails.",
+        "developer_mode_desc": "Developer debugging entry; this switch is currently reserved.",
+        "language_desc": "Switch the interface language; the choice stays saved.",
+        "appearance_desc": "Choose light, dark, or the system appearance."
     ]
 }
 

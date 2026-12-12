@@ -52,6 +52,7 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    descriptionText(.languageDesc)
                 }
 
                 Section(LocalizedKey.appearance.text) {
@@ -61,21 +62,22 @@ struct SettingsView: View {
                         Text(LocalizedKey.themeSystem.text).tag(AppTheme.system)
                     }
                     .pickerStyle(.segmented)
+                    descriptionText(.appearanceDesc)
                 }
 
                 Section(LocalizedKey.general.text) {
-                    Toggle(LocalizedKey.showBrowserPage.text, isOn: $settings.showBrowserPage)
-                    Toggle(LocalizedKey.useLocation.text, isOn: $settings.useLocation)
+                    settingRow(title: .showBrowserPage, description: .browserPageDesc, isOn: $settings.showBrowserPage)
+                    settingRow(title: .useLocation, description: .useLocationDesc, isOn: $settings.useLocation)
                     if !locationManager.cityName.isEmpty {
                         Text("\(LocalizedKey.location.text)：\(locationManager.cityName)")
                             .font(.caption)
                             .foregroundColor(AppPalette.secondaryText)
                     }
-                    Toggle(LocalizedKey.dailyNews.text, isOn: $settings.dailyNewsEnabled)
-                    Toggle(LocalizedKey.notification.text, isOn: $settings.notificationEnabled)
-                    Toggle(LocalizedKey.completionSound.text, isOn: $settings.completionSoundEnabled)
-                    Toggle(LocalizedKey.backgroundRefresh.text, isOn: $settings.backgroundRefreshEnabled)
-                    Toggle(LocalizedKey.reduceMotion.text, isOn: $settings.reduceMotion)
+                    settingRow(title: .dailyNews, description: .dailyNewsDesc, isOn: $settings.dailyNewsEnabled)
+                    settingRow(title: .notification, description: .notificationDesc, isOn: $settings.notificationEnabled)
+                    settingRow(title: .completionSound, description: .completionSoundDesc, isOn: $settings.completionSoundEnabled)
+                    settingRow(title: .backgroundRefresh, description: .backgroundRefreshDesc, isOn: $settings.backgroundRefreshEnabled)
+                    settingRow(title: .reduceMotion, description: .reduceMotionDesc, isOn: $settings.reduceMotion)
                 }
 
                 Section(LocalizedKey.scriptManagement.text) {
@@ -104,7 +106,7 @@ struct SettingsView: View {
                 }
 
                 Section(LocalizedKey.githubAcceleration.text) {
-                    Toggle(LocalizedKey.githubAcceleration.text, isOn: $settings.githubAccelerationEnabled)
+                    settingRow(title: .githubAcceleration, description: .githubAccelerationDesc, isOn: $settings.githubAccelerationEnabled)
                 }
 
                 Section(LocalizedKey.versionTitle.text) {
@@ -114,7 +116,7 @@ struct SettingsView: View {
                 }
 
                 Section(LocalizedKey.developerMode.text) {
-                    Toggle(LocalizedKey.developerMode.text, isOn: $settings.developerModeEnabled)
+                    settingRow(title: .developerMode, description: .developerModeDesc, isOn: $settings.developerModeEnabled)
                 }
 
                 Section(LocalizedKey.buildStatus.text) {
@@ -166,6 +168,27 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private func settingRow(title: LocalizedKey, description: LocalizedKey, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title.text)
+                    .font(.subheadline)
+                Text(description.text)
+                    .font(.caption)
+                    .foregroundColor(AppPalette.secondaryText)
+            }
+            Spacer()
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+        }
+    }
+
+    private func descriptionText(_ key: LocalizedKey) -> some View {
+        Text(key.text)
+            .font(.caption)
+            .foregroundColor(AppPalette.secondaryText)
     }
 }
 
