@@ -126,6 +126,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle(LocalizedKey.tabSettings.text)
+            .navigationBarTitleDisplayMode(.inline)
             .fileImporter(
                 isPresented: $showScriptImporter,
                 allowedContentTypes: [.fileURL],

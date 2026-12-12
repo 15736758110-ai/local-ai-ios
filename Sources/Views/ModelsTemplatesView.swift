@@ -201,6 +201,7 @@ struct ModelsTemplatesView: View {
                 }
             }
             .navigationTitle(LocalizedKey.tabModels.text)
+            .navigationBarTitleDisplayMode(.inline)
             .fileImporter(
                 isPresented: $showModelImporter,
                 allowedContentTypes: [.fileURL],

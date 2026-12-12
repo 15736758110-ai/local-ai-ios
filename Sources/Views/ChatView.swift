@@ -56,6 +56,7 @@ struct ChatView: View {
                 inputBar
             }
             .navigationTitle(LocalizedKey.tabChat.text)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(LocalizedKey.clearChat.text) {
@@ -82,43 +83,50 @@ struct ChatView: View {
     }
 
     private var inputBar: some View {
-        HStack(spacing: 10) {
-            TextField(LocalizedKey.inputPlaceholder.text, text: $inputText, axis: .vertical)
-                .focused($inputFocused)
-                .lineLimit(1...4)
-                .padding(12)
-                .background(AppPalette.secondaryBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                TextField(LocalizedKey.inputPlaceholder.text, text: $inputText, axis: .vertical)
+                    .focused($inputFocused)
+                    .lineLimit(1...4)
+                    .padding(12)
+                    .background(AppPalette.secondaryBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
 
-            Button {
-                // 语音按钮：聚焦输入框，唤起输入法自带语音识别；App 不自带语音引擎、不接外部语音服务。
-                inputFocused = true
-            } label: {
-                Image(systemName: "mic")
-                    .frame(width: 40, height: 40)
-            }
-
-            Button {
-                showAttachmentImporter = true
-            } label: {
-                Image(systemName: "paperclip")
-                    .frame(width: 40, height: 40)
-            }
-
-            Button {
-                if let pasted = UIPasteboard.general.string, !pasted.isEmpty {
-                    inputText += pasted
+                Button {
+                    sendMessage()
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.title2)
+                        .frame(width: 40, height: 40)
                 }
-            } label: {
-                Image(systemName: "doc.on.clipboard")
-                    .frame(width: 40, height: 40)
             }
 
-            Button {
-                sendMessage()
-            } label: {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.title2)
+            HStack(spacing: 10) {
+                Button {
+                    // 语音按钮：聚焦输入框，唤起输入法自带语音识别；App 不自带语音引擎、不接外部语音服务。
+                    inputFocused = true
+                } label: {
+                    Image(systemName: "mic")
+                        .frame(width: 40, height: 40)
+                }
+
+                Button {
+                    showAttachmentImporter = true
+                } label: {
+                    Image(systemName: "paperclip")
+                        .frame(width: 40, height: 40)
+                }
+
+                Button {
+                    if let pasted = UIPasteboard.general.string, !pasted.isEmpty {
+                        inputText += pasted
+                    }
+                } label: {
+                    Image(systemName: "doc.on.clipboard")
+                        .frame(width: 40, height: 40)
+                }
+
+                Spacer()
             }
         }
         .padding()

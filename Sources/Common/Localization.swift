@@ -9,6 +9,7 @@ enum LocalizedKey: String {
     case inputPlaceholder = "input_placeholder"
     case send = "send"
     case voice = "voice"
+    case holdToTalk = "hold_to_talk"
     case copy = "copy"
     case cut = "cut"
     case paste = "paste"
@@ -88,6 +89,7 @@ enum LocalizedKey: String {
         "input_placeholder": "输入你的需求…",
         "send": "发送",
         "voice": "语音",
+        "hold_to_talk": "按住说话",
         "copy": "复制",
         "cut": "剪切",
         "paste": "粘贴",
@@ -160,6 +162,7 @@ enum LocalizedKey: String {
         "input_placeholder": "Type your request…",
         "send": "Send",
         "voice": "Voice",
+        "hold_to_talk": "Hold to Talk",
         "copy": "Copy",
         "cut": "Cut",
         "paste": "Paste",
