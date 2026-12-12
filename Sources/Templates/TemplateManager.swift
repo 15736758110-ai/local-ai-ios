@@ -50,6 +50,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     @Published var lastGeneratedProjectName: String = ""
     @Published var lastGeneratedContent: String = ""
     @Published var lastGeneratedFilePath: String = ""
+    @Published var generatedFiles: [GeneratedProjectFile] = []
     @Published var generatedProjectCount: Int = 0
     private let store = JsonStore<TemplateInfo>(fileName: "installed_templates")
 
@@ -192,23 +193,72 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         return total
     }
 
-    // 把拼装结果写入本机工程目录，供代码编辑区与后续提交流程读取。
+    // 把多文件拼装结果写入本机工程目录，供代码编辑区与后续提交流程读取。
     @discardableResult
-    func saveAssembledProject(projectName: String, content: String) -> URL? {
+    func saveAssembledProject(projectName: String, files: [GeneratedProjectFile]) -> URL? {
+        guard !files.isEmpty else {
+            return nil
+        }
+        for file in files {
+            if !isSafeRelativePath(file.relativePath) {
+                return nil
+            }
+        }
+
+        let fileManager = FileManager.default
         let projectsFolder = AppDirectories.projects
         let sanitized = projectName.isEmpty ? "LocalApp" : projectName
         let baseName = sanitized.replacingOccurrences(of: " ", with: "-")
-        let destination = projectsFolder.appendingPathComponent(baseName).appendingPathExtension("swift")
+        let projectFolder = projectsFolder.appendingPathComponent(baseName)
+
         do {
-            try content.write(to: destination, atomically: true, encoding: .utf8)
+            try fileManager.createDirectory(at: projectFolder, withIntermediateDirectories: true)
+            var firstFilePath = ""
+            var joinedContent = ""
+            for file in files {
+                let destination = projectFolder.appendingPathComponent(file.relativePath)
+                let parentFolder = destination.deletingLastPathComponent()
+                try fileManager.createDirectory(at: parentFolder, withIntermediateDirectories: true)
+                try file.content.write(to: destination, atomically: true, encoding: .utf8)
+                if firstFilePath.isEmpty {
+                    firstFilePath = destination.path
+                }
+                if !joinedContent.isEmpty {
+                    joinedContent += "\n\n"
+                }
+                joinedContent += file.content
+            }
+            generatedFiles = files
             lastGeneratedProjectName = sanitized
-            lastGeneratedContent = content
-            lastGeneratedFilePath = destination.path
+            lastGeneratedContent = joinedContent
+            lastGeneratedFilePath = firstFilePath
             generatedProjectCount += 1
-            return destination
+            return projectFolder
         } catch {
             return nil
         }
+    }
+
+    // 单文件兼容入口：旧调用继续生成 ContentView.swift。
+    @discardableResult
+    func saveAssembledProject(projectName: String, content: String) -> URL? {
+        let file = GeneratedProjectFile(
+            relativePath: "ContentView.swift",
+            content: content,
+            language: "swift"
+        )
+        return saveAssembledProject(projectName: projectName, files: [file])
+    }
+
+    // 校验生成文件相对路径不包含空目录或上级目录跳转。
+    private func isSafeRelativePath(_ path: String) -> Bool {
+        let components = path.components(separatedBy: "/")
+        for component in components {
+            if component.isEmpty || component == ".." {
+                return false
+            }
+        }
+        return true
     }
 
     // 是否已有成功生成的工程文件；供代码编辑入口状态判断。
@@ -229,6 +279,29 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     // 最近生成文件路径字符数；供模板生成结果排查占用估算。
     var lastGeneratedFilePathCharacterCount: Int {
         return lastGeneratedFilePath.count
+    }
+
+    // 本次生成的工程文件数量；供多文件工程清单角标展示。
+    var generatedFileCount: Int {
+        return generatedFiles.count
+    }
+
+    // 本次生成全部代码字符总数；供工程代码规模估算。
+    var totalGeneratedContentCharacterCount: Int {
+        var total = 0
+        for file in generatedFiles {
+            total += file.contentCharacterCount
+        }
+        return total
+    }
+
+    // 本次生成全部相对路径字符总数；供工程文件清单元信息占用估算。
+    var totalGeneratedPathCharacterCount: Int {
+        var total = 0
+        for file in generatedFiles {
+            total += file.pathCharacterCount
+        }
+        return total
     }
 
     func refreshTemplateList() {

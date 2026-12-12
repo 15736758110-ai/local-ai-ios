@@ -9,15 +9,17 @@ struct ModelRequest: Identifiable {
     var attachmentTexts: [String]
     var browserContext: String
     var downloadContext: String
+    var projectContext: String
     var createdAt: Date
 
-    init(id: UUID = UUID(), prompt: String, history: [ChatMessage], attachmentTexts: [String], browserContext: String, downloadContext: String = "", createdAt: Date = Date()) {
+    init(id: UUID = UUID(), prompt: String, history: [ChatMessage], attachmentTexts: [String], browserContext: String, downloadContext: String = "", projectContext: String = "", createdAt: Date = Date()) {
         self.id = id
         self.prompt = prompt
         self.history = history
         self.attachmentTexts = attachmentTexts
         self.browserContext = browserContext
         self.downloadContext = downloadContext
+        self.projectContext = projectContext
         self.createdAt = createdAt
     }
 
@@ -46,6 +48,11 @@ struct ModelRequest: Identifiable {
         return downloadContext.count
     }
 
+    // 本机生成工程上下文字符数；供模板代码与模型请求占用估算。
+    var projectContextCharacterCount: Int {
+        return projectContext.count
+    }
+
     // 附件文本总字符数；供请求上下文占用估算。
     var totalAttachmentTextCharacterCount: Int {
         var total = 0
@@ -70,6 +77,10 @@ struct ModelRequest: Identifiable {
 
         if !downloadContext.isEmpty {
             parts.append("下载任务状态：\n\(downloadContext)")
+        }
+
+        if !projectContext.isEmpty {
+            parts.append("本机生成工程：\n\(projectContext)")
         }
 
         let recentHistory = Array(history.suffix(historyLimit))

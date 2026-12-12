@@ -20,6 +20,7 @@ final class ChatStore: ObservableObject {
     // 模型管理器由 App 入口注入；对话状态通过它发起推理请求。
     weak var modelManager: ModelManager?
     weak var browserController: BrowserController?
+    weak var templateManager: TemplateManager?
 
     init() {
         messages = messageStore.load()
@@ -43,12 +44,14 @@ final class ChatStore: ObservableObject {
         }
         let browserContext = browserController?.browserSummary() ?? ""
         let downloadContext = browserController?.downloadManager?.statusSummary() ?? ""
+        let projectContext = generatedProjectContext()
         let request = ModelRequest(
             prompt: text,
             history: trimmedHistory(),
             attachmentTexts: attachmentTexts,
             browserContext: browserContext,
-            downloadContext: downloadContext
+            downloadContext: downloadContext,
+            projectContext: projectContext
         )
 
         guard let manager = modelManager else {
@@ -345,6 +348,15 @@ final class ChatStore: ObservableObject {
     func prepareContextForNewRequest() {
         MemoryManager.shared.releaseTemporaryText(key: "pageText")
         releaseRemovedAttachmentCache()
+    }
+
+    // 组装本机最近生成工程的简短上下文；没有生成记录时返回空字符串。
+    private func generatedProjectContext() -> String {
+        guard let manager = templateManager, manager.hasGeneratedProject else {
+            return ""
+        }
+        let preview = String(manager.lastGeneratedContent.prefix(1000))
+        return "工程名：\(manager.lastGeneratedProjectName)\n文件路径：\(manager.lastGeneratedFilePath)\n代码预览：\(preview)"
     }
 
     private func persistMessages() {

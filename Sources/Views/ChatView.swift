@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ChatView: View {
     @EnvironmentObject var modelManager: ModelManager
     @EnvironmentObject var browserController: BrowserController
+    @EnvironmentObject var templateManager: TemplateManager
     @StateObject private var chat: ChatStore
 
     init() {
@@ -65,6 +66,7 @@ struct ChatView: View {
             .onAppear {
                 chat.modelManager = modelManager
                 chat.browserController = browserController
+                chat.templateManager = templateManager
                 if let pending = chat.consumePendingCommand() {
                     chat.send(pending)
                 }
