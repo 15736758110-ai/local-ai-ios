@@ -11,6 +11,11 @@ struct MLModelInfo: Identifiable, Codable {
     var fileName: String
     var localPath: String
     var isEnabled: Bool
+
+    // 模型名称字符数；供模型清单占用与状态排查估算。
+    var nameCharacterCount: Int {
+        return name.count
+    }
 }
 
 // 模型管理协议：加载 / 卸载 / 切换；第一版预留推理请求入口。只驻留当前模型，不用即释放，控制 RAM。
@@ -108,6 +113,11 @@ final class ModelManager: ObservableObject, ModelManaging {
         return count
     }
 
+    // 已停用模型数量；供模型分区角标展示。
+    var disabledModelCount: Int {
+        return installedModels.count - enabledModelCount
+    }
+
     func refreshModelList() {
         let files = AppDirectories.files(
             in: AppDirectories.models,
@@ -146,7 +156,7 @@ final class ModelManager: ObservableObject, ModelManaging {
                 _ = loaded
                 replyText = "模型已加载；当前骨架尚未接通 prediction 输入输出适配。\n\n当前问题：\(request.prompt)\n\n上下文长度：\(composed.count) 字符。"
             } else {
-                replyText = "已收到本轮问题：\n\(request.prompt)\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。\n\n组装后的上下文长度：\(composed.count) 字符。"
+                replyText = "已收到本轮问题：\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。\n\n组装后的上下文长度：\(composed.count) 字符。"
             }
             return ModelReply(text: replyText, codeBlocks: [], browserActions: [])
         } completion: { completedResult in
