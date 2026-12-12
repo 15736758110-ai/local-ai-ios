@@ -1,9 +1,19 @@
 import SwiftUI
 import UIKit
 
-// 代码编辑界面：代码区手动编辑，支持复制、剪切、外部粘贴导入、清空。
 struct CodeEditorView: View {
     @StateObject private var editor = CodeEditorViewModel()
+    private let initialCode: String
+    private let initialFileName: String
+    private let initialLanguage: String
+    private let initialPath: String
+
+    init(code: String = "", fileName: String = "ContentView.swift", language: String = "swift", localPath: String = "") {
+        initialCode = code
+        initialFileName = fileName
+        initialLanguage = language
+        initialPath = localPath
+    }
 
     var body: some View {
         NavigationStack {
@@ -28,6 +38,9 @@ struct CodeEditorView: View {
                     Button(LocalizedKey.clear.text) {
                         editor.replaceSelection(with: "")
                     }
+                    Button(LocalizedKey.save.text) {
+                        editor.save()
+                    }
                 }
 
                 TextEditor(text: $editor.code)
@@ -36,6 +49,9 @@ struct CodeEditorView: View {
             }
             .padding()
             .navigationTitle(LocalizedKey.codeEditor.text)
+            .onAppear {
+                editor.load(code: initialCode, fileName: initialFileName, language: initialLanguage, localPath: initialPath)
+            }
         }
     }
 }

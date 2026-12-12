@@ -1,6 +1,5 @@
 import SwiftUI
 
-// 本地化：仅中英文。界面文案走字符串表，切换后即时刷新。
 enum LocalizedKey: String {
     case tabChat = "tab_chat"
     case tabBrowser = "tab_browser"
@@ -57,13 +56,13 @@ enum LocalizedKey: String {
     case buildStatus = "build_status"
     case attachment = "attachment"
     case thinking = "thinking"
+    case save = "save"
 
     var text: String {
         NSLocalizedString(rawValue, comment: "")
     }
 }
 
-// 支持的语言：中文、英文。
 enum AppLanguage: String, CaseIterable, Identifiable {
     case zh = "zh-Hans"
     case en = "en"

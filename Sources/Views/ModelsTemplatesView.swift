@@ -12,6 +12,10 @@ struct ModelsTemplatesView: View {
     @State private var showPreview: Bool = false
     @State private var previewText: String = ""
     @State private var showEditor: Bool = false
+    @State private var editorCode: String = ""
+    @State private var editorFileName: String = "ContentView.swift"
+    @State private var editorLanguage: String = "swift"
+    @State private var editorPath: String = ""
     @State private var fileCatalog: [CatalogEntry] = []
 
     var body: some View {
@@ -79,6 +83,10 @@ struct ModelsTemplatesView: View {
 
                 Section(LocalizedKey.codeEditor.text) {
                     Button(LocalizedKey.codeEditor.text) {
+                        editorCode = ""
+                        editorFileName = "ContentView.swift"
+                        editorLanguage = "swift"
+                        editorPath = ""
                         showEditor = true
                     }
                 }
@@ -150,7 +158,7 @@ struct ModelsTemplatesView: View {
                 }
             }
             .sheet(isPresented: $showEditor) {
-                CodeEditorView()
+                CodeEditorView(code: editorCode, fileName: editorFileName, language: editorLanguage, localPath: editorPath)
             }
         }
     }
@@ -158,7 +166,12 @@ struct ModelsTemplatesView: View {
     private func buildPreview(_ id: String) {
         let result = templateManager.assemble(projectName: "LocalApp", templateId: id, parameters: [:])
         if !result.isEmpty {
-            _ = templateManager.saveAssembledProject(projectName: "LocalApp", content: result)
+            if let savedURL = templateManager.saveAssembledProject(projectName: "LocalApp", content: result) {
+                editorCode = result
+                editorFileName = savedURL.lastPathComponent
+                editorLanguage = savedURL.pathExtension.isEmpty ? "swift" : savedURL.pathExtension
+                editorPath = savedURL.path
+            }
         }
         previewText = result.isEmpty ? "(模板内容为空)" : result
         showPreview = true
