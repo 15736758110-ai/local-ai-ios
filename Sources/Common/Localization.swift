@@ -20,6 +20,8 @@ enum LocalizedKey: String {
     case translateToChinese = "translate_to_chinese"
     case download = "download"
     case clearChat = "clear_chat"
+    case chatHistory = "chat_history"
+    case emptyChatHistory = "empty_chat_history"
     case importModel = "import_model"
     case importScript = "import_script"
     case importTemplate = "import_template"
@@ -114,7 +116,9 @@ enum LocalizedKey: String {
         "view": "查看",
         "translate_to_chinese": "翻译成中文",
         "download": "下载",
-        "clear_chat": "清空对话",
+        "clear_chat": "新对话",
+        "chat_history": "历史对话",
+        "empty_chat_history": "暂无历史对话",
         "import_model": "导入模型",
         "import_script": "导入脚本",
         "import_template": "导入模板",
@@ -202,7 +206,9 @@ enum LocalizedKey: String {
         "view": "View",
         "translate_to_chinese": "Translate to Chinese",
         "download": "Download",
-        "clear_chat": "Clear Chat",
+        "clear_chat": "New Chat",
+        "chat_history": "Chat History",
+        "empty_chat_history": "No chat history",
         "import_model": "Import Model",
         "import_script": "Import Script",
         "import_template": "Import Template",

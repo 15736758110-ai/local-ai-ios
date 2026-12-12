@@ -14,8 +14,9 @@ struct ChatView: View {
     }
     @State private var inputText: String = ""
     @State private var showAttachmentImporter: Bool = false
+    @State private var showHistory: Bool = false
     // 语音展示态：App 不自带录音引擎，此状态只在“按住说话”外观与键盘输入外观之间切换。
-    @State private var voiceMode: Bool = true
+    @State private var voiceMode: Bool = false
     @State private var voicePressing: Bool = false
     @FocusState private var inputFocused: Bool
 
@@ -58,12 +59,23 @@ struct ChatView: View {
 
                 inputBar
             }
-            .navigationTitle(LocalizedKey.tabChat.text)
+            .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showHistory = true
+                    } label: {
+                        Image(systemName: "list.bullet")
+                            .font(.system(size: 17, weight: .semibold))
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(LocalizedKey.clearChat.text) {
+                    Button {
                         chat.clear()
+                    } label: {
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 17, weight: .semibold))
                     }
                 }
             }
@@ -82,6 +94,9 @@ struct ChatView: View {
             ) { result in
                 handleAttachmentImport(result: result)
             }
+            .sheet(isPresented: $showHistory) {
+                ChatHistoryView(chat: chat, isPresented: $showHistory)
+            }
         }
     }
 
@@ -98,21 +113,40 @@ struct ChatView: View {
 
     private var textInputRow: some View {
         HStack(spacing: 10) {
+            Button {
+                showAttachmentImporter = true
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: 38, height: 38)
+            }
+
             TextField(LocalizedKey.inputPlaceholder.text, text: $inputText, axis: .vertical)
                 .focused($inputFocused)
                 .lineLimit(1...4)
-                .padding(12)
-                .background(AppPalette.secondaryBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+            Button {
+                voiceMode = true
+                inputFocused = false
+            } label: {
+                Image(systemName: "mic")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 38, height: 38)
+            }
 
             Button {
                 sendMessage()
             } label: {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.title2)
-                    .frame(width: 40, height: 40)
+                Image(systemName: "waveform")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundColor(AppPalette.accent)
+                    .frame(width: 38, height: 38)
             }
         }
+        .padding(.horizontal, 10)
+        .frame(minHeight: 52)
+        .background(AppPalette.secondaryBackground)
+        .clipShape(Capsule())
     }
 
     private var voiceInputBar: some View {
@@ -229,24 +263,40 @@ struct ThinkingStepsView: View {
 struct MessageBubble: View {
     let message: ChatMessage
 
+    private var isUser: Bool {
+        return message.role == .user
+    }
+
     var body: some View {
-        HStack {
-            if message.role == .user { Spacer() }
+        HStack(alignment: .top, spacing: 8) {
+            if !isUser {
+                Image(systemName: "face.smiling.fill")
+                    .font(.title2)
+                    .foregroundColor(AppPalette.secondaryText)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(AppPalette.secondaryBackground))
+            }
             VStack(alignment: .leading, spacing: 8) {
-                Text(message.content)
+                if message.content.isEmpty && message.codeBlocks.isEmpty {
+                    ProgressView()
+                } else {
+                    Text(message.content)
+                }
                 ForEach(message.codeBlocks) { block in
                     CodeCardView(block: block)
                 }
             }
             .padding(12)
-            .background(AppPalette.cardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .background(isUser ? AppPalette.accent : AppPalette.cardBackground)
+            .foregroundColor(isUser ? Color.white : AppPalette.primaryText)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .frame(maxWidth: 300, alignment: isUser ? .trailing : .leading)
             .contextMenu {
                 Button(LocalizedKey.copy.text) {
                     UIPasteboard.general.string = message.content
                 }
             }
-            if message.role == .assistant { Spacer() }
+            if isUser { Spacer() }
         }
     }
 }
@@ -274,6 +324,63 @@ struct CodeCardView: View {
         .contextMenu {
             Button(LocalizedKey.copy.text) {
                 UIPasteboard.general.string = block.code
+            }
+        }
+    }
+}
+
+// 历史会话列表：恢复此前消息与附件，也可滑动删除旧会话。
+private struct ChatHistoryView: View {
+    @ObservedObject var chat: ChatStore
+    @Binding var isPresented: Bool
+
+    private let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter
+    }()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if chat.sessions.isEmpty {
+                    Text(LocalizedKey.emptyChatHistory.text)
+                        .foregroundColor(AppPalette.secondaryText)
+                }
+                ForEach(chat.sessions) { session in
+                    Button {
+                        chat.loadSession(id: session.id)
+                        isPresented = false
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(session.title)
+                                .font(.body)
+                                .foregroundColor(AppPalette.primaryText)
+                            HStack(spacing: 8) {
+                                Text(dateFormatter.string(from: session.updatedAt))
+                                Text("\(session.messageCount)")
+                            }
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                        }
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) {
+                            chat.deleteSession(id: session.id)
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                    }
+                }
+            }
+            .navigationTitle(LocalizedKey.chatHistory.text)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(LocalizedKey.cancel.text) {
+                        isPresented = false
+                    }
+                }
             }
         }
     }

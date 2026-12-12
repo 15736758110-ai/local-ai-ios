@@ -14,7 +14,9 @@
 "view" = "View";
 "translate_to_chinese" = "Translate to Chinese";
 "download" = "Download";
-"clear_chat" = "Clear Chat";
+"clear_chat" = "New Chat";
+"chat_history" = "Chat History";
+"empty_chat_history" = "No chat history";
 "import_model" = "Import Model";
 "import_script" = "Import Script";
 "import_template" = "Import Template";

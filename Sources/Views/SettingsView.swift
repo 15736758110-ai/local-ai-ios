@@ -44,7 +44,18 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.05, green: 0.08, blue: 0.16),
+                        Color(red: 0.03, green: 0.12, blue: 0.28)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+
+                Form {
                 Section(LocalizedKey.language.text) {
                     ForEach(AppLanguage.allCases) { language in
                         HStack(spacing: 10) {
@@ -88,17 +99,17 @@ struct SettingsView: View {
                 }
 
                 Section(LocalizedKey.general.text) {
-                    settingRow(title: .showBrowserPage, description: .browserPageDesc, isOn: $settings.showBrowserPage)
-                    settingRow(title: .useLocation, description: .useLocationDesc, isOn: $settings.useLocation)
+                    settingRow(title: .showBrowserPage, description: .browserPageDesc, icon: "globe", isOn: $settings.showBrowserPage)
+                    settingRow(title: .useLocation, description: .useLocationDesc, icon: "location", isOn: $settings.useLocation)
                     if !locationManager.cityName.isEmpty {
                         Text("\(LocalizedKey.location.text)：\(locationManager.cityName)")
                             .font(.caption)
                             .foregroundColor(AppPalette.secondaryText)
                     }
-                    settingRow(title: .dailyNews, description: .dailyNewsDesc, isOn: $settings.dailyNewsEnabled)
-                    settingRow(title: .notification, description: .notificationDesc, isOn: $settings.notificationEnabled)
-                    settingRow(title: .completionSound, description: .completionSoundDesc, isOn: $settings.completionSoundEnabled)
-                    settingRow(title: .backgroundRefresh, description: .backgroundRefreshDesc, isOn: $settings.backgroundRefreshEnabled)
+                    settingRow(title: .dailyNews, description: .dailyNewsDesc, icon: "newspaper", isOn: $settings.dailyNewsEnabled)
+                    settingRow(title: .notification, description: .notificationDesc, icon: "bell", isOn: $settings.notificationEnabled)
+                    settingRow(title: .completionSound, description: .completionSoundDesc, icon: "speaker.wave.2", isOn: $settings.completionSoundEnabled)
+                    settingRow(title: .backgroundRefresh, description: .backgroundRefreshDesc, icon: "arrow.clockwise", isOn: $settings.backgroundRefreshEnabled)
                 }
 
                 Section(LocalizedKey.scriptManagement.text) {
@@ -127,7 +138,7 @@ struct SettingsView: View {
                 }
 
                 Section(LocalizedKey.githubAcceleration.text) {
-                    settingRow(title: .githubAcceleration, description: .githubAccelerationDesc, isOn: $settings.githubAccelerationEnabled)
+                    settingRow(title: .githubAcceleration, description: .githubAccelerationDesc, icon: "link", isOn: $settings.githubAccelerationEnabled)
                 }
 
                 Section(LocalizedKey.versionTitle.text) {
@@ -137,7 +148,7 @@ struct SettingsView: View {
                 }
 
                 Section(LocalizedKey.developerMode.text) {
-                    settingRow(title: .developerMode, description: .developerModeDesc, isOn: $settings.developerModeEnabled)
+                    settingRow(title: .developerMode, description: .developerModeDesc, icon: "hammer", isOn: $settings.developerModeEnabled)
                 }
 
                 Section(LocalizedKey.buildStatus.text) {
@@ -147,6 +158,8 @@ struct SettingsView: View {
                         Label(LocalizedKey.buildStatus.text, systemImage: "hammer")
                     }
                 }
+                }
+                .scrollContentBackground(.hidden)
             }
             .navigationTitle(LocalizedKey.tabSettings.text)
             .navigationBarTitleDisplayMode(.inline)
@@ -197,13 +210,15 @@ struct SettingsView: View {
         }
     }
 
-    private func settingRow(title: LocalizedKey, description: LocalizedKey, isOn: Binding<Bool>) -> some View {
+    private func settingRow(title: LocalizedKey, description: LocalizedKey, icon: String, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+            rowIcon(icon: icon)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title.text)
                     .font(.body)
+                    .foregroundColor(AppPalette.primaryText)
                 Text(description.text)
-                    .font(.subheadline)
+                    .font(.caption)
                     .foregroundColor(AppPalette.secondaryText)
             }
             Spacer()
@@ -213,6 +228,14 @@ struct SettingsView: View {
         .frame(minHeight: 52)
         .padding(.vertical, 8)
         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+    }
+
+    private func rowIcon(icon: String) -> some View {
+        Image(systemName: icon)
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundColor(AppPalette.accent)
+            .frame(width: 34, height: 34)
+            .background(Circle().fill(AppPalette.accent.opacity(0.15)))
     }
 
     private func themeDisplayName(_ theme: AppTheme) -> String {

@@ -118,6 +118,15 @@ final class ModelManager: ObservableObject, ModelManaging {
         refreshModelList()
     }
 
+    // 启用或停用本机模型；停用后界面不允许加载该模型。
+    func setModelEnabled(id: String, enabled: Bool) {
+        guard let index = installedModels.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        installedModels[index].isEnabled = enabled
+        store.save(installedModels)
+    }
+
     // 登记或更新模型输入特征映射；真实 Core ML prediction 接入后按特征名称对齐请求字段。
     func setInputBinding(featureName: String, featureType: String, isMapped: Bool, note: String) {
         upsertBinding(

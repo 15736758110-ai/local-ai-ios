@@ -33,6 +33,36 @@ struct ChatMessage: Identifiable, Codable {
     }
 }
 
+// 历史会话：保存一组消息与附件；当前会话切换到新对话或历史记录时归档。
+struct ChatSession: Identifiable, Codable {
+    let id: UUID
+    var title: String
+    var messages: [ChatMessage]
+    var attachments: [FileAttachment]
+    var createdAt: Date
+    var updatedAt: Date
+
+    init(
+        id: UUID = UUID(),
+        title: String,
+        messages: [ChatMessage],
+        attachments: [FileAttachment],
+        createdAt: Date = Date(),
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.title = title
+        self.messages = messages
+        self.attachments = attachments
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
+    var messageCount: Int {
+        return messages.count
+    }
+}
+
 // 代码块：卡片化展示，代码区支持复制 / 剪切 / 粘贴 / 手动编辑。
 struct CodeBlock: Identifiable, Codable {
     let id: UUID

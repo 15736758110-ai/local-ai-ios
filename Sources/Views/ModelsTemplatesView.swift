@@ -76,28 +76,39 @@ struct ModelsTemplatesView: View {
             List {
                 Section(LocalizedKey.tabModels.text) {
                     ForEach(modelManager.installedModels) { model in
-                        Button {
-                            modelManager.loadModel(id: model.id)
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(model.name)
-                                    Text(ByteFormat.bytes(model.fileSizeBytes))
-                                        .font(.caption)
-                                        .foregroundColor(AppPalette.secondaryText)
-                                }
-                                Spacer()
-                                if model.id == modelManager.activeModelId {
-                                    Text(LocalizedKey.modelActive.text)
-                                        .font(.caption)
-                                        .foregroundColor(AppPalette.secondaryText)
-                                }
-                                Button(LocalizedKey.unload.text) {
-                                    modelManager.unloadModel()
-                                }
-                                Button(LocalizedKey.delete.text, role: .destructive) {
-                                    modelManager.removeModel(id: model.id)
-                                }
+                        let fileExists = FileManager.default.fileExists(atPath: model.localPath)
+                        let loadDisabled = !model.isEnabled || !fileExists
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(model.name)
+                                    .foregroundColor(AppPalette.primaryText)
+                                Text(modelStatusText(model: model, fileExists: fileExists))
+                                    .font(.caption)
+                                    .foregroundColor(AppPalette.secondaryText)
+                            }
+                            Spacer()
+                            Toggle(
+                                isOn: Binding(
+                                    get: { model.isEnabled },
+                                    set: { enabled in
+                                        modelManager.setModelEnabled(id: model.id, enabled: enabled)
+                                    }
+                                )
+                            ) {
+                                EmptyView()
+                            }
+                            .labelsHidden()
+                            Button {
+                                modelManager.loadModel(id: model.id)
+                            } label: {
+                                Text(model.id == modelManager.activeModelId ? LocalizedKey.modelActive.text : "加载")
+                            }
+                            .disabled(loadDisabled)
+                            Button(LocalizedKey.unload.text) {
+                                modelManager.unloadModel()
+                            }
+                            Button(LocalizedKey.delete.text, role: .destructive) {
+                                modelManager.removeModel(id: model.id)
                             }
                         }
                     }
@@ -113,10 +124,19 @@ struct ModelsTemplatesView: View {
 
                 Section(LocalizedKey.importTemplate.text) {
                     ForEach(templateManager.templates) { template in
+                        let missingCount = templateManager.missingParameterCount(
+                            templateId: template.id,
+                            parameters: [:]
+                        )
+                        let complete = templateManager.assembledIsComplete(
+                            projectName: "LocalApp",
+                            templateId: template.id,
+                            parameters: [:]
+                        )
                         HStack {
-                            VStack(alignment: .leading) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(template.name)
-                                Text(template.category)
+                                Text(templateCategoryText(template: template, missingCount: missingCount, complete: complete))
                                     .font(.caption)
                                     .foregroundColor(AppPalette.secondaryText)
                             }
@@ -124,6 +144,7 @@ struct ModelsTemplatesView: View {
                             Button(LocalizedKey.assemble.text) {
                                 buildPreview(template.id)
                             }
+                            .disabled(!complete)
                             Button(LocalizedKey.delete.text, role: .destructive) {
                                 templateManager.removeTemplate(id: template.id)
                             }
@@ -238,7 +259,37 @@ struct ModelsTemplatesView: View {
         }
     }
 
+    private func modelStatusText(model: MLModelInfo, fileExists: Bool) -> String {
+        if !fileExists {
+            return "模型文件缺失"
+        }
+        if !model.isEnabled {
+            return "已停用"
+        }
+        if model.id == modelManager.activeModelId && modelManager.predictionReady {
+            return "可推理"
+        }
+        return "等待加载"
+    }
+
+    private func templateCategoryText(template: TemplateInfo, missingCount: Int, complete: Bool) -> String {
+        if complete {
+            return "\(template.category) · 参数完整"
+        }
+        return "\(template.category) · 缺少 \(missingCount) 个参数"
+    }
+
     private func buildPreview(_ id: String) {
+        let complete = templateManager.assembledIsComplete(
+            projectName: "LocalApp",
+            templateId: id,
+            parameters: [:]
+        )
+        guard complete else {
+            previewText = "模板仍缺少参数，请先补全占位符后再拼装。"
+            showPreview = true
+            return
+        }
         let result = templateManager.assemble(projectName: "LocalApp", templateId: id, parameters: [:])
         if !result.isEmpty {
             if let savedURL = templateManager.saveAssembledProject(projectName: "LocalApp", content: result) {

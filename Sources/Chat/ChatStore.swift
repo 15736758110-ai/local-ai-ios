@@ -13,9 +13,11 @@ final class ChatStore: ObservableObject {
     @Published var isReplying: Bool = false
     @Published var streamingFragmentCount: Int = 0
     @Published var lastStreamingFragment: String = ""
+    @Published var sessions: [ChatSession] = []
 
     private let messageStore = JsonStore<ChatMessage>(fileName: "chat_messages")
     private let attachmentStore = JsonStore<FileAttachment>(fileName: "chat_attachments")
+    private let sessionStore = JsonStore<ChatSession>(fileName: "chat_sessions")
 
     // 模型管理器由 App 入口注入；对话状态通过它发起推理请求。
     weak var modelManager: ModelManager?
@@ -25,6 +27,7 @@ final class ChatStore: ObservableObject {
     init() {
         messages = messageStore.load()
         attachments = attachmentStore.load()
+        sessions = sessionStore.load()
     }
 
     func send(_ text: String) {
@@ -119,6 +122,7 @@ final class ChatStore: ObservableObject {
     }
 
     func clear() {
+        archiveCurrentSession()
         messages.removeAll()
         attachments.removeAll()
         thinkingSteps.removeAll()
@@ -127,6 +131,63 @@ final class ChatStore: ObservableObject {
         lastStreamingFragment = ""
         persistMessages()
         persistAttachments()
+    }
+
+    // 切换历史会话：先归档当前未保存会话，再恢复历史消息与附件。
+    func loadSession(id: UUID) {
+        archiveCurrentSession()
+        guard let index = sessions.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        let session = sessions[index]
+        sessions.remove(at: index)
+        messages = session.messages
+        attachments = session.attachments
+        thinkingSteps.removeAll()
+        pendingPrompt = nil
+        streamingFragmentCount = 0
+        lastStreamingFragment = ""
+        persistSessions()
+        persistMessages()
+        persistAttachments()
+    }
+
+    func deleteSession(id: UUID) {
+        sessions.removeAll { $0.id == id }
+        persistSessions()
+    }
+
+    private func archiveCurrentSession() {
+        guard !messages.isEmpty else {
+            return
+        }
+        let title = sessionTitle()
+        let session = ChatSession(
+            title: title,
+            messages: messages,
+            attachments: attachments,
+            updatedAt: Date()
+        )
+        if let firstMessageID = messages.first?.id {
+            sessions.removeAll { $0.messages.first?.id == firstMessageID }
+        }
+        sessions.insert(session, at: 0)
+        if sessions.count > 50 {
+            sessions = Array(sessions.prefix(50))
+        }
+        persistSessions()
+    }
+
+    private func sessionTitle() -> String {
+        guard let userMessage = messages.first(where: { $0.role == .user }) else {
+            return "对话"
+        }
+        let trimmed = userMessage.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(trimmed.prefix(20)).isEmpty ? "对话" : String(trimmed.prefix(20))
+    }
+
+    private func persistSessions() {
+        sessionStore.save(sessions)
     }
 
     // MARK: 思考步骤编排
