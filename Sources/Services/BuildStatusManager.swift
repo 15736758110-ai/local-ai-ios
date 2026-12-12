@@ -47,6 +47,11 @@ final class BuildStatusManager: ObservableObject {
         return count
     }
 
+    // 未结束构建记录数量；供构建分区角标展示。
+    var unfinishedRecordCount: Int {
+        return records.count - finishedRecordCount
+    }
+
     private func persist() {
         store.save(records)
     }
