@@ -249,7 +249,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         } else {
             downloadTask = session.downloadTask(with: url)
         }
-        taskIdentifierMap(downloadTask.taskIdentifier, uuid: uuid)
+        taskIdentifierMap[downloadTask.taskIdentifier] = uuid
         backgroundTasks[uuid] = downloadTask
         updateStatus(id: uuid, status: .downloading)
         downloadTask.resume()
