@@ -13,6 +13,8 @@ final class ChatStore: ObservableObject {
     @Published var isReplying: Bool = false
     @Published var streamingFragmentCount: Int = 0
     @Published var lastStreamingFragment: String = ""
+    @Published var replyStartedAt: Date?
+    @Published var replyFinishedAt: Date?
     @Published var sessions: [ChatSession] = []
 
     private let messageStore = JsonStore<ChatMessage>(fileName: "chat_messages")
@@ -129,6 +131,8 @@ final class ChatStore: ObservableObject {
         pendingPrompt = nil
         streamingFragmentCount = 0
         lastStreamingFragment = ""
+        replyStartedAt = nil
+        replyFinishedAt = nil
         persistMessages()
         persistAttachments()
     }
@@ -147,6 +151,8 @@ final class ChatStore: ObservableObject {
         pendingPrompt = nil
         streamingFragmentCount = 0
         lastStreamingFragment = ""
+        replyStartedAt = nil
+        replyFinishedAt = nil
         persistSessions()
         persistMessages()
         persistAttachments()
@@ -197,6 +203,8 @@ final class ChatStore: ObservableObject {
         isReplying = true
         streamingFragmentCount = 0
         lastStreamingFragment = ""
+        replyStartedAt = Date()
+        replyFinishedAt = nil
 
         let analyze = ThinkingStep(title: "分析需求", detail: text, status: .running)
         let plan = ThinkingStep(title: "规划执行步骤", detail: "判断是否需要浏览网页、调用模板或生成代码。", status: .pending)
@@ -210,7 +218,28 @@ final class ChatStore: ObservableObject {
         for index in thinkingSteps.indices {
             thinkingSteps[index].status = .completed
         }
+        replyFinishedAt = Date()
         isReplying = false
+    }
+
+    // 本轮回复耗时；界面每秒刷新一次时间戳，避免后台模型结束后继续跳动。
+    func replyElapsedSeconds(at date: Date) -> Int {
+        guard let startedAt = replyStartedAt else {
+            return 0
+        }
+        let finishedAt = replyFinishedAt ?? date
+        return max(0, Int(finishedAt.timeIntervalSince(startedAt).rounded()))
+    }
+
+    // 当前后端未返回真实 usage；这里用输出字符数做界面量级估算，不把它伪装成分词器 token。
+    var estimatedTokenCount: Int {
+        return max(streamingBufferCharacterCount, streamingFragmentCount)
+    }
+
+    func replySpeed(at date: Date) -> String {
+        let elapsed = max(1, replyElapsedSeconds(at: date))
+        let speed = Double(estimatedTokenCount) / Double(elapsed)
+        return String(format: "%.1f tok/s", speed)
     }
 
     // MARK: 附件

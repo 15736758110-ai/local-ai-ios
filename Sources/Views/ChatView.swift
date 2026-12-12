@@ -22,6 +22,9 @@ struct ChatView: View {
     // 语音胶囊只聚焦输入框并弹出键盘；系统键盘听写仍需用户手动点麦克风。
     @State private var voiceMode: Bool = false
     @State private var voicePressing: Bool = false
+    @State private var thinkingExpanded: Bool = true
+    @State private var replyNow: Date = Date()
+    @State private var clockTimer: Timer?
     @FocusState private var inputFocused: Bool
 
     // 当前对话消息数量；供对话页状态角标展示。
@@ -57,6 +60,18 @@ struct ChatView: View {
         return LocalizedKey.noSelectedModel.text
     }
 
+    // 空对话信息卡展示局域网地址；接口未配置时显示未配置，不暴露密钥。
+    private var remoteAddress: String {
+        guard isRemoteModelActive, let url = remoteStore.endpointURL else {
+            return "未配置"
+        }
+        var host = url.host ?? ""
+        if let port = url.port {
+            host += ":\(port)"
+        }
+        return host.isEmpty ? "未配置" : host
+    }
+
     // 文件选择器只列出解析器可读取的文本与代码类型，避免图片、PDF 等文件在列表中不可选择。
     private var supportedFileContentTypes: [UTType] {
         var types: [UTType] = [.plainText, .json, .xml, .sourceCode, .commaSeparatedText]
@@ -72,17 +87,36 @@ struct ChatView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 ScrollView {
-                    LazyVStack(spacing: 12) {
-                        modelStatusRow
-                        if !chat.thinkingSteps.isEmpty {
-                            ThinkingStepsView(steps: chat.thinkingSteps)
+                    if messageCount == 0 {
+                        ChatEmptyState(modelName: currentModelName, address: remoteAddress)
+                            .padding(.top, 44)
+                    } else {
+                        LazyVStack(spacing: 12) {
+                            modelStatusRow
+                            if !chat.thinkingSteps.isEmpty {
+                                ThinkingStepsView(
+                                    expanded: $thinkingExpanded,
+                                    steps: chat.thinkingSteps,
+                                    isRunning: chat.isReplying,
+                                    elapsedSeconds: chat.replyElapsedSeconds(at: replyNow),
+                                    tokenCount: chat.estimatedTokenCount
+                                )
+                            }
+                            ForEach(chat.messages) { message in
+                                let isLastMessage = message.id == chat.messages.last?.id
+                                let speedText = chat.replyStartedAt == nil ? nil : chat.replySpeed(at: replyNow)
+                                MessageBubble(
+                                    message: message,
+                                    isStreaming: isLastMessage && chat.isReplying,
+                                    showFooter: isLastMessage && !message.content.isEmpty,
+                                    replySpeed: speedText
+                                )
+                            }
                         }
-                        ForEach(chat.messages) { message in
-                            MessageBubble(message: message)
-                        }
+                        .padding(.horizontal, 12)
                     }
-                    .padding(.bottom, 100)
                 }
+                .padding(.bottom, 100)
 
                 if !chat.attachments.isEmpty {
                     AttachmentStrip(attachments: chat.attachments, remove: { id in
@@ -126,9 +160,16 @@ struct ChatView: View {
                 chat.modelManager = modelManager
                 chat.browserController = browserController
                 chat.templateManager = templateManager
+                clockTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+                    replyNow = Date()
+                }
                 if let pending = chat.consumePendingCommand() {
                     chat.send(pending)
                 }
+            }
+            .onDisappear {
+                clockTimer?.invalidate()
+                clockTimer = nil
             }
             .fileImporter(
                 isPresented: $showAttachmentImporter,
@@ -328,44 +369,154 @@ struct ChatView: View {
     }
 }
 
-// 思考步骤分区展示：步骤标题、说明与状态图标。
+// 助手小头像：思考胶囊与助手消息共用同一图标和尺寸。
+private struct AssistantAvatar: View {
+    var body: some View {
+        Circle()
+            .fill(AppPalette.secondaryBackground)
+            .frame(width: 28, height: 28)
+            .overlay(
+                Image(systemName: "leaf.fill")
+                    .font(.caption)
+                    .foregroundColor(AppPalette.accent)
+            )
+    }
+}
+
+// 思考胶囊：支持折叠展开；运行中显示秒数与估算片段，完成后显示耗时和量级估算。
 struct ThinkingStepsView: View {
+    @Binding var expanded: Bool
     let steps: [ThinkingStep]
+    let isRunning: Bool
+    let elapsedSeconds: Int
+    let tokenCount: Int
+
+    private var statusTitle: String {
+        if isRunning {
+            return "思考中… \(elapsedSeconds) s · \(tokenCount)"
+        }
+        return "思考了 \(elapsedSeconds) 秒 · \(tokenCount) 个 token"
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(steps) { step in
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: iconName(for: step.status))
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                expanded.toggle()
+            } label: {
+                HStack(spacing: 8) {
+                    AssistantAvatar()
+                    Circle()
+                        .fill(AppPalette.accent)
+                        .frame(width: 7, height: 7)
+                    Text(statusTitle)
+                        .font(.caption)
                         .foregroundColor(AppPalette.secondaryText)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(step.title).font(.subheadline).fontWeight(.medium)
-                        if !step.detail.isEmpty {
-                            Text(step.detail)
-                                .font(.caption)
-                                .foregroundColor(AppPalette.secondaryText)
+                        .lineLimit(1)
+                    Spacer()
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.caption)
+                        .foregroundColor(AppPalette.secondaryText)
+                }
+                .padding(10)
+                .background(AppPalette.cardBackground)
+                .clipShape(Capsule())
+            }
+
+            if expanded {
+                HStack(alignment: .top, spacing: 10) {
+                    Rectangle()
+                        .fill(AppPalette.accent)
+                        .frame(width: 3)
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(steps) { step in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(step.title)
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                    .foregroundColor(AppPalette.primaryText)
+                                if !step.detail.isEmpty {
+                                    Text(step.detail)
+                                        .font(.caption)
+                                        .foregroundColor(AppPalette.secondaryText)
+                                }
+                            }
                         }
                     }
                 }
+                .padding(12)
+                .background(AppPalette.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
             }
         }
-        .padding(12)
-        .background(AppPalette.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+// 逐字上屏：流式输出按小段时间间隔追加到可见文本；静态消息和结束后的最终文本直接完整显示。
+struct TypewriterText: View {
+    let text: String
+    let animate: Bool
+    @State private var shownCount: Int = 0
+    @State private var timer: Timer?
+
+    var body: some View {
+        Text(String(text.prefix(shownCount)))
+            .onAppear {
+                configureAnimation()
+            }
+            .onChange(of: text) { _ in
+                configureAnimation()
+            }
+            .onChange(of: animate) { newValue in
+                if newValue {
+                    configureAnimation()
+                } else {
+                    finishImmediately()
+                }
+            }
+            .onDisappear {
+                stopTimer()
+            }
     }
 
-    private func iconName(for status: ThinkingStep.StepStatus) -> String {
-        switch status {
-        case .pending: return "circle"
-        case .running: return "arrow.clockwise"
-        case .completed: return "checkmark.circle"
-        case .failed: return "exclamationmark.circle"
+    private func configureAnimation() {
+        if !animate {
+            finishImmediately()
+            return
         }
+        if shownCount > text.count {
+            shownCount = 0
+        }
+        guard shownCount < text.count else {
+            stopTimer()
+            return
+        }
+        stopTimer()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
+            DispatchQueue.main.async {
+                shownCount = min(text.count, shownCount + 2)
+                if shownCount >= text.count {
+                    stopTimer()
+                }
+            }
+        }
+    }
+
+    private func finishImmediately() {
+        stopTimer()
+        shownCount = text.count
+    }
+
+    private func stopTimer() {
+        timer?.invalidate()
+        timer = nil
     }
 }
 
 struct MessageBubble: View {
     let message: ChatMessage
+    let isStreaming: Bool
+    let showFooter: Bool
+    let replySpeed: String?
 
     private var isUser: Bool {
         return message.role == .user
@@ -374,33 +525,119 @@ struct MessageBubble: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             if !isUser {
-                Image(systemName: "face.smiling.fill")
-                    .font(.title2)
-                    .foregroundColor(AppPalette.secondaryText)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(AppPalette.secondaryBackground))
+                AssistantAvatar()
             }
-            VStack(alignment: .leading, spacing: 8) {
-                if message.content.isEmpty && message.codeBlocks.isEmpty {
-                    ProgressView()
-                } else {
-                    Text(message.content)
-                }
-                ForEach(message.codeBlocks) { block in
-                    CodeCardView(block: block)
+            VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
+                messageContentView
+                if showFooter, let replySpeed = replySpeed {
+                    footerView(replySpeed: replySpeed)
                 }
             }
-            .padding(12)
-            .background(isUser ? AppPalette.accent : AppPalette.cardBackground)
+            .padding(isUser ? 12 : 0)
+            .background(isUser ? AppPalette.accent : Color.clear)
             .foregroundColor(isUser ? Color.white : AppPalette.primaryText)
             .clipShape(RoundedRectangle(cornerRadius: 16))
-            .frame(maxWidth: 300, alignment: isUser ? .trailing : .leading)
+            .frame(maxWidth: isUser ? 280 : .infinity, alignment: isUser ? .trailing : .leading)
             .contextMenu {
                 Button(LocalizedKey.copy.text) {
                     UIPasteboard.general.string = message.content
                 }
             }
-            if isUser { Spacer() }
+            if isUser {
+                Spacer()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var messageContentView: some View {
+        if message.content.isEmpty && message.codeBlocks.isEmpty {
+            ProgressView()
+        } else {
+            TypewriterText(text: message.content, animate: isStreaming)
+        }
+        ForEach(message.codeBlocks) { block in
+            CodeCardView(block: block)
+        }
+    }
+
+    private func footerView(replySpeed: String) -> some View {
+        HStack(spacing: 6) {
+            Button {
+                UIPasteboard.general.string = message.content
+            } label: {
+                Image(systemName: "doc.on.doc")
+                    .font(.caption2)
+            }
+            Text(replySpeed)
+                .font(.caption2)
+                .foregroundColor(AppPalette.secondaryText)
+            Spacer()
+        }
+    }
+}
+
+// 新对话空状态：居中图标、应用名、副标题与模型 / 上下文 / 地址信息行。
+private struct ChatEmptyState: View {
+    let modelName: String
+    let address: String
+
+    var body: some View {
+        VStack(spacing: 18) {
+            ZStack {
+                Circle()
+                    .stroke(AppPalette.accent.opacity(0.18), lineWidth: 1)
+                    .frame(width: 170, height: 170)
+                Circle()
+                    .fill(AppPalette.accent.opacity(0.10))
+                    .frame(width: 150, height: 150)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(AppPalette.accent)
+                    .frame(width: 74, height: 74)
+                    .overlay(
+                        Image(systemName: "leaf.fill")
+                            .font(.title)
+                            .foregroundColor(Color.white)
+                    )
+            }
+
+            HStack(spacing: 0) {
+                Text("Local ")
+                    .foregroundColor(AppPalette.primaryText)
+                Text("AI")
+                    .foregroundColor(AppPalette.accent)
+            }
+            .font(.system(size: 32, weight: .bold))
+
+            Text("在本地设备上运行。100% 本地，无需联网。")
+                .font(.subheadline)
+                .foregroundColor(AppPalette.secondaryText)
+
+            VStack(spacing: 0) {
+                infoRow(label: "模型", value: modelName)
+                // 现有模型元数据未携带上下文窗口；参考图先展示 65,536，后续接入真实配置后替换。
+                infoRow(label: "上下文", value: "65,536 个 token")
+                infoRow(label: "地址", value: address)
+            }
+            .padding(.horizontal, 12)
+        }
+        .padding(.horizontal, 28)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func infoRow(label: String, value: String) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(label)
+                    .foregroundColor(AppPalette.secondaryText)
+                Spacer()
+                Text(value)
+                    .foregroundColor(AppPalette.primaryText)
+                    .lineLimit(1)
+            }
+            .padding(.vertical, 12)
+            Divider()
+                .background(AppPalette.accent.opacity(0.25))
         }
     }
 }
