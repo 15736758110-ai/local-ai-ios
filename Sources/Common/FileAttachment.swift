@@ -20,6 +20,11 @@ struct FileAttachment: Identifiable, Codable {
         self.byteCount = byteCount
         self.createdAt = createdAt
     }
+
+    // 附件文本字符数；供上下文占用估算。
+    var textCharacterCount: Int {
+        return extractedText.count
+    }
 }
 
 // 文件解析器：读取沙盒内文本类文件，按扩展名识别编码；超大文本截断到上限，避免占用过多内存。
