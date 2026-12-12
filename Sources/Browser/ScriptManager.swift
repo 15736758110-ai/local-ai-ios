@@ -77,6 +77,22 @@ final class ScriptManager: ObservableObject, ScriptManaging {
         return info.source.count
     }
 
+    // 已启用脚本数量；供脚本分区角标展示。
+    var enabledScriptCount: Int {
+        var count = 0
+        for script in scripts {
+            if script.isEnabled {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 已停用脚本数量；供脚本分区角标展示。
+    var disabledScriptCount: Int {
+        return scripts.count - enabledScriptCount
+    }
+
     func refreshScriptList() {
         let files = AppDirectories.files(
             in: AppDirectories.scripts,
