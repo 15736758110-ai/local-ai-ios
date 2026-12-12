@@ -49,6 +49,17 @@ enum FileCatalogScanner {
         return entries
     }
 
+    // 按分类统计条目数量；供文件清单分区角标使用。
+    static func count(of category: CatalogEntry.FileCategory, in entries: [CatalogEntry]) -> Int {
+        var count = 0
+        for entry in entries {
+            if entry.category == category {
+                count += 1
+            }
+        }
+        return count
+    }
+
     private static func scanFolder(_ folder: URL, category: CatalogEntry.FileCategory) -> [CatalogEntry] {
         guard let contents = try? FileManager.default.contentsOfDirectory(
             at: folder,
