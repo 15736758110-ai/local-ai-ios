@@ -288,6 +288,35 @@ final class ModelManager: ObservableObject, ModelManaging {
         return total
     }
 
+    // 按已映射输入特征准备文本输入；真实 Core ML 接入后再转换为 MLFeatureProvider。
+    func preparedInputValues(for request: ModelRequest) -> [String: String] {
+        guard predictionReady else {
+            return [:]
+        }
+        var values: [String: String] = [:]
+        let composed = request.composedPrompt()
+        for binding in inputFeatureBindings {
+            if binding.isMapped {
+                values[binding.featureName] = composed
+            }
+        }
+        return values
+    }
+
+    // 已准备输入字段数量；供 prediction 适配进度展示。
+    func preparedInputValueCount(for request: ModelRequest) -> Int {
+        return preparedInputValues(for: request).count
+    }
+
+    // 已准备输入文本总字符数；供模型输入规模估算。
+    func preparedInputValueCharacterCount(for request: ModelRequest) -> Int {
+        var total = 0
+        for (_, value) in preparedInputValues(for: request) {
+            total += value.count
+        }
+        return total
+    }
+
     func refreshModelList() {
         let files = AppDirectories.files(
             in: AppDirectories.models,
@@ -328,10 +357,16 @@ final class ModelManager: ObservableObject, ModelManaging {
             } else {
                 replyText = "已收到本轮问题：\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。\n\n组装后的上下文长度：\(composed.count) 字符。"
             }
-            return ModelReply(text: replyText, codeBlocks: [], browserActions: [])
+            return makeReply(from: replyText)
         } completion: { completedResult in
             completion(completedResult)
         }
+    }
+
+    // 把模型输出文本解析为结构化回复；真实 prediction 接入后在此解析输出特征中的文字、代码块和浏览器动作。
+    private func makeReply(from outputText: String) -> ModelReply {
+        let result = CodeBlockParser.parse(outputText)
+        return ModelReply(text: result.plainText, codeBlocks: result.blocks, browserActions: [])
     }
 
     // 流式回复预留入口：真实模型接入后，onFragment 按模型输出片段回调；当前骨架先走完整回复。
