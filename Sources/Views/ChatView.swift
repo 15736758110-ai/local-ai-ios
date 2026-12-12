@@ -15,6 +15,21 @@ struct ChatView: View {
     @State private var showAttachmentImporter: Bool = false
     @FocusState private var inputFocused: Bool
 
+    // 当前对话消息数量；供对话页状态角标展示。
+    private var messageCount: Int {
+        return chat.messages.count
+    }
+
+    // 当前待发送附件数量；供附件条状态展示。
+    private var attachmentCount: Int {
+        return chat.attachments.count
+    }
+
+    // 输入框文字字符数；供输入区占用估算。
+    private var inputCharacterCount: Int {
+        return inputText.count
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -74,6 +89,7 @@ struct ChatView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
             Button {
+                // 语音按钮：聚焦输入框，唤起输入法自带语音识别；App 不自带语音引擎、不接外部语音服务。
                 inputFocused = true
             } label: {
                 Image(systemName: "mic")
@@ -126,6 +142,7 @@ struct ChatView: View {
     }
 }
 
+// 思考步骤分区展示：步骤标题、说明与状态图标。
 struct ThinkingStepsView: View {
     let steps: [ThinkingStep]
 
@@ -214,6 +231,7 @@ struct CodeCardView: View {
     }
 }
 
+// 已发送附件清单：文件名、体积；可单独移除。
 struct AttachmentStrip: View {
     let attachments: [FileAttachment]
     let remove: (UUID) -> Void
