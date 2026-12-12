@@ -54,6 +54,8 @@ final class ModelManager: ObservableObject, ModelManaging {
     @Published var activeModelId: String?
     @Published var isLoaded: Bool = false
     @Published var loadError: String?
+    @Published var inputFeatureBindings: [MLFeatureBinding] = []
+    @Published var outputFeatureBindings: [MLFeatureBinding] = []
 
     private var loadedModel: MLModel?
     private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
@@ -112,6 +114,56 @@ final class ModelManager: ObservableObject, ModelManaging {
         refreshModelList()
     }
 
+    // 登记或更新模型输入特征映射；真实 Core ML prediction 接入后按特征名称对齐请求字段。
+    func setInputBinding(featureName: String, featureType: String, isMapped: Bool, note: String) {
+        upsertBinding(
+            bindings: &inputFeatureBindings,
+            featureName: featureName,
+            featureType: featureType,
+            isMapped: isMapped,
+            note: note
+        )
+    }
+
+    // 登记或更新模型输出特征映射；真实 Core ML prediction 接入后按特征名称对齐回复解析。
+    func setOutputBinding(featureName: String, featureType: String, isMapped: Bool, note: String) {
+        upsertBinding(
+            bindings: &outputFeatureBindings,
+            featureName: featureName,
+            featureType: featureType,
+            isMapped: isMapped,
+            note: note
+        )
+    }
+
+    private func upsertBinding(
+        bindings: inout [MLFeatureBinding],
+        featureName: String,
+        featureType: String,
+        isMapped: Bool,
+        note: String
+    ) {
+        guard !featureName.isEmpty else {
+            return
+        }
+        if let index = bindings.firstIndex(where: { record in
+            record.featureName == featureName
+        }) {
+            bindings[index].featureType = featureType
+            bindings[index].isMapped = isMapped
+            bindings[index].mappingNote = note
+        } else {
+            bindings.append(
+                MLFeatureBinding(
+                    featureName: featureName,
+                    featureType: featureType,
+                    isMapped: isMapped,
+                    mappingNote: note
+                )
+            )
+        }
+    }
+
     // 本机已安装模型数量；供模型分区角标展示。
     var installedModelCount: Int {
         return installedModels.count
@@ -163,6 +215,77 @@ final class ModelManager: ObservableObject, ModelManaging {
     // 模型加载错误字符数；无错误返回 0；供模型状态排查估算。
     var loadErrorCharacterCount: Int {
         return loadError?.count ?? 0
+    }
+
+    // 输入特征映射数量；供 Core ML 适配进度展示。
+    var inputBindingCount: Int {
+        return inputFeatureBindings.count
+    }
+
+    // 输出特征映射数量；供 Core ML 适配进度展示。
+    var outputBindingCount: Int {
+        return outputFeatureBindings.count
+    }
+
+    // 已映射输入特征数量；供判断模型输入字段是否对齐完成。
+    var mappedInputBindingCount: Int {
+        var count = 0
+        for binding in inputFeatureBindings {
+            if binding.isMapped {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 已映射输出特征数量；供判断模型输出字段是否对齐完成。
+    var mappedOutputBindingCount: Int {
+        var count = 0
+        for binding in outputFeatureBindings {
+            if binding.isMapped {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 未映射输入特征数量；供模型适配缺口展示。
+    var unmappedInputBindingCount: Int {
+        return inputFeatureBindings.count - mappedInputBindingCount
+    }
+
+    // 未映射输出特征数量；供模型适配缺口展示。
+    var unmappedOutputBindingCount: Int {
+        return outputFeatureBindings.count - mappedOutputBindingCount
+    }
+
+    // 模型是否具备 prediction 预留条件：已加载模型，且输入输出特征均已登记并映射。
+    var predictionReady: Bool {
+        guard isLoaded else {
+            return false
+        }
+        guard !inputFeatureBindings.isEmpty, !outputFeatureBindings.isEmpty else {
+            return false
+        }
+        return unmappedInputBindingCount == 0 && unmappedOutputBindingCount == 0
+    }
+
+    // 全部输入特征名称总字符数；供模型适配上下文占用估算。
+    var totalInputFeatureNameCharacterCount: Int {
+        var total = 0
+        for binding in inputFeatureBindings {
+            total += binding.featureNameCharacterCount
+        }
+        return total
+    }
+
+    // 全部输出特征名称总字符数；供模型适配上下文占用估算。
+    var totalOutputFeatureNameCharacterCount: Int {
+        var total = 0
+        for binding in outputFeatureBindings {
+            total += binding.featureNameCharacterCount
+        }
+        return total
     }
 
     func refreshModelList() {
