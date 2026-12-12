@@ -18,10 +18,11 @@ struct LocalAIApp: App {
     @StateObject private var notificationScheduler = NotificationScheduler.shared
     @StateObject private var buildStatusManager = BuildStatusManager()
     @StateObject private var repositoryChangeManager = RepositoryChangeManager()
+    @State private var selectedTab: RootTabView.Tab = .chat
 
     var body: some Scene {
         WindowGroup {
-            RootTabView()
+            RootTabView(selectedTab: $selectedTab)
                 .id(settings.appLanguage.rawValue)
                 .environmentObject(settings)
                 .environmentObject(modelManager)

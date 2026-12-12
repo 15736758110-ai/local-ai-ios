@@ -6,7 +6,7 @@ struct RootTabView: View {
     @EnvironmentObject private var browserController: BrowserController
     @EnvironmentObject private var scriptManager: ScriptManager
     @EnvironmentObject private var settings: SettingsStore
-    @State private var selectedTab: Tab = .chat
+    @Binding var selectedTab: Tab
     @Namespace private var tabNamespace
 
     @State private var showHistory: Bool = false
@@ -20,6 +20,10 @@ struct RootTabView: View {
         case browser
         case models
         case settings
+    }
+
+    init(selectedTab: Binding<Tab>) {
+        self._selectedTab = selectedTab
     }
 
     private struct TabItem: Identifiable {
