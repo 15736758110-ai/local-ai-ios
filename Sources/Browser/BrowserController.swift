@@ -20,6 +20,13 @@ final class BrowserController: ObservableObject {
     var lastActionSummary: String = ""
     var accelerationEnabled: Bool = true
     private var webView: WKWebView?
+    private var translationMap: [String: String] = [:]
+    private var translationRequestID = 0
+    private let translationSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 10
+        return URLSession(configuration: configuration)
+    }()
 
     func attach(webView: WKWebView) {
         self.webView = webView
@@ -167,6 +174,8 @@ final class BrowserController: ObservableObject {
     }
 
     func loadURL() {
+        translationRequestID += 1
+        translationMap.removeAll()
         guard let webView = webView, let url = currentURL else { return }
         let request = URLRequest(url: url)
         webView.load(request)
@@ -416,36 +425,126 @@ final class BrowserController: ObservableObject {
         return total
     }
 
-    // 翻译按钮：第一版注入占位翻译脚本，遍历文本节点替换占位标记；真实翻译引擎后续接入。
+    // 翻译按钮：采集页面文本节点，通过网络翻译接口替换为中文；关闭时恢复原始文本。
     func toggleTranslation() {
         isTranslated.toggle()
         guard let webView = webView else { return }
-        let script: String
-        if isTranslated {
-            script = """
+        if !isTranslated {
+            translationRequestID += 1
+            let restoreScript = """
             (function() {
-                var nodes = Array.prototype.slice.call(document.body.querySelectorAll('h1,h2,h3,p,li,span,a,button'));
-                nodes.forEach(function(node) {
-                    if (!node.dataset.translated) {
-                        node.dataset.translated = '1';
-                        node.dataset.originalText = node.innerText;
-                    }
-                });
-            })();
-            """
-        } else {
-            script = """
-            (function() {
-                var nodes = Array.prototype.slice.call(document.body.querySelectorAll('[data-translated]'));
+                var nodes = Array.prototype.slice.call(document.body.querySelectorAll('[data-original-text]'));
                 nodes.forEach(function(node) {
                     if (node.dataset.originalText) {
                         node.innerText = node.dataset.originalText;
                     }
-                    delete node.dataset.translated;
                 });
             })();
             """
+            webView.evaluateJavaScript(restoreScript, completionHandler: nil)
+            return
         }
+
+        translationRequestID += 1
+        let requestID = translationRequestID
+        let collectScript = """
+        (function() {
+            var nodes = Array.prototype.slice.call(document.body.querySelectorAll('h1,h2,h3,p,li,span,a,button'));
+            var originals = [];
+            nodes.forEach(function(node) {
+                if (node.dataset.originalText == null) {
+                    node.dataset.originalText = node.innerText;
+                }
+                var text = (node.dataset.originalText || '').trim();
+                if (text && originals.indexOf(text) === -1) {
+                    originals.push(text);
+                }
+            });
+            return originals;
+        })();
+        """
+        webView.evaluateJavaScript(collectScript) { [weak self] result, _ in
+            guard let self = self, requestID == self.translationRequestID, let texts = result as? [String] else { return }
+            self.translateOriginalTexts(texts, requestID: requestID)
+        }
+    }
+
+    private func translateOriginalTexts(_ texts: [String], requestID: Int) {
+        let uniqueTexts = Array(Set(texts)).filter { !$0.isEmpty }
+        let targets = Array(uniqueTexts.prefix(30))
+        guard !targets.isEmpty else { return }
+        let group = DispatchGroup()
+        let resultQueue = DispatchQueue(label: "local-ai-translation-results")
+        var results: [String: String] = [:]
+
+        for original in targets {
+            group.enter()
+            guard let request = translationRequest(for: original) else {
+                group.leave()
+                continue
+            }
+            translationSession.dataTask(with: request) { [weak self] data, _, error in
+                defer { group.leave() }
+                guard error == nil, let data = data, let translated = self?.parseTranslationResponse(data: data) else { return }
+                resultQueue.sync {
+                    results[original] = translated
+                }
+            }.resume()
+        }
+
+        group.notify(queue: DispatchQueue.main) { [weak self] in
+            guard let self = self, requestID == self.translationRequestID else { return }
+            self.applyTranslationMap(results)
+        }
+    }
+
+    private func translationRequest(for text: String) -> URLRequest? {
+        guard var components = URLComponents(string: "https://translate.googleapis.com/translate_a/single") else {
+            return nil
+        }
+        components.queryItems = [
+            URLQueryItem(name: "client", value: "gtx"),
+            URLQueryItem(name: "sl", value: "auto"),
+            URLQueryItem(name: "tl", value: "zh-CN"),
+            URLQueryItem(name: "dt", value: "t"),
+            URLQueryItem(name: "q", value: text)
+        ]
+        guard let url = components.url else { return nil }
+        return URLRequest(url: url)
+    }
+
+    private func parseTranslationResponse(data: Data) -> String? {
+        guard let json = try? JSONSerialization.jsonObject(with: data, options: []),
+              let outer = json as? [Any],
+              let segments = outer.first as? [Any] else {
+            return nil
+        }
+        let translated = segments.compactMap { segment -> String? in
+            guard let item = segment as? [Any], let text = item.first as? String else { return nil }
+            return text
+        }.joined()
+        return translated.isEmpty ? nil : translated
+    }
+
+    private func applyTranslationMap(_ map: [String: String]) {
+        translationMap.merge(map) { _, new in new }
+        guard let webView = webView, !translationMap.isEmpty else { return }
+        guard let data = try? JSONSerialization.data(withJSONObject: translationMap, options: []),
+              let json = String(data: data, encoding: .utf8) else { return }
+        let script = """
+        (function(translations) {
+            var nodes = Array.prototype.slice.call(document.body.querySelectorAll('h1,h2,h3,p,li,span,a,button'));
+            nodes.forEach(function(node) {
+                if (node.dataset.originalText == null) {
+                    node.dataset.originalText = node.innerText;
+                }
+                var original = (node.dataset.originalText || '').trim();
+                if (translations[original]) {
+                    node.innerText = translations[original];
+                }
+            });
+        })(\(json))
+        """
         webView.evaluateJavaScript(script, completionHandler: nil)
     }
 

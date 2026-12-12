@@ -39,7 +39,7 @@
    - `CFBundleIdentifier` = `$(PRODUCT_BUNDLE_IDENTIFIER)`
    - `CFBundleExecutable` = `$(EXECUTABLE_NAME)`
    - `CFBundlePackageType` = `APPL`
-4. 暂不引用空的 `AppIcon`；等提供 1024×1024 图标图片后再补图标集和工程配置。
+4. `AppIcon.appiconset` 必须包含实际 `1024x1024` PNG；`project.yml` 同步设置 `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon`，空图片集会在主屏幕显示白色图标。
 5. 资源目录和字符串表要在首次成功打包后，检查 `.app` 内是否真实包含编译后的资源。
 
 ### GitHub Actions 打包
@@ -362,6 +362,13 @@
 
 - 浏览器上下文、下载状态上下文、生成工程上下文、历史消息正文和附件文本先去除首尾空白；纯空白内容不再进入组装提示词，附件预览也使用修剪后的文本。
 - 本轮只改 `ModelRequest` 的上下文组装逻辑；消息、附件和模型记录的持久化结构、流水线、缓存键、签名、Release 配置、Swift 5.0、最低 iOS 版本和 dSYM 格式保持基线不变。
+
+## 2026-12-13 第一百六十五批：浏览器翻译、顶部布局与 App 图标修复
+
+- 翻译按钮根因：旧脚本只把原始文本保存到 `dataset.originalText`，没有把页面文本替换成中文，因此页面外观不变；本轮采集去重后的文本节点，通过 `translate.googleapis.com` 的免 Key 接口翻译后回写，关闭翻译或切换页面时恢复原始文本；翻译请求带序号归属，迟到结果不会回写新页面；接口不可达时保留原文，不破坏页面操作。
+- 顶部布局根因：导航按钮、地址框和翻译按钮挤在同一行，长标题使用大标题样式；本轮拆为导航行与地址行，导航按钮固定尺寸，并把浏览器导航标题改为 inline，避免窄屏横向挤压。
+- 白色图标根因：`AppIcon.appiconset/Contents.json` 的 `images` 为空；本轮补入 1024×1024 PNG，并在 `project.yml` 设置 `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon`。
+- 本地检查：39 个 Swift 文件括号平衡、类型无重复、未发现 Swift 5.7+ 简写；JSON 与 YAML 解析通过。翻译结果在真机上还受网络对翻译接口的可达性影响，真实运行状态以 macOS Actions 编译结论和设备实测为准。
 
 ## 2026-12-13 第一百五十二批运行 188 编译失败修复
 

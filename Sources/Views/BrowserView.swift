@@ -68,43 +68,51 @@ struct BrowserContainerView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    Button {
-                        controller.goBack()
-                    } label: {
-                        Image(systemName: "chevron.left")
-                    }
-                    .disabled(!controller.canGoBack)
+                VStack(spacing: 8) {
+                    HStack(spacing: 12) {
+                        Button {
+                            controller.goBack()
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .frame(width: 28, height: 28)
+                        }
+                        .disabled(!controller.canGoBack)
 
-                    Button {
-                        controller.goForward()
-                    } label: {
-                        Image(systemName: "chevron.right")
-                    }
-                    .disabled(!controller.canGoForward)
+                        Button {
+                            controller.goForward()
+                        } label: {
+                            Image(systemName: "chevron.right")
+                                .frame(width: 28, height: 28)
+                        }
+                        .disabled(!controller.canGoForward)
 
-                    Button {
-                        controller.reload()
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-
-                    Button {
-                        controller.stopLoading()
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-
-                    TextField(LocalizedKey.addressBar.text, text: $address)
-                        .textFieldStyle(.roundedBorder)
-                        .autocapitalization(.none)
-                        .disableAutocorrection(true)
-                        .onSubmit {
-                            controller.navigate(to: address)
+                        Button {
+                            controller.reload()
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                                .frame(width: 28, height: 28)
                         }
 
-                    Button(LocalizedKey.translateToChinese.text) {
-                        controller.toggleTranslation()
+                        Button {
+                            controller.stopLoading()
+                        } label: {
+                            Image(systemName: "xmark")
+                                .frame(width: 28, height: 28)
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        TextField(LocalizedKey.addressBar.text, text: $address)
+                            .textFieldStyle(.roundedBorder)
+                            .autocapitalization(.none)
+                            .disableAutocorrection(true)
+                            .onSubmit {
+                                controller.navigate(to: address)
+                            }
+
+                        Button(LocalizedKey.translateToChinese.text) {
+                            controller.toggleTranslation()
+                        }
                     }
                 }
                 .padding(8)
@@ -119,6 +127,7 @@ struct BrowserContainerView: View {
                 }
             }
             .navigationTitle(controller.pageTitle.isEmpty ? LocalizedKey.tabBrowser.text : controller.pageTitle)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
