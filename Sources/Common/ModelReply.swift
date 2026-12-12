@@ -30,4 +30,22 @@ struct ModelReply: Identifiable {
     var textCharacterCount: Int {
         return text.count
     }
+
+    // 全部代码块代码总字符数；供回复上下文占用估算。
+    var totalCodeCharacterCount: Int {
+        var total = 0
+        for block in codeBlocks {
+            total += block.codeCharacterCount
+        }
+        return total
+    }
+
+    // 全部浏览器动作目标选择器总字符数；供动作上下文占用估算。
+    var totalActionTargetCharacterCount: Int {
+        var total = 0
+        for action in browserActions {
+            total += action.extractTarget?.count ?? 0
+        }
+        return total
+    }
 }

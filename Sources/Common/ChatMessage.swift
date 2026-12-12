@@ -51,6 +51,16 @@ struct CodeBlock: Identifiable, Codable {
     var codeCharacterCount: Int {
         return code.count
     }
+
+    // 代码语言字符数；供代码卡片元信息占用估算。
+    var languageCharacterCount: Int {
+        return language.count
+    }
+
+    // 代码标题字符数；供代码卡片元信息占用估算。
+    var titleCharacterCount: Int {
+        return title.count
+    }
 }
 
 // 浏览器交给模型的操作指令：模型决定动作，浏览器模块执行。
@@ -82,5 +92,10 @@ struct BrowserAction: Identifiable, Codable {
     // 动作链接字符数；无链接返回 0；供浏览器动作上下文占用估算。
     var urlCharacterCount: Int {
         return url?.count ?? 0
+    }
+
+    // 动作目标选择器字符数；无目标返回 0；供浏览器动作上下文占用估算。
+    var extractTargetCharacterCount: Int {
+        return extractTarget?.count ?? 0
     }
 }

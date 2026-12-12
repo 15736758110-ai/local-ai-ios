@@ -39,6 +39,20 @@ struct ModelRequest: Identifiable {
         return browserContext.count
     }
 
+    // 附件文本总字符数；供请求上下文占用估算。
+    var totalAttachmentTextCharacterCount: Int {
+        var total = 0
+        for text in attachmentTexts {
+            total += text.count
+        }
+        return total
+    }
+
+    // 组装后完整提示词字符数；供模型输入长度估算。
+    var composedPromptCharacterCount: Int {
+        return composedPrompt().count
+    }
+
     // 合并上下文，避免把超长历史全部送入模型；只保留最近对话和附件摘要。
     func composedPrompt(historyLimit: Int = 12, attachmentLimit: Int = 3) -> String {
         var parts: [String] = []
