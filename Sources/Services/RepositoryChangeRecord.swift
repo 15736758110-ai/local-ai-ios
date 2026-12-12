@@ -46,6 +46,9 @@ final class RepositoryChangeManager: ObservableObject {
     }
 
     func addRecord(relativePath: String, changeKind: RepositoryChangeRecord.ChangeKind, content: String, commitMessage: String) {
+        guard isSafeRelativePath(relativePath) else {
+            return
+        }
         let record = RepositoryChangeRecord(
             relativePath: relativePath,
             changeKind: changeKind,
@@ -54,6 +57,20 @@ final class RepositoryChangeManager: ObservableObject {
         )
         records.insert(record, at: 0)
         persist()
+    }
+
+    // 待提交改动只允许安全相对路径；禁止绝对路径、反斜杠、当前目录和上级目录跳转。
+    private func isSafeRelativePath(_ path: String) -> Bool {
+        if path.isEmpty || path.hasPrefix("/") || path.contains("\\") {
+            return false
+        }
+        let components = path.components(separatedBy: "/")
+        for component in components {
+            if component.isEmpty || component == "." || component == ".." {
+                return false
+            }
+        }
+        return true
     }
 
     // 模板生成文件批量登记为待提交改动；真实 GitHub 提交仍需后续接入网络与鉴权。
