@@ -23,6 +23,16 @@ struct DownloadTask: Identifiable, Codable {
     var fileSizeBytes: Int64
     var localPath: String
     var failureReason: String
+
+    // 下载文件名字符数；供任务清单占用与状态排查估算。
+    var fileNameCharacterCount: Int {
+        return fileName.count
+    }
+
+    // 下载来源地址字符数；供任务清单占用与上下文估算。
+    var sourceURLCharacterCount: Int {
+        return sourceURL.count
+    }
 }
 
 // 下载器协议：后台下载、断点续传；任务可暂停 / 继续 / 取消 / 重试；
@@ -189,6 +199,15 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             }
         }
         return count
+    }
+
+    // 下载任务记录的总文件字节数；供本地下载存储占用汇总展示。
+    var totalDownloadByteCount: Int64 {
+        var total: Int64 = 0
+        for task in tasks {
+            total += task.fileSizeBytes
+        }
+        return total
     }
 
     // 删除任务记录并删除本机已下载的原文件。
