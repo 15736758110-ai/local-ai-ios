@@ -87,6 +87,16 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         return placeholderKeys(templateId: templateId).count
     }
 
+    // 本机模板文件总字节数；供模板目录存储占用汇总展示。
+    var totalTemplateByteCount: Int64 {
+        var total: Int64 = 0
+        for template in templates {
+            let fileURL = URL(fileURLWithPath: template.localPath)
+            total += AppDirectories.fileSize(of: fileURL)
+        }
+        return total
+    }
+
     // 把拼装结果写入本机工程目录，供代码编辑区与后续提交流程读取。
     @discardableResult
     func saveAssembledProject(projectName: String, content: String) -> URL? {
