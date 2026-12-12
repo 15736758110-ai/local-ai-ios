@@ -16,6 +16,7 @@ struct ModelsTemplatesView: View {
     @State private var editorFileName: String = "ContentView.swift"
     @State private var editorLanguage: String = "swift"
     @State private var editorPath: String = ""
+    @State private var mediaAssets: [MediaAsset] = []
     @State private var fileCatalog: [CatalogEntry] = []
 
     var body: some View {
@@ -111,6 +112,22 @@ struct ModelsTemplatesView: View {
                                     .foregroundColor(AppPalette.secondaryText)
                             }
                             downloadActions(for: task)
+                        }
+                    }
+                }
+
+                Section(LocalizedKey.media.text) {
+                    Button {
+                        mediaAssets = scanMediaAssets()
+                    } label: {
+                        Label(LocalizedKey.media.text, systemImage: "photo.stack")
+                    }
+                    ForEach(mediaAssets) { asset in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(asset.fileName)
+                            Text("\(assetTypeText(asset.assetType)) · \(ByteFormat.bytes(asset.byteCount))")
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
                         }
                     }
                 }
@@ -264,6 +281,57 @@ struct ModelsTemplatesView: View {
         case .download: return LocalizedKey.download.text
         case .project: return LocalizedKey.codeEditor.text
         case .media: return LocalizedKey.media.text
+        }
+    }
+
+    private func scanMediaAssets() -> [MediaAsset] {
+        var result: [MediaAsset] = []
+        let directories = [MediaDirectories.images, MediaDirectories.videos, MediaDirectories.exports]
+        for directory in directories {
+            guard let contents = try? FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey],
+                options: [.skipsHiddenFiles]
+            ) else {
+                continue
+            }
+            for url in contents {
+                var size: Int64 = 0
+                if let values = try? url.resourceValues(forKeys: [.fileSizeKey]), let fileSize = values.fileSize {
+                    size = Int64(fileSize)
+                }
+                let type = mediaType(for: url.pathExtension)
+                let asset = MediaAsset(
+                    fileName: url.lastPathComponent,
+                    assetType: type,
+                    localPath: url.path,
+                    byteCount: size,
+                    orderIndex: result.count,
+                    durationSeconds: 0
+                )
+                result.append(asset)
+            }
+        }
+        return result
+    }
+
+    private func mediaType(for extensionName: String) -> MediaAsset.AssetType {
+        let audioExtensions = ["mp3", "wav", "m4a", "aac"]
+        let videoExtensions = ["mp4", "mov", "m4v", "avi", "webm"]
+        if audioExtensions.contains(extensionName.lowercased()) {
+            return .audio
+        }
+        if videoExtensions.contains(extensionName.lowercased()) {
+            return .video
+        }
+        return .image
+    }
+
+    private func assetTypeText(_ type: MediaAsset.AssetType) -> String {
+        switch type {
+        case .image: return LocalizedKey.media.text
+        case .video: return LocalizedKey.media.text
+        case .audio: return LocalizedKey.media.text
         }
     }
 }
