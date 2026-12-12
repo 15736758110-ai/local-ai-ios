@@ -293,3 +293,26 @@
 - 本次编译错误闭环：`MLFeatureType` 删除不存在的 `.bool`，补全 `.state`、`.invalid`；`SettingsStore.init` 改为局部语言常量，避免初始化阶段访问未完成初始化的 `self`。
 - 预防规则：新增 Core ML 分支前先对照 Apple 当前 SDK 枚举文档；类初始化器内赋值发布属性时，先落局部值，再写属性和静态状态，不通过 `self.属性` 回读。
 - 仍未在本机完成 Xcode 编译验证：VM 无 Swift/Xcode 工具链；后续改动仍以 macOS Actions 的 Build and Archive 日志为准。
+
+## 下一批次固定成功基线（运行 `49007134771`，提交 `b7c23bd`）
+
+### 流水线参数，未经源码证明不改动
+
+- runner 固定 `macos-15-intel`；不切 `macos-latest`、arm64 标签或已退役的 `macos-14`。
+- XcodeGen 继续从官方 release 下载通用二进制，不走 Homebrew；避免 Intel runner 上源码编译 XcodeGen 占用时间或失败。
+- 归档命令保持 Release 配置、无签名：`CODE_SIGNING_ALLOWED=NO`、`CODE_SIGNING_REQUIRED=NO`、`CODE_SIGNING_IDENTITY=""`；不接入描述文件或导出归档步骤。
+- `actions/checkout@v4`、`actions/upload-artifact@v4` 的 Node 20 弃用提示属于动作运行环境警告，不参与 Swift 编译；未证明出包受影响前不升级动作版本。
+
+### 工程配置，新增功能前先对照成功基线
+
+- `project.yml` 保持最低 iOS `16.0`、`SWIFT_VERSION: "5.0"`、Bundle ID `com.localaiapp.LocalAIApp`；源码目录为 `App`、`Sources`，资源目录为 `Resources/Assets.xcassets`、`Localizable`。
+- 下一批次提交前先确认 `.github/workflows/build-ipa.yml` 与 `project.yml` 相对成功基线没有漂移；若功能不需要构建参数变化，禁止顺手修改 runner、签名、XcodeGen、资源路径或 Swift 版本。
+
+### 源码编译防护规则
+
+- Swift 5.0 保守写法：不用 5.7+ 可选绑定简写；列表遍历使用 Identifiable 结构体；后台闭包访问实例成员显式写 `self.`；路径使用 `URL`。
+- `Data.write` 只使用 `options:`；字符串写文件才使用 `String.write(to:atomically:encoding:)`。
+- 同一 `struct`、`class`、`enum`、`protocol` 只能在一个文件定义；新增类型后检查重复定义。
+- 类初始化器内先把 UserDefaults 读取结果存入局部常量，再赋值 `@Published` 属性和静态状态；不在全部存储属性初始化前读取 `self.属性`。
+- Core ML 枚举分支必须对照 Apple 当前 SDK 文档；当前可用标量/结构类型为 `string`、`int64`、`double`、`multiArray`、`dictionary`、`image`、`sequence`、`state`、`invalid`，并保留 `@unknown default`；不猜测 `bool` 等不存在成员。
+- 提交前完成本地静态检查：本地化键枚举与中英文字典一致、括号平衡、类型无重复、无 Swift 5.7 简写；真实编译结果仍以 macOS Actions 的 Build and Archive 日志为准。
