@@ -155,6 +155,12 @@ final class ChatStore: ObservableObject {
     // MARK: 附件
 
     func addAttachment(url: URL) {
+        guard TextFileParser.canParse(url: url) else {
+            return
+        }
+        guard !attachments.contains(where: { $0.localPath == url.path }) else {
+            return
+        }
         let text = TextFileParser.parse(url: url)
         var size: Int64 = 0
         if let values = try? url.resourceValues(forKeys: [.fileSizeKey]), let fileSize = values.fileSize {
