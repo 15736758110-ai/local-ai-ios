@@ -380,6 +380,7 @@
 
 ## 2026-12-13 第一百六十七批：IPA 工件去除外层压缩包
 
+- Actions 运行 `49016128779`（#204，提交 `c4c4e65`）成功；缓存恢复 3.63 秒，Build and Archive 47.45 秒，IPA 工件上传 2.41 秒。
 - 旧 `actions/upload-artifact@v4` 对单文件也会再打一层 zip，浏览器下载后需要先解压；本轮改用 `upload-artifact@v7` 并设置 `archive: false`，只上传单个 `LocalAIApp.ipa`，下载文件直接保留 `.ipa` 后缀。
 - IPA 格式本身仍是 iOS 标准的归档容器；这里去掉的是 Actions 工件额外套的外层 zip，不改变 `.app`、签名基线、Release 配置或未签名产物结构。
 - 预防规则：单文件免压缩上传必须使用支持 `archive` 参数的 v7；`path` 只能匹配一个文件，不能继续用目录或通配符上传多个工件。
