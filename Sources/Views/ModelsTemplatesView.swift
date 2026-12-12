@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+// 模型 / 模板页：Core ML 模型管理、模板管理、下载任务、本地文件清单、媒体素材入口。
 struct ModelsTemplatesView: View {
     @EnvironmentObject var modelManager: ModelManager
     @EnvironmentObject var templateManager: TemplateManager
@@ -286,7 +287,12 @@ struct ModelsTemplatesView: View {
 
     private func scanMediaAssets() -> [MediaAsset] {
         var result: [MediaAsset] = []
-        let directories = [MediaDirectories.images, MediaDirectories.videos, MediaDirectories.exports]
+        let directories = [
+            MediaDirectories.images,
+            MediaDirectories.videos,
+            MediaDirectories.exports,
+            MediaDirectories.directory(for: .audio)
+        ]
         for directory in directories {
             guard let contents = try? FileManager.default.contentsOfDirectory(
                 at: directory,
