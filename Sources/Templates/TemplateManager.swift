@@ -108,6 +108,52 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         return placeholderKeys(templateId: templateId).count
     }
 
+    // 拼装前仍缺少的参数名；projectName 由工程名自动填入，不计为缺失参数。
+    func missingParameterKeys(templateId: String, parameters: [String: String]) -> [String] {
+        return placeholderKeys(templateId: templateId).filter { key in
+            if key == "projectName" {
+                return false
+            }
+            let value = parameters[key] ?? ""
+            return value.isEmpty
+        }
+    }
+
+    // 拼装前缺少的参数数量；供模板参数完整性提示。
+    func missingParameterCount(templateId: String, parameters: [String: String]) -> Int {
+        return missingParameterKeys(templateId: templateId, parameters: parameters).count
+    }
+
+    // 拼装结果中仍未替换的占位符数量；供判断模板代码是否可直接进入工程生成。
+    func unresolvedPlaceholderCount(projectName: String, templateId: String, parameters: [String: String]) -> Int {
+        let assembled = assemble(projectName: projectName, templateId: templateId, parameters: parameters)
+        var count = 0
+        var searchStart = assembled.startIndex
+        while true {
+            guard let openRange = assembled[searchStart...].range(of: "{{") else {
+                break
+            }
+            let afterOpen = assembled.index(openRange.lowerBound, offsetBy: 2)
+            guard let closeRange = assembled[afterOpen...].range(of: "}}") else {
+                break
+            }
+            count += 1
+            searchStart = assembled.index(after: closeRange.lowerBound)
+        }
+        return count
+    }
+
+    // 拼装结果是否参数完整；缺少参数或仍残留占位符时返回 false。
+    func assembledIsComplete(projectName: String, templateId: String, parameters: [String: String]) -> Bool {
+        let missing = missingParameterCount(templateId: templateId, parameters: parameters)
+        let unresolved = unresolvedPlaceholderCount(
+            projectName: projectName,
+            templateId: templateId,
+            parameters: parameters
+        )
+        return missing == 0 && unresolved == 0
+    }
+
     // 全部模板数量；供模板分区角标展示。
     var totalTemplateCount: Int {
         return templates.count
