@@ -57,6 +57,8 @@ struct ChatView: View {
                     })
                     .padding(.horizontal)
                 }
+
+                inputBar
             }
             .background(
                 AppPalette.pageGradient(for: colorScheme)
@@ -104,9 +106,6 @@ struct ChatView: View {
             .sheet(isPresented: $showHistory) {
                 ChatHistoryView(chat: chat, isPresented: $showHistory)
             }
-            .safeAreaInset(edge: .bottom) {
-                inputBar
-            }
         }
     }
 
@@ -118,7 +117,10 @@ struct ChatView: View {
                 textInputRow
             }
         }
-        .padding()
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+        .background(.ultraThinMaterial)
     }
 
     private var textInputRow: some View {
@@ -129,11 +131,15 @@ struct ChatView: View {
                 Image(systemName: "plus")
                     .font(.system(size: 18, weight: .semibold))
                     .frame(width: 38, height: 38)
+                    .contentShape(Rectangle())
             }
 
             TextField(LocalizedKey.inputPlaceholder.text, text: $inputText, axis: .vertical)
                 .focused($inputFocused)
                 .lineLimit(1...4)
+                .onSubmit {
+                    sendMessage()
+                }
 
             Button {
                 voiceMode = true
@@ -142,6 +148,7 @@ struct ChatView: View {
                 Image(systemName: "mic")
                     .font(.system(size: 17, weight: .semibold))
                     .frame(width: 38, height: 38)
+                    .contentShape(Rectangle())
             }
 
             Button {
@@ -151,7 +158,9 @@ struct ChatView: View {
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundColor(AppPalette.accent)
                     .frame(width: 38, height: 38)
+                    .contentShape(Rectangle())
             }
+            .disabled(inputText.isEmpty || chat.isReplying)
         }
         .padding(.horizontal, 10)
         .frame(minHeight: 52)
@@ -194,6 +203,7 @@ struct ChatView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(AppPalette.secondaryBackground))
+                    .contentShape(Rectangle())
             }
 
             Button {
@@ -203,6 +213,7 @@ struct ChatView: View {
                     .font(.system(size: 19, weight: .semibold))
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(AppPalette.secondaryBackground))
+                    .contentShape(Rectangle())
             }
         }
         .padding(.horizontal, 8)

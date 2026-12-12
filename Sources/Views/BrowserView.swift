@@ -10,7 +10,10 @@ struct BrowserView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
-        let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        configuration.preferences.javaScriptEnabled = true
+        let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.backgroundColor = .systemBackground
         webView.scrollView.backgroundColor = .systemBackground
@@ -41,8 +44,25 @@ struct BrowserView: UIViewRepresentable {
             controller?.refreshNavigationFlags()
             controller?.recordHistory()
             controller?.pageProgress = 1
+            controller?.pageError = nil
             controller?.applyBrowserTheme()
             controller?.resetTranslationOnNavigation()
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            handleNavigationFailure(error)
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            handleNavigationFailure(error)
+        }
+
+        private func handleNavigationFailure(_ error: Error) {
+            let nsError = error as NSError
+            guard nsError.code != NSURLErrorCancelled else {
+                return
+            }
+            controller?.pageError = error.localizedDescription
         }
 
         // 识别常见文件下载链接后转交下载器，不再在 WebView 内直接打开。
@@ -102,6 +122,14 @@ struct BrowserContainerView: View {
                     .frame(height: 2)
                     .padding(.horizontal, 12)
                     .opacity(controller.pageProgress >= 1 ? 0 : 1)
+
+                if let pageError = controller.pageError {
+                    Text(pageError)
+                        .font(.footnote)
+                        .foregroundColor(.red)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                }
 
                 BrowserView()
             }

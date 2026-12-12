@@ -20,18 +20,18 @@ final class BrowserController: ObservableObject {
     @Published var bookmarks: [BrowserRecord] = []
     @Published var browserTheme: BrowserTheme = .system
     @Published var pageProgress: Double = 0
+    @Published var pageError: String?
 
     private let historyStore = JsonStore<BrowserRecord>(fileName: "browser_history")
     private let bookmarkStore = JsonStore<BrowserRecord>(fileName: "browser_bookmarks")
 
     var downloadManager: DownloadManager?
     var lastActionSummary: String = ""
-    var accelerationEnabled: Bool = true
-    var mirrorPrefixes: [String] = []
     private var webView: WKWebView?
     private var progressObserver: NSKeyValueObservation?
     private var translationMap: [String: String] = [:]
     private var translationRequestID = 0
+    private var appliedThemeDark: Bool?
     private let translationSession: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 10
@@ -62,7 +62,7 @@ final class BrowserController: ObservableObject {
         downloadManager?.enqueue(sourceURL: urlString, fileName: fileName, directory: directory)
     }
 
-    // 地址栏输入导航：补全 https:// 协议后加载；GitHub 地址按加速开关走备用镜像映射。
+    // 地址栏输入导航：补全 https:// 协议后直连原始站点。下载镜像只作用于文件下载，不改动网页会话。
     func navigate(to raw: String) {
         var candidate = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if candidate.isEmpty {
@@ -74,7 +74,8 @@ final class BrowserController: ObservableObject {
         guard isValidHTTPURL(candidate), let url = URL(string: candidate) else {
             return
         }
-        currentURL = acceleratedURL(for: url)
+        pageError = nil
+        currentURL = url
         loadURL()
     }
 
@@ -94,38 +95,6 @@ final class BrowserController: ObservableObject {
             return false
         }
         return true
-    }
-
-    // GitHub 加速映射：只在开关开启且原始域名属于 GitHub 相关域名时替换；
-    // 其余站点保持原始地址。镜像前缀来自设置页保存的启用条目。
-    private func acceleratedURL(for url: URL) -> URL {
-        guard accelerationEnabled else {
-            return url
-        }
-        guard let host = url.host else {
-            return url
-        }
-        if host == "github.com" || host == "raw.githubusercontent.com" {
-            return mirroredURL(for: url, originalHost: host) ?? url
-        }
-        return url
-    }
-
-    private func mirroredURL(for url: URL, originalHost: String) -> URL? {
-        guard let mirrorPrefix = mirrorPrefixes.first,
-              let mirrorURL = URL(string: mirrorPrefix),
-              let mirrorHost = mirrorURL.host else {
-            var fallback = URLComponents(url: url, resolvingAgainstBaseURL: false)
-            fallback?.host = "gh-proxy.com"
-            fallback?.path = "/https://" + originalHost + url.path
-            return fallback?.url
-        }
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        components?.host = mirrorHost
-        let mirrorPath = mirrorURL.path
-        let separator = mirrorPath.isEmpty || mirrorPath.hasSuffix("/") ? "" : "/"
-        components?.path = mirrorPath + separator + "https://" + originalHost + url.path
-        return components?.url
     }
 
     func goBack() {
@@ -164,6 +133,10 @@ final class BrowserController: ObservableObject {
         case .dark:
             isDark = true
         }
+        guard appliedThemeDark != isDark else {
+            return
+        }
+        appliedThemeDark = isDark
         let css = isDark ? BrowserTheme.darkCss : BrowserTheme.lightCss
         guard let cssJSON = String(data: try! JSONEncoder().encode(css), encoding: .utf8) else {
             return
@@ -448,6 +421,7 @@ final class BrowserController: ObservableObject {
     private func applyEnabledScripts() {
         let enabled = scripts.filter { $0.isEnabled }
         guard let webView = webView else { return }
+        webView.configuration.userContentController.removeAllUserScripts()
         for script in enabled {
             let userScript = WKUserScript(source: script.source, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
             webView.configuration.userContentController.addUserScript(userScript)
