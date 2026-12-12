@@ -255,7 +255,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
             let encoder = JSONEncoder()
             encoder.outputFormatting = .prettyPrinted
             if let manifestData = try? encoder.encode(manifest) {
-                try? manifestData.write(to: manifestURL, atomically: true)
+                try? manifestData.write(to: manifestURL)
                 lastManifestFilePath = manifestURL.path
             }
             generatedProjectCount += 1

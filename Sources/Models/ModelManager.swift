@@ -434,7 +434,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     ) {
         reply(for: request) { result in
             if case .success(let reply) = result {
-                for fragment in replyFragments(reply.text) {
+                for fragment in self.replyFragments(reply.text) {
                     onFragment(fragment)
                 }
             }
