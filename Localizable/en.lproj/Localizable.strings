@@ -60,3 +60,4 @@
 "update_up_to_date" = "You are on the latest version.";
 "github_acceleration" = "GitHub Acceleration";
 "offline_model" = "Offline Model";
+"memory_status" = "Temporary Text Cache";

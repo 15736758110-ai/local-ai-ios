@@ -64,13 +64,13 @@ enum LocalizedKey: String {
     case updateUpToDate = "update_up_to_date"
     case githubAcceleration = "github_acceleration"
     case offlineModel = "offline_model"
+    case memoryStatus = "memory_status"
 
     var text: String {
         NSLocalizedString(rawValue, comment: "")
     }
 }
 
-// 支持的语言：中文、英文。
 enum AppLanguage: String, CaseIterable, Identifiable {
     case zh = "zh-Hans"
     case en = "en"

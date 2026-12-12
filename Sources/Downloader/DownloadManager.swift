@@ -106,6 +106,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
     func cancel(id: UUID) {
         backgroundTasks[id]?.cancel()
         backgroundTasks[id] = nil
+        resumeDataMap[id] = nil
         updateStatus(id: id, status: .cancelled)
         persist()
     }

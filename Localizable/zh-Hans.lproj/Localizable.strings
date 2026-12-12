@@ -60,3 +60,4 @@
 "update_up_to_date" = "当前已是最新版本";
 "github_acceleration" = "GitHub 加速";
 "offline_model" = "离线模型";
+"memory_status" = "临时文本缓存";

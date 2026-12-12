@@ -85,6 +85,7 @@ struct SettingsView: View {
                 Section(LocalizedKey.versionTitle.text) {
                     Text("\(LocalizedKey.versionTitle.text)：\(appVersion)")
                     Text(LocalizedKey.updateUpToDate.text)
+                    Text("\(LocalizedKey.memoryStatus.text)：\(MemoryManager.shared.cachedTextCount)")
                 }
 
                 Section(LocalizedKey.buildStatus.text) {

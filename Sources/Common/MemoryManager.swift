@@ -6,7 +6,6 @@ import UIKit
 final class MemoryManager {
     static let shared = MemoryManager()
 
-    // 可被清空的临时文本缓存（网页提取文本、文件解析文本、上下文片段）。
     private var temporaryTexts: [String: String] = [:]
     private let lock = NSLock()
 
@@ -38,11 +37,17 @@ final class MemoryManager {
         lock.unlock()
     }
 
-    // 清空全部临时文本缓存；模型对象由 ModelManager 卸载时释放。
     func clearTemporaryCache() {
         lock.lock()
         temporaryTexts.removeAll()
         lock.unlock()
+    }
+
+    var cachedTextCount: Int {
+        lock.lock()
+        let count = temporaryTexts.count
+        lock.unlock()
+        return count
     }
 
     @objc private func handleLowMemory(_ notification: Notification) {
