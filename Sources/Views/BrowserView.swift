@@ -91,8 +91,8 @@ struct BrowserContainerView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(AppPalette.secondaryBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .background(AppPalette.groupedCard)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
                 .padding(8)
 
                 ProgressView(value: controller.pageProgress)
@@ -103,7 +103,14 @@ struct BrowserContainerView: View {
 
                 BrowserView()
             }
-            .background(AppPalette.background)
+            .background(
+                LinearGradient(
+                    colors: [AppPalette.pageTop, AppPalette.pageBottom],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+            )
             .navigationTitle(controller.pageTitle.isEmpty ? LocalizedKey.tabBrowser.text : controller.pageTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)

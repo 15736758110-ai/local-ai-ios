@@ -59,7 +59,15 @@ struct ChatView: View {
 
                 inputBar
             }
-            .navigationTitle("")
+            .background(
+                LinearGradient(
+                    colors: [AppPalette.pageTop, AppPalette.pageBottom],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+            )
+            .navigationTitle(LocalizedKey.tabChat.text)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -68,6 +76,8 @@ struct ChatView: View {
                     } label: {
                         Image(systemName: "list.bullet")
                             .font(.system(size: 17, weight: .semibold))
+                            .frame(width: 38, height: 38)
+                            .background(Circle().fill(AppPalette.secondaryBackground))
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -76,6 +86,8 @@ struct ChatView: View {
                     } label: {
                         Image(systemName: "square.and.pencil")
                             .font(.system(size: 17, weight: .semibold))
+                            .frame(width: 38, height: 38)
+                            .background(Circle().fill(AppPalette.secondaryBackground))
                     }
                 }
             }
@@ -353,18 +365,14 @@ private struct ChatHistoryView: View {
                         chat.loadSession(id: session.id)
                         isPresented = false
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(session.title)
-                                .font(.body)
-                                .foregroundColor(AppPalette.primaryText)
-                            HStack(spacing: 8) {
-                                Text(dateFormatter.string(from: session.updatedAt))
-                                Text("\(session.messageCount)")
-                            }
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                        }
+                        AppRowView(
+                            icon: "clock",
+                            title: session.title,
+                            subtitle: "\(dateFormatter.string(from: session.updatedAt)) · \(session.messageCount)",
+                            showsChevron: true
+                        ) {}
                     }
+                    .listRowBackground(AppPalette.groupedCard)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) {
                             chat.deleteSession(id: session.id)
@@ -374,6 +382,7 @@ private struct ChatHistoryView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(LocalizedKey.chatHistory.text)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

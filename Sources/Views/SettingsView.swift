@@ -27,6 +27,10 @@ struct SettingsView: View {
         return buildStatusManager.records.count
     }
 
+    private var statusSummary: String {
+        return "\(buildRecordCount)"
+    }
+
     // 当前定位城市字符数；供定位信息占用估算。
     private var cityCharacterCount: Int {
         return locationManager.cityName.count
@@ -56,49 +60,41 @@ struct SettingsView: View {
                 .ignoresSafeArea()
 
                 Form {
-                Section(LocalizedKey.language.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.language.text)) {
                     ForEach(AppLanguage.allCases) { language in
-                        HStack(spacing: 10) {
-                            Text(language.displayName)
-                                .font(.body)
-                                .foregroundColor(AppPalette.primaryText)
-                            Spacer()
+                        AppRowView(icon: "globe", title: language.displayName, subtitle: nil, showsChevron: false) {
                             if settings.appLanguage == language {
                                 Image(systemName: "checkmark")
                                     .foregroundColor(.accentColor)
                             }
                         }
                         .contentShape(Rectangle())
-                        .frame(minHeight: 44)
                         .onTapGesture {
                             settings.appLanguage = language
                         }
+                        .listRowBackground(AppPalette.groupedCard)
                     }
                     descriptionText(.languageDesc)
                 }
 
-                Section(LocalizedKey.appearance.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.appearance.text)) {
                     ForEach(AppTheme.allCases) { theme in
-                        HStack(spacing: 10) {
-                            Text(themeDisplayName(theme))
-                                .font(.body)
-                                .foregroundColor(AppPalette.primaryText)
-                            Spacer()
+                        AppRowView(icon: "sun.max", title: themeDisplayName(theme), subtitle: nil, showsChevron: false) {
                             if settings.theme == theme {
                                 Image(systemName: "checkmark")
                                     .foregroundColor(.accentColor)
                             }
                         }
                         .contentShape(Rectangle())
-                        .frame(minHeight: 44)
                         .onTapGesture {
                             settings.theme = theme
                         }
+                        .listRowBackground(AppPalette.groupedCard)
                     }
                     descriptionText(.appearanceDesc)
                 }
 
-                Section(LocalizedKey.general.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.general.text)) {
                     settingRow(title: .showBrowserPage, description: .browserPageDesc, icon: "globe", isOn: $settings.showBrowserPage)
                     settingRow(title: .useLocation, description: .useLocationDesc, icon: "location", isOn: $settings.useLocation)
                     if !locationManager.cityName.isEmpty {
@@ -112,17 +108,9 @@ struct SettingsView: View {
                     settingRow(title: .backgroundRefresh, description: .backgroundRefreshDesc, icon: "arrow.clockwise", isOn: $settings.backgroundRefreshEnabled)
                 }
 
-                Section(LocalizedKey.scriptManagement.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.scriptManagement.text)) {
                     ForEach(scriptManager.scripts) { script in
-                        HStack {
-                            Button {
-                                scriptPreviewText = scriptManager.sourceText(id: script.id)
-                                showScriptPreview = true
-                            } label: {
-                                Text(script.name)
-                                    .foregroundColor(AppPalette.secondaryText)
-                            }
-                            Spacer()
+                        AppRowView(icon: "curlybraces", title: script.name, subtitle: script.sourcePath, showsChevron: false) {
                             Toggle("", isOn: Binding(
                                 get: { script.isEnabled },
                                 set: { _ in scriptManager.toggleScript(id: script.id) }
@@ -131,32 +119,59 @@ struct SettingsView: View {
                                 scriptManager.removeScript(id: script.id)
                             }
                         }
+                        .listRowBackground(AppPalette.groupedCard)
+                        .onTapGesture {
+                            scriptPreviewText = scriptManager.sourceText(id: script.id)
+                            showScriptPreview = true
+                        }
                     }
                     Button(LocalizedKey.importScript.text) {
                         showScriptImporter = true
                     }
+                    .listRowBackground(AppPalette.groupedCard)
                 }
 
-                Section(LocalizedKey.githubAcceleration.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.githubAcceleration.text)) {
                     settingRow(title: .githubAcceleration, description: .githubAccelerationDesc, icon: "link", isOn: $settings.githubAccelerationEnabled)
                 }
 
-                Section(LocalizedKey.versionTitle.text) {
-                    Text("\(LocalizedKey.versionTitle.text)：\(appVersion)")
-                    Text(LocalizedKey.updateUpToDate.text)
-                    Text("\(LocalizedKey.memoryStatus.text)：\(MemoryManager.shared.cachedTextCount) 条 · \(MemoryManager.shared.cachedTextCharacterCount) 字符")
+                Section(header: AppSectionTitle(text: LocalizedKey.versionTitle.text)) {
+                    AppRowView(
+                        icon: "info.circle",
+                        title: "\(LocalizedKey.versionTitle.text)：\(appVersion)",
+                        subtitle: LocalizedKey.updateUpToDate.text,
+                        showsChevron: false
+                    ) {}
+                    .listRowBackground(AppPalette.groupedCard)
+                    AppRowView(
+                        icon: "archivebox",
+                        title: LocalizedKey.memoryStatus.text,
+                        subtitle: "\(MemoryManager.shared.cachedTextCount) 条 · \(MemoryManager.shared.cachedTextCharacterCount) 字符",
+                        showsChevron: false
+                    ) {}
+                    .listRowBackground(AppPalette.groupedCard)
                 }
 
-                Section(LocalizedKey.developerMode.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.developerMode.text)) {
                     settingRow(title: .developerMode, description: .developerModeDesc, icon: "hammer", isOn: $settings.developerModeEnabled)
                 }
 
-                Section(LocalizedKey.buildStatus.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.buildStatus.text)) {
                     Button {
                         showBuildRecords = true
                     } label: {
-                        Label(LocalizedKey.buildStatus.text, systemImage: "hammer")
+                        AppRowView(
+                            icon: "hammer",
+                            title: LocalizedKey.buildStatus.text,
+                            subtitle: "\(buildRecordCount)",
+                            showsChevron: true
+                        ) {
+                            Text(statusSummary)
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                        }
                     }
+                    .listRowBackground(AppPalette.groupedCard)
                 }
                 }
                 .scrollContentBackground(.hidden)
@@ -211,31 +226,11 @@ struct SettingsView: View {
     }
 
     private func settingRow(title: LocalizedKey, description: LocalizedKey, icon: String, isOn: Binding<Bool>) -> some View {
-        HStack(spacing: 12) {
-            rowIcon(icon: icon)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title.text)
-                    .font(.body)
-                    .foregroundColor(AppPalette.primaryText)
-                Text(description.text)
-                    .font(.caption)
-                    .foregroundColor(AppPalette.secondaryText)
-            }
-            Spacer()
+        AppRowView(icon: icon, title: title.text, subtitle: description.text, showsChevron: false) {
             Toggle("", isOn: isOn)
                 .labelsHidden()
         }
-        .frame(minHeight: 52)
-        .padding(.vertical, 8)
-        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-    }
-
-    private func rowIcon(icon: String) -> some View {
-        Image(systemName: icon)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundColor(AppPalette.accent)
-            .frame(width: 34, height: 34)
-            .background(Circle().fill(AppPalette.accent.opacity(0.15)))
+        .listRowBackground(AppPalette.groupedCard)
     }
 
     private func themeDisplayName(_ theme: AppTheme) -> String {

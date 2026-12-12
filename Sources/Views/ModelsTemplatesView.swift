@@ -74,55 +74,57 @@ struct ModelsTemplatesView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section(LocalizedKey.tabModels.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.tabModels.text)) {
                     ForEach(modelManager.installedModels) { model in
                         let fileExists = FileManager.default.fileExists(atPath: model.localPath)
                         let loadDisabled = !model.isEnabled || !fileExists
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(model.name)
-                                    .foregroundColor(AppPalette.primaryText)
-                                Text(modelStatusText(model: model, fileExists: fileExists))
-                                    .font(.caption)
-                                    .foregroundColor(AppPalette.secondaryText)
-                            }
-                            Spacer()
-                            Toggle(
-                                isOn: Binding(
-                                    get: { model.isEnabled },
-                                    set: { enabled in
-                                        modelManager.setModelEnabled(id: model.id, enabled: enabled)
-                                    }
-                                )
-                            ) {
-                                EmptyView()
-                            }
-                            .labelsHidden()
-                            Button {
-                                modelManager.loadModel(id: model.id)
-                            } label: {
-                                Text(model.id == modelManager.activeModelId ? LocalizedKey.modelActive.text : "加载")
-                            }
-                            .disabled(loadDisabled)
-                            Button(LocalizedKey.unload.text) {
-                                modelManager.unloadModel()
-                            }
-                            Button(LocalizedKey.delete.text, role: .destructive) {
-                                modelManager.removeModel(id: model.id)
+                        AppRowView(
+                            icon: "sparkles",
+                            title: model.name,
+                            subtitle: modelStatusText(model: model, fileExists: fileExists),
+                            showsChevron: false
+                        ) {
+                            HStack(spacing: 10) {
+                                Toggle(
+                                    isOn: Binding(
+                                        get: { model.isEnabled },
+                                        set: { enabled in
+                                            modelManager.setModelEnabled(id: model.id, enabled: enabled)
+                                        }
+                                    )
+                                ) {
+                                    EmptyView()
+                                }
+                                .labelsHidden()
+                                Button {
+                                    modelManager.loadModel(id: model.id)
+                                } label: {
+                                    Text(model.id == modelManager.activeModelId ? LocalizedKey.modelActive.text : "加载")
+                                }
+                                .disabled(loadDisabled)
+                                Button(LocalizedKey.unload.text) {
+                                    modelManager.unloadModel()
+                                }
+                                Button(LocalizedKey.delete.text, role: .destructive) {
+                                    modelManager.removeModel(id: model.id)
+                                }
                             }
                         }
+                        .listRowBackground(AppPalette.groupedCard)
                     }
                     if let loadError = modelManager.loadError, !loadError.isEmpty {
                         Text(loadError)
                             .font(.caption)
                             .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
                     }
                     Button(LocalizedKey.importModel.text) {
                         showModelImporter = true
                     }
+                    .listRowBackground(AppPalette.groupedCard)
                 }
 
-                Section(LocalizedKey.importTemplate.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.importTemplate.text)) {
                     ForEach(templateManager.templates) { template in
                         let missingCount = templateManager.missingParameterCount(
                             templateId: template.id,
@@ -133,39 +135,49 @@ struct ModelsTemplatesView: View {
                             templateId: template.id,
                             parameters: [:]
                         )
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(template.name)
-                                Text(templateCategoryText(template: template, missingCount: missingCount, complete: complete))
-                                    .font(.caption)
-                                    .foregroundColor(AppPalette.secondaryText)
-                            }
-                            Spacer()
-                            Button(LocalizedKey.assemble.text) {
-                                buildPreview(template.id)
-                            }
-                            .disabled(!complete)
-                            Button(LocalizedKey.delete.text, role: .destructive) {
-                                templateManager.removeTemplate(id: template.id)
+                        AppRowView(
+                            icon: "square.and.pencil",
+                            title: template.name,
+                            subtitle: templateCategoryText(template: template, missingCount: missingCount, complete: complete),
+                            showsChevron: false
+                        ) {
+                            HStack(spacing: 10) {
+                                Button(LocalizedKey.assemble.text) {
+                                    buildPreview(template.id)
+                                }
+                                .disabled(!complete)
+                                Button(LocalizedKey.delete.text, role: .destructive) {
+                                    templateManager.removeTemplate(id: template.id)
+                                }
                             }
                         }
+                        .listRowBackground(AppPalette.groupedCard)
                     }
                     Button(LocalizedKey.importTemplate.text) {
                         showTemplateImporter = true
                     }
+                    .listRowBackground(AppPalette.groupedCard)
                 }
 
-                Section(LocalizedKey.codeEditor.text) {
-                    Button(LocalizedKey.codeEditor.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.codeEditor.text)) {
+                    Button {
                         editorCode = ""
                         editorFileName = "ContentView.swift"
                         editorLanguage = "swift"
                         editorPath = ""
                         showEditor = true
+                    } label: {
+                        AppRowView(
+                            icon: "curlybraces",
+                            title: LocalizedKey.codeEditor.text,
+                            subtitle: nil,
+                            showsChevron: true
+                        ) {}
                     }
+                    .listRowBackground(AppPalette.groupedCard)
                 }
 
-                Section(LocalizedKey.download.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.download.text)) {
                     ForEach(downloadManager.tasks) { task in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
@@ -186,15 +198,22 @@ struct ModelsTemplatesView: View {
                             }
                             downloadActions(for: task)
                         }
+                        .listRowBackground(AppPalette.groupedCard)
                     }
                 }
 
-                Section(LocalizedKey.media.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.media.text)) {
                     Button {
                         mediaAssets = scanMediaAssets()
                     } label: {
-                        Label("\(LocalizedKey.media.text) · \(mediaAssets.count)", systemImage: "photo.stack")
+                        AppRowView(
+                            icon: "photo.stack",
+                            title: LocalizedKey.media.text,
+                            subtitle: "\(mediaAssets.count)",
+                            showsChevron: true
+                        ) {}
                     }
+                    .listRowBackground(AppPalette.groupedCard)
                     ForEach(mediaAssets) { asset in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(asset.fileName)
@@ -202,15 +221,22 @@ struct ModelsTemplatesView: View {
                                 .font(.caption)
                                 .foregroundColor(AppPalette.secondaryText)
                         }
+                        .listRowBackground(AppPalette.groupedCard)
                     }
                 }
 
-                Section(LocalizedKey.view.text) {
+                Section(header: AppSectionTitle(text: LocalizedKey.view.text)) {
                     Button {
                         fileCatalog = FileCatalogScanner.scan()
                     } label: {
-                        Label("\(LocalizedKey.fileCatalog.text) · \(fileCatalog.count)", systemImage: "folder")
+                        AppRowView(
+                            icon: "folder",
+                            title: LocalizedKey.fileCatalog.text,
+                            subtitle: "\(fileCatalog.count)",
+                            showsChevron: true
+                        ) {}
                     }
+                    .listRowBackground(AppPalette.groupedCard)
                     ForEach(fileCatalog) { entry in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.name)
@@ -218,9 +244,11 @@ struct ModelsTemplatesView: View {
                                 .font(.caption)
                                 .foregroundColor(AppPalette.secondaryText)
                         }
+                        .listRowBackground(AppPalette.groupedCard)
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(LocalizedKey.tabModels.text)
             .navigationBarTitleDisplayMode(.inline)
             .fileImporter(

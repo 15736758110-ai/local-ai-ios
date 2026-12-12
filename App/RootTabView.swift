@@ -44,6 +44,13 @@ struct RootTabView: View {
 
     var body: some View {
         ZStack {
+            LinearGradient(
+                colors: [AppPalette.pageTop, AppPalette.pageBottom],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+
             switch selectedTab {
             case .chat:
                 ChatView()
@@ -241,16 +248,14 @@ private struct BrowserRecordListView: View {
                         Button {
                             controller.openRecord(record)
                         } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(record.title)
-                                    .font(.body)
-                                    .foregroundColor(AppPalette.primaryText)
-                                Text(record.urlString)
-                                    .font(.caption)
-                                    .foregroundColor(AppPalette.secondaryText)
-                                    .lineLimit(1)
-                            }
+                            AppRowView(
+                                icon: isHistory ? "clock" : "bookmark",
+                                title: record.title,
+                                subtitle: record.urlString,
+                                showsChevron: true
+                            ) {}
                         }
+                        .listRowBackground(AppPalette.groupedCard)
                         .swipeActions {
                             Button(LocalizedKey.delete.text, role: .destructive) {
                                 if isHistory {
@@ -263,6 +268,7 @@ private struct BrowserRecordListView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(titleKey.text)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -290,16 +296,12 @@ private struct BrowserScriptsSheet: View {
                         .foregroundColor(AppPalette.secondaryText)
                 } else {
                     ForEach(scriptManager.scripts) { script in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(script.name)
-                                    .font(.body)
-                                Text(script.sourcePath)
-                                    .font(.caption)
-                                    .foregroundColor(AppPalette.secondaryText)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
+                        AppRowView(
+                            icon: "curlybraces",
+                            title: script.name,
+                            subtitle: script.sourcePath,
+                            showsChevron: false
+                        ) {
                             Toggle("", isOn: Binding(
                                 get: { script.isEnabled },
                                 set: { _ in scriptManager.toggleScript(id: script.id) }
@@ -308,6 +310,7 @@ private struct BrowserScriptsSheet: View {
                                 scriptManager.removeScript(id: script.id)
                             }
                         }
+                        .listRowBackground(AppPalette.groupedCard)
                     }
                 }
 
@@ -315,6 +318,7 @@ private struct BrowserScriptsSheet: View {
                     showImporter = true
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(LocalizedKey.browserScripts.text)
         }
     }
