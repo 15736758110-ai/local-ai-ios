@@ -5,6 +5,9 @@ import Foundation
 enum BackgroundQueue {
     static let worker = DispatchQueue(label: "com.localaiapp.worker", qos: .userInitiated, attributes: .concurrent)
 
+    // 后台队列标识；供调试日志与任务归属排查使用。
+    static let queueLabel = "com.localaiapp.worker"
+
     // 在后台队列执行闭包；完成后回到主线程回调结果。
     static func run<T>(_ work: @escaping () throws -> T, completion: @escaping (Result<T, Error>) -> Void) {
         worker.async {
