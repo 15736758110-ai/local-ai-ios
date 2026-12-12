@@ -52,6 +52,15 @@ final class BuildStatusManager: ObservableObject {
         return records.count - finishedRecordCount
     }
 
+    // 全部构建日志摘要总字符数；供构建历史上下文占用估算。
+    var totalLogCharacterCount: Int {
+        var total = 0
+        for record in records {
+            total += record.logCharacterCount
+        }
+        return total
+    }
+
     private func persist() {
         store.save(records)
     }
