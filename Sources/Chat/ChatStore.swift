@@ -60,18 +60,24 @@ final class ChatStore: ObservableObject {
             return
         }
 
-        manager.reply(for: request) { [weak self] result in
-            guard let self = self else { return }
-            switch result {
-            case .success(let reply):
-                self.finishThinking()
-                self.setAssistantReply(reply)
-                self.browserController?.perform(actions: reply.browserActions)
-            case .failure:
-                self.finishThinking()
-                self.setAssistantReply("本地模型暂不可用，请导入并加载 Core ML 模型后再试。")
+        manager.replyStream(
+            for: request,
+            onFragment: { [weak self] fragment in
+                self?.appendToLastAssistant(fragment)
+            },
+            completion: { [weak self] result in
+                guard let self = self else { return }
+                switch result {
+                case .success(let reply):
+                    self.finishThinking()
+                    self.setAssistantReply(reply)
+                    self.browserController?.perform(actions: reply.browserActions)
+                case .failure:
+                    self.finishThinking()
+                    self.setAssistantReply("本地模型暂不可用，请导入并加载 Core ML 模型后再试。")
+                }
             }
-        }
+        )
     }
 
     // 读取快捷指令 / Siri 唤起时传入的待处理指令；读取后清除队列。

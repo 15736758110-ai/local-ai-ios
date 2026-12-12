@@ -344,16 +344,22 @@ final class ModelManager: ObservableObject, ModelManaging {
         store.save(result)
     }
 
-    // 最小推理入口：当前模型未接通真实 Core ML 输出时，返回结构化兜底回复。
-    // 真实模型适配时，在这里把 ModelRequest 转成模型输入、执行 prediction、再解析输出为 ModelReply。
+    // 最小推理入口：模型未加载或特征尚未适配时返回结构化兜底回复；适配完成后在此执行 prediction。
+    // 真实模型的非文本特征仍需按具体模型类型补充转换，当前只对接已映射的文本输入与文本输出。
     func reply(for request: ModelRequest, completion: @escaping (Result<ModelReply, Error>) -> Void) {
         BackgroundQueue.run { () -> ModelReply in
             let composed = request.composedPrompt()
             let replyText: String
             if let loaded = loadedModel {
-                // 已加载 MLModel 时保留 prediction 调用位置；输入输出接口需按具体模型的特征名称适配。
-                _ = loaded
-                replyText = "模型已加载；当前骨架尚未接通 prediction 输入输出适配。\n\n当前问题：\(request.prompt)\n\n上下文长度：\(composed.count) 字符。"
+                if predictionReady,
+                   let provider = featureProvider(from: preparedInputValues(for: request)),
+                   let output = try? loaded.prediction(from: provider),
+                   let outputText = outputText(from: output),
+                   !outputText.isEmpty {
+                    replyText = outputText
+                } else {
+                    replyText = "模型已加载；当前骨架尚未接通 prediction 输入输出适配。\n\n当前问题：\(request.prompt)\n\n上下文长度：\(composed.count) 字符。"
+                }
             } else {
                 replyText = "已收到本轮问题：\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。\n\n组装后的上下文长度：\(composed.count) 字符。"
             }
@@ -363,19 +369,51 @@ final class ModelManager: ObservableObject, ModelManaging {
         }
     }
 
+    // 把已映射的文本输入字典转成 Core ML 特征提供器；输入为空时不构造 provider。
+    private func featureProvider(from values: [String: String]) -> MLFeatureProvider? {
+        guard !values.isEmpty else {
+            return nil
+        }
+        var rawValues: [String: Any] = [:]
+        for (featureName, value) in values {
+            rawValues[featureName] = value
+        }
+        return try? MLDictionaryFeatureProvider(dictionary: rawValues)
+    }
+
+    // 从输出特征提供器读取已映射的文本特征；非字符串特征留待具体模型类型适配。
+    private func outputText(from provider: MLFeatureProvider) -> String {
+        var parts: [String] = []
+        for binding in outputFeatureBindings where binding.isMapped {
+            guard let featureValue = provider.featureValue(for: binding.featureName) else {
+                continue
+            }
+            if featureValue.type == .string, let text = featureValue.stringValue, !text.isEmpty {
+                parts.append(text)
+            }
+        }
+        return parts.joined(separator: "\n")
+    }
+
     // 把模型输出文本解析为结构化回复；真实 prediction 接入后在此解析输出特征中的文字、代码块和浏览器动作。
     private func makeReply(from outputText: String) -> ModelReply {
         let result = CodeBlockParser.parse(outputText)
         return ModelReply(text: result.plainText, codeBlocks: result.blocks, browserActions: [])
     }
 
-    // 流式回复预留入口：真实模型接入后，onFragment 按模型输出片段回调；当前骨架先走完整回复。
+    // 流式回复入口：完整回复生成后，先把正文作为一个片段交给界面追加，再回传结构化结果。
+    // 真实逐 token 输出接入后，onFragment 会按模型返回的小片段持续回调。
     func replyStream(
         for request: ModelRequest,
         onFragment: @escaping (String) -> Void,
         completion: @escaping (Result<ModelReply, Error>) -> Void
     ) {
-        reply(for: request, completion: completion)
+        reply(for: request) { result in
+            if case .success(let reply) = result {
+                onFragment(reply.text)
+            }
+            completion(result)
+        }
     }
 
     // 删除本机模型文件并移除列表；若是当前活动模型则先卸载释放内存。
