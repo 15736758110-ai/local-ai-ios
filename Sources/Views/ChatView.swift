@@ -19,7 +19,7 @@ struct ChatView: View {
     @State private var inputText: String = ""
     @State private var showAttachmentImporter: Bool = false
     @State private var showHistory: Bool = false
-    // 语音态：按住录音，语音先转成文字填入输入框，再由现有文本聊天链路发送。
+    // 语音胶囊只聚焦输入框并弹出键盘；系统键盘听写仍需用户手动点麦克风。
     @State private var voiceMode: Bool = false
     @State private var voicePressing: Bool = false
     @FocusState private var inputFocused: Bool
@@ -198,8 +198,7 @@ struct ChatView: View {
                 }
 
             Button {
-                voiceMode = true
-                inputFocused = false
+                focusInputForDictation()
             } label: {
                 Image(systemName: "mic")
                     .font(.system(size: 17, weight: .semibold))
@@ -295,6 +294,11 @@ struct ChatView: View {
             }
         }
         .padding(.horizontal, 8)
+    }
+
+    private func focusInputForDictation() {
+        voiceMode = false
+        inputFocused = true
     }
 
     private func switchToTextInput() {
