@@ -158,6 +158,39 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         return record.failureReason
     }
 
+    // 已完成任务数量；供下载分区角标展示。
+    var completedTaskCount: Int {
+        var count = 0
+        for task in tasks {
+            if task.status == .completed {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 进行中任务数量；供下载分区角标展示。
+    var activeTaskCount: Int {
+        var count = 0
+        for task in tasks {
+            if task.status == .waiting || task.status == .downloading || task.status == .paused {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 失败或已取消任务数量；供下载分区角标展示。
+    var failedTaskCount: Int {
+        var count = 0
+        for task in tasks {
+            if task.status == .failed || task.status == .cancelled {
+                count += 1
+            }
+        }
+        return count
+    }
+
     // 删除任务记录并删除本机已下载的原文件。
     func removeTaskAndFile(id: UUID) {
         guard let record = tasks.first(where: { $0.id == id }) else {
