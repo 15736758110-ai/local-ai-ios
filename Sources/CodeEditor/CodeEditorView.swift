@@ -16,6 +16,11 @@ struct CodeEditorView: View {
         initialPath = localPath
     }
 
+    // 当前代码语言标识字符数；供编辑页状态展示。
+    private var languageCharacterCount: Int {
+        return editor.language.count
+    }
+
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 10) {
