@@ -103,12 +103,21 @@ jobs:
             echo "未找到归档产物中的 .app"
             exit 1
           fi
+          APP_NAME=$(basename "$APP_PATH" .app)
           rm -rf build/ipa
-          mkdir -p build/ipa/Payload
-          cp -R "$APP_PATH" build/ipa/Payload/
+          mkdir -p "build/ipa/Payload/$APP_NAME.app"
+          cp -R "$APP_PATH/." "build/ipa/Payload/$APP_NAME.app/"
+          find "build/ipa/Payload/$APP_NAME.app" -name '.DS_Store' -delete
+          chmod 755 "build/ipa/Payload/$APP_NAME.app"
+          chmod 755 "build/ipa/Payload/$APP_NAME.app/$APP_NAME"
           ipa_name="LocalAIApp-${{ steps.version.outputs.version_tag }}.ipa"
+          MAIN_PLIST="Payload/$APP_NAME.app/Info.plist"
           cd build/ipa
-          zip -qr "$ipa_name" Payload
+          rm -f "$ipa_name"
+          zip -qX "$ipa_name" "$MAIN_PLIST"
+          find "Payload/$APP_NAME.app" -type f ! -path "$MAIN_PLIST" -print0 \
+            | LC_ALL=C sort -z \
+            | xargs -0 zip -qX "$ipa_name"
           echo "ipa_name=$ipa_name" >> "$GITHUB_OUTPUT"
 
       - name: Upload IPA Artifact

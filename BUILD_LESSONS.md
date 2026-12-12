@@ -527,3 +527,11 @@
 - Actions 运行 `49032347747` 的 Build and Archive、IPA 打包与工件 `LocalAIApp-v0.0.8.ipa` 已完成；`Persist Version Bump` 退出码 128，根因是工作流先执行 `git pull --rebase origin main`，此时 `Prepare Build Version` 改出的 VERSION 仍是未暂存改动，Git 拒绝在脏工作树上变基。
 - 修复顺序调整为：先 `git add VERSION` 并提交版本号提交，再 `git pull --rebase origin main` 合并远端新提交，最后 `git push`。
 - 预防规则：本地版本号提交必须先成为干净提交；变基只能作用于已提交内容，不能在存在未暂存或未提交改动的工作树上直接执行。
+
+## 2026-12-13 第一百八十七批 IPA 手机导入失败排查与打包加固
+
+- 工件体积复核：`v0.0.7` 工件为 `5,287,029` 字节，上一版 `v0.0.6` 为 `5,263,758` 字节，新工件反而多 `23,271` 字节；截图显示的 `5.04 MB` 是 MiB 显示口径，不是安装包缩水。
+- 服务端包体复核：两版 IPA 均含 `Payload/LocalAIApp.app/Info.plist`、ARM64 Mach-O 可执行文件、本地化字符串、SPM 资源包、Assets.car 与图标；压缩包 CRC 测试无错误。新版与旧版 `Info.plist` 的实质差异只有局域网 HTTP 例外，目录层级和权限基线一致。
+- 手机侧未定位项：安装器提示找不到浅层主包，但服务端解压结果与该提示不一致；未签名产物本身仍需具备签名能力的侧载通道完成证书与描述文件处理。若手机浏览器在下载时把工件自动展开成文件夹，或外层压缩层级被安装器当作普通 `.ipa` 读取，也会触发同类解析失败。
+- 打包加固：主 `Info.plist` 增加 `LSRequiresIPhoneOS`；IPA 只写入普通文件、不写空目录条目；主包 `Info.plist` 排进压缩包首位；清理 `.DS_Store`；显式保留 `.app` 目录和可执行文件的 `755` 权限。
+- 预防规则：排查侧载导入失败时，先核对服务端 IPA 的 `Payload/*.app/Info.plist`、可执行文件权限、Mach-O 平台架构和压缩包完整性；体积变化要同时换算字节数与 MiB；未签名基线不能在 CI 内伪造证书或描述文件，真机安装必须走有效签名通道。
