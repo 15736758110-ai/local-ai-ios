@@ -27,9 +27,21 @@ jobs:
       - name: Verify Xcode
         run: xcodebuild -version
 
-      # macOS runner 镜像已预装 XcodeGen，缺失时才联网安装，省 1-2 分钟。
+      # 不走 Homebrew：macOS Intel 平台自制包已于 2025-08 停止支持，
+      # brew 会退化成源码编译，单这一步就要 5 分钟以上。
+      # 改用 XcodeGen 官方 release 的通用二进制（x86_64 + arm64，约 5.8MB）。
       - name: Ensure XcodeGen
-        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+        run: |
+          set -euo pipefail
+          if command -v xcodegen >/dev/null 2>&1; then
+            xcodegen --version
+            exit 0
+          fi
+          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp/xg
+          chmod +x /tmp/xg/xcodegen/bin/xcodegen
+          echo "/tmp/xg/xcodegen/bin" >> "$GITHUB_PATH"
+          /tmp/xg/xcodegen/bin/xcodegen --version
 
       - name: Generate Xcode Project
         run: xcodegen generate
