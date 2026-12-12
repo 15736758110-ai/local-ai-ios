@@ -127,11 +127,15 @@ final class BrowserController: ObservableObject {
         case .clickLink:
             // 根据链接选择器定位页面元素并触发点击；选择器先转义为 JS 字符串字面量。
             if let selector = action.extractTarget {
-                evaluateClick(selector: selector)
+                evaluateClick(selector: selector) { [weak self] success in
+                    self?.updateRecord(for: action, success: success)
+                }
             }
         case .submitForm:
             if let selector = action.extractTarget {
-                evaluateSubmit(selector: selector)
+                evaluateSubmit(selector: selector) { [weak self] success in
+                    self?.updateRecord(for: action, success: success)
+                }
             }
         case .downloadFile:
             // 识别下载链接后转交 DownloadManager 后台加速下载；文件名取链接末尾路径。
@@ -424,18 +428,61 @@ final class BrowserController: ObservableObject {
         webView.evaluateJavaScript(script, completionHandler: nil)
     }
 
-    private func evaluateClick(selector: String) {
-        guard let webView = webView else { return }
+    private func evaluateClick(selector: String, completion: @escaping (Bool) -> Void) {
+        guard let webView = webView else {
+            completion(false)
+            return
+        }
         let selectorLiteral = javaScriptString(selector)
-        let script = "document.querySelector(\(selectorLiteral))?.click()"
-        webView.evaluateJavaScript(script, completionHandler: nil)
+        let script = """
+        (function() {
+            var element = document.querySelector(\(selectorLiteral));
+            if (element) {
+                element.click();
+                return true;
+            }
+            return false;
+        })();
+        """
+        webView.evaluateJavaScript(script) { result, _ in
+            completion(result as? Bool ?? false)
+        }
     }
 
-    private func evaluateSubmit(selector: String) {
-        guard let webView = webView else { return }
+    private func evaluateSubmit(selector: String, completion: @escaping (Bool) -> Void) {
+        guard let webView = webView else {
+            completion(false)
+            return
+        }
         let selectorLiteral = javaScriptString(selector)
-        let script = "document.querySelector(\(selectorLiteral))?.submit()"
-        webView.evaluateJavaScript(script, completionHandler: nil)
+        let script = """
+        (function() {
+            var element = document.querySelector(\(selectorLiteral));
+            if (element) {
+                element.submit();
+                return true;
+            }
+            return false;
+        })();
+        """
+        webView.evaluateJavaScript(script) { result, _ in
+            completion(result as? Bool ?? false)
+        }
+    }
+
+    // 元素操作完成后回写最新匹配记录：未找到元素时标记无效并说明操作未生效。
+    private func updateRecord(for action: BrowserAction, success: Bool) {
+        guard let index = actionRecords.lastIndex(where: { record in
+            return record.actionType == action.type.rawValue && record.extractTarget == action.extractTarget
+        }) else {
+            return
+        }
+        actionRecords[index].isValid = success
+        if success {
+            actionRecords[index].summary = actionSummary(action)
+        } else {
+            actionRecords[index].summary = "页面未找到匹配元素，操作未生效"
+        }
     }
 
     // 把选择器转成 JS 字符串字面量；先转义反斜杠，再处理引号和换行，避免选择器破坏页面脚本。
