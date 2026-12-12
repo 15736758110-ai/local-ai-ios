@@ -194,6 +194,61 @@ final class ChatStore: ObservableObject {
         return thinkingSteps.count
     }
 
+    // 用户消息数量；供对话分区角标与上下文占用估算。
+    var userMessageCount: Int {
+        var count = 0
+        for message in messages {
+            if message.role == .user {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 助手消息数量；供对话分区角标与上下文占用估算。
+    var assistantMessageCount: Int {
+        var count = 0
+        for message in messages {
+            if message.role == .assistant {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 已完成思考步骤数量；供思考进度状态展示。
+    var completedThinkingStepCount: Int {
+        var count = 0
+        for step in thinkingSteps {
+            if step.status == .completed {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 正在执行的思考步骤数量；供思考进度状态展示。
+    var runningThinkingStepCount: Int {
+        var count = 0
+        for step in thinkingSteps {
+            if step.status == .running {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 待执行思考步骤数量；供思考进度状态展示。
+    var pendingThinkingStepCount: Int {
+        var count = 0
+        for step in thinkingSteps {
+            if step.status == .pending {
+                count += 1
+            }
+        }
+        return count
+    }
+
     // 待确认弹窗选项数量；无弹窗返回 0。
     var pendingPromptOptionCount: Int {
         return pendingPrompt?.optionCount ?? 0
