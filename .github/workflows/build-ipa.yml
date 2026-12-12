@@ -9,7 +9,7 @@ concurrency:
 # 不调用 xcodebuild -exportArchive，避免归档后再走签名/描述文件导出流程；产物为未签名 IPA。
 on:
   push:
-    branches: [ main ]
+    branches: [ main, ci-check ]
   workflow_dispatch:
 
 jobs:
