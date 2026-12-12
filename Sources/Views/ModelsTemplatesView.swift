@@ -20,6 +20,31 @@ struct ModelsTemplatesView: View {
     @State private var mediaAssets: [MediaAsset] = []
     @State private var fileCatalog: [CatalogEntry] = []
 
+    // 已安装模型数量；供模型分区状态展示。
+    private var installedModelCount: Int {
+        return modelManager.installedModels.count
+    }
+
+    // 已安装模板数量；供模板分区状态展示。
+    private var templateCount: Int {
+        return templateManager.templates.count
+    }
+
+    // 下载任务数量；供下载分区状态展示。
+    private var downloadTaskCount: Int {
+        return downloadManager.tasks.count
+    }
+
+    // 本地媒体素材数量；供媒体分区状态展示。
+    private var mediaAssetCount: Int {
+        return mediaAssets.count
+    }
+
+    // 文件清单条目数量；供文件分区状态展示。
+    private var fileEntryCount: Int {
+        return fileCatalog.count
+    }
+
     var body: some View {
         NavigationStack {
             List {
