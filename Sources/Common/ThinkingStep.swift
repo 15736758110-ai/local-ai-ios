@@ -34,10 +34,10 @@ struct ConfirmationPrompt: Identifiable, Codable {
     var promptKind: PromptKind
 
     enum PromptKind: String, Codable {
-        case ambiguity
-        case parameter
-        case selection
-        case confirmation
+        case ambiguity       // 需求有歧义，需要选择方向
+        case parameter       // 缺少参数，需要补充
+        case selection       // 多条目选择
+        case confirmation    // 关键动作二次确认
     }
 
     init(id: UUID = UUID(), question: String, options: [PromptOption], promptKind: PromptKind) {
@@ -45,6 +45,14 @@ struct ConfirmationPrompt: Identifiable, Codable {
         self.question = question
         self.options = options
         self.promptKind = promptKind
+    }
+
+    // 已选选项值：确认弹窗接续流程时读取；未选择返回空字符串。
+    var selectedValue: String {
+        guard let preferred = options.first(where: { $0.isPreferred }) else {
+            return ""
+        }
+        return preferred.value
     }
 }
 

@@ -27,4 +27,11 @@ enum BackgroundQueue {
             work()
         }
     }
+
+    // 后台串行执行文件写入；避免多个拼装 / 保存任务并发写同一工程目录。
+    static func performSerialWrite(_ work: @escaping () -> Void) {
+        worker.async(flags: .barrier) {
+            work()
+        }
+    }
 }
