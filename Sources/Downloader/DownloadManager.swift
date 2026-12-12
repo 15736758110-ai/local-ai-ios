@@ -216,6 +216,39 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         return count
     }
 
+    // 等待下载任务数量；供下载分区角标展示。
+    var waitingTaskCount: Int {
+        var count = 0
+        for task in tasks {
+            if task.status == .waiting {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 已暂停任务数量；供下载分区角标展示。
+    var pausedTaskCount: Int {
+        var count = 0
+        for task in tasks {
+            if task.status == .paused {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 已取消任务数量；供下载分区角标展示。
+    var cancelledTaskCount: Int {
+        var count = 0
+        for task in tasks {
+            if task.status == .cancelled {
+                count += 1
+            }
+        }
+        return count
+    }
+
     // 下载任务记录的总文件字节数；供本地下载存储占用汇总展示。
     var totalDownloadByteCount: Int64 {
         var total: Int64 = 0
