@@ -40,6 +40,16 @@ final class CodeEditorViewModel: ObservableObject {
         return fileName.count
     }
 
+    // 编辑语言标识字符数；供代码编辑页元信息占用估算。
+    var languageCharacterCount: Int {
+        return language.count
+    }
+
+    // 编辑本机路径字符数；供代码编辑页元信息占用估算。
+    var localPathCharacterCount: Int {
+        return localPath.count
+    }
+
     // 把编辑结果写回本机工程文件；保存失败时返回 nil，界面保留当前编辑内容。
     @discardableResult
     func save() -> URL? {
