@@ -549,3 +549,13 @@
 - 修复：Dock 与浏览器工具栏容器改用 `AppPalette.secondaryBackground`；选中胶囊改用 `AppPalette.cardBackground`；图标前景色改用 `AppPalette.primaryText` 与 `AppPalette.secondaryText`。
 - 预防规则：底部常驻栏必须复用 `AppPalette` 动态令牌；选中态背景要与栏背景保持深浅对比；不要在固定栏直接写 material 或裸系统颜色；浅色与深色状态都需要复核。
 - VM 无 Swift/Xcode，本轮提交前仅完成源码引用、空白差异与 Swift 5.0 保守写法静态检查；真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第一百九十一批：对话本机语音转文字与底部避让
+
+- 上一轮 Actions 运行 `49035698403`（#237，提交 `0361bac`，版本 `v0.0.11`）全步骤成功；工件 ID `16643033712`，`5,287,514` 字节。
+- Garlic 局域网 OpenAPI 已核对为 OpenAI 兼容文本聊天协议，仅暴露模型列表、聊天补全等文本接口；未暴露音频转录、语音合成或音频入参。PS4 主机内手柄麦克风语音识别属于主机会话能力，不能由手机 App 把录音通过当前 HTTP 聊天接口发送给远程模型。
+- 本机语音路径：`VoiceInputManager` 使用 `AVAudioEngine` 采集麦克风，`SFSpeechRecognizer(zh-Hans)` 在设备支持时优先本机识别；部分识别结果只作为草稿显示，松开长按后把最终文字填入现有文本输入框，用户可编辑后发送；远程聊天链路仍只发送文字。
+- 对话模型状态行与输入栏整体放入 `.safeAreaInset(edge: .bottom)`，使语音胶囊、键盘切换按钮和文本输入框排在根 Dock 预留安全区上方；麦克风按钮只切换语音外观，录音动作在长按时开始。
+- `Info.plist` 补齐 `NSMicrophoneUsageDescription` 与 `NSSpeechRecognitionUsageDescription`；语音会话用 `sessionID` 作废旧任务的迟到回调，停止时取消识别任务、结束音频请求、停止引擎并移除音频 tap。
+- 预防规则：底部常驻输入控件必须使用 `safeAreaInset` 避让根 Dock；外部模型不支持音频字段时，语音只能先在端侧转文字再进入文本请求；录音会话切换、停止和迟到回调必须清退旧资源，不能让旧识别结果回填当前输入。
+- VM 无 Swift/Xcode，本轮提交前仅完成 plist 解析、括号平衡、源码引用、空白差异与 Swift 5.0 保守写法静态检查；授权弹窗、长按录音、草稿回填、输入框可达性和远程文本回复仍需真机复核，真实编译结论以 macOS Actions 为准。

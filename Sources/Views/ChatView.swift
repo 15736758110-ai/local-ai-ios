@@ -10,14 +10,16 @@ struct ChatView: View {
     @EnvironmentObject var browserController: BrowserController
     @EnvironmentObject var templateManager: TemplateManager
     @StateObject private var chat: ChatStore
+    @StateObject private var voiceInput: VoiceInputManager
 
     init() {
         _chat = StateObject(wrappedValue: ChatStore())
+        _voiceInput = StateObject(wrappedValue: VoiceInputManager())
     }
     @State private var inputText: String = ""
     @State private var showAttachmentImporter: Bool = false
     @State private var showHistory: Bool = false
-    // 语音展示态：App 不自带录音引擎，此状态只在“按住说话”外观与键盘输入外观之间切换。
+    // 语音态：按住录音，语音先转成文字填入输入框，再由现有文本聊天链路发送。
     @State private var voiceMode: Bool = false
     @State private var voicePressing: Bool = false
     @FocusState private var inputFocused: Bool
@@ -76,9 +78,12 @@ struct ChatView: View {
                     })
                     .padding(.horizontal)
                 }
-
-                modelStatusRow
-                inputBar
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    modelStatusRow
+                    inputBar
+                }
             }
             .background(
                 AppPalette.pageGradient(for: colorScheme)
@@ -210,58 +215,80 @@ struct ChatView: View {
         .clipShape(Capsule())
     }
 
+    private var voiceCaption: String {
+        return voiceInput.transcript.isEmpty ? LocalizedKey.holdToTalk.text : voiceInput.transcript
+    }
+
     private var voiceInputBar: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: voicePressing ? "mic.fill" : "mic")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(voicePressing ? AppPalette.accent : AppPalette.secondaryText)
-                Text(LocalizedKey.holdToTalk.text)
-                    .font(.body)
-                    .foregroundColor(AppPalette.secondaryText)
-                Spacer()
-            }
-            .frame(minHeight: 44)
-            .padding(.horizontal, 14)
-            .background(voicePressing ? AppPalette.accent.opacity(0.12) : AppPalette.secondaryBackground)
-            .clipShape(Capsule())
-            .contentShape(Rectangle())
-            .onLongPressGesture(
-                minimumDuration: 0.25,
-                maximumDistance: .infinity,
-                pressing: { pressing in
-                    voicePressing = pressing
-                    if !pressing {
-                        switchToTextInput()
-                    }
-                },
-                perform: {}
-            )
+        VStack(spacing: 6) {
+            HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: voicePressing ? "mic.fill" : "mic")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(voicePressing ? AppPalette.accent : AppPalette.secondaryText)
+                    Text(voiceCaption)
+                        .font(.body)
+                        .foregroundColor(AppPalette.secondaryText)
+                        .lineLimit(1)
+                    Spacer()
+                }
+                .frame(minHeight: 44)
+                .padding(.horizontal, 14)
+                .background(voicePressing ? AppPalette.accent.opacity(0.12) : AppPalette.secondaryBackground)
+                .clipShape(Capsule())
+                .contentShape(Rectangle())
+                .onLongPressGesture(
+                    minimumDuration: 0.25,
+                    maximumDistance: .infinity,
+                    pressing: { pressing in
+                        voicePressing = pressing
+                        if pressing {
+                            voiceInput.start()
+                        } else {
+                            voiceInput.stop()
+                            if !voiceInput.transcript.isEmpty {
+                                inputText = voiceInput.transcript
+                            }
+                            switchToTextInput()
+                        }
+                    },
+                    perform: {}
+                )
 
-            Button {
-                switchToTextInput()
-            } label: {
-                Image(systemName: "keyboard")
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(AppPalette.secondaryBackground))
-                    .contentShape(Rectangle())
+                Button {
+                    voiceInput.stop()
+                    switchToTextInput()
+                } label: {
+                    Image(systemName: "keyboard")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(AppPalette.secondaryBackground))
+                        .contentShape(Rectangle())
+                }
+
+                Button {
+                    showAttachmentImporter = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 19, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(AppPalette.secondaryBackground))
+                        .contentShape(Rectangle())
+                }
             }
 
-            Button {
-                showAttachmentImporter = true
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 19, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(AppPalette.secondaryBackground))
-                    .contentShape(Rectangle())
+            if let error = voiceInput.errorMessage {
+                Text(error)
+                    .font(.caption)
+                    .foregroundColor(AppPalette.danger)
+                    .padding(.horizontal, 14)
             }
         }
         .padding(.horizontal, 8)
     }
 
     private func switchToTextInput() {
+        voiceInput.stop()
         voicePressing = false
         voiceMode = false
         inputFocused = true
