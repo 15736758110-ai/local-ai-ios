@@ -3,10 +3,11 @@ import Combine
 import WebKit
 
 // 浏览器控制器：接收模型下发的 BrowserAction，执行打开 / 浏览 / 提取 / 点击 / 下载。
+// 模型本身不能直接操控浏览器；自动操作由模型下发指令、浏览器模块执行，结果再回喂模型。
 final class BrowserController: ObservableObject {
     @Published var currentURL: URL?
     @Published var pageTitle: String = ""
-    @Published var showBrowserPage: Bool = true
+    @Published var showBrowserPage: Bool = true   // 浏览器显示开关：关闭时后台提取内容、不弹页面
     @Published var extractedText: String = ""
     @Published var extractedLinks: [PageLink] = []
     @Published var scripts: [ScriptInfo] = []
@@ -28,11 +29,13 @@ final class BrowserController: ObservableObject {
         webView?.stopLoading()
     }
 
+    // 浏览器识别到下载链接后转交下载器后台下载。
     func enqueueDownload(urlString: String, fileName: String) {
         let directory = AppDirectories.downloads.lastPathComponent
         downloadManager?.enqueue(sourceURL: urlString, fileName: fileName, directory: directory)
     }
 
+    // 地址栏输入导航：补全 https:// 协议后加载；GitHub 地址按加速开关走备用镜像映射。
     func navigate(to raw: String) {
         var candidate = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if candidate.isEmpty {
@@ -48,6 +51,8 @@ final class BrowserController: ObservableObject {
         loadURL()
     }
 
+    // GitHub 加速映射：只在开关开启且原始域名属于 github.com / raw.githubusercontent.com 时替换；
+    // 其余站点保持原始地址。镜像域名后续可按实际可用性调整。
     private func acceleratedURL(for url: URL) -> URL {
         guard accelerationEnabled else {
             return url
@@ -92,6 +97,7 @@ final class BrowserController: ObservableObject {
         canGoForward = webView.canGoForward
     }
 
+    // 批量执行模型下发的浏览器动作；按顺序导航、提取、点击或下载，并记录执行摘要供下一轮模型上下文使用。
     func perform(actions: [BrowserAction]) {
         guard !actions.isEmpty else {
             lastActionSummary = ""
@@ -105,6 +111,7 @@ final class BrowserController: ObservableObject {
         lastActionSummary = summaries.joined(separator: "；")
     }
 
+    // 执行模型下发的浏览器动作。
     func perform(action: BrowserAction) {
         switch action.type {
         case .open, .navigate:
@@ -115,6 +122,7 @@ final class BrowserController: ObservableObject {
         case .extractContent:
             extractPageText(target: action.extractTarget)
         case .clickLink:
+            // 根据链接选择器定位页面元素并触发点击；第一版预留选择器接口。
             if let selector = action.extractTarget {
                 evaluateClick(selector: selector)
             }
@@ -123,6 +131,7 @@ final class BrowserController: ObservableObject {
                 evaluateSubmit(selector: selector)
             }
         case .downloadFile:
+            // 识别下载链接后转交 DownloadManager 后台加速下载；文件名取链接末尾路径。
             if let url = action.url {
                 let name = URL(string: url)?.lastPathComponent ?? "download"
                 enqueueDownload(urlString: url, fileName: name)
@@ -138,6 +147,7 @@ final class BrowserController: ObservableObject {
         webView.load(request)
     }
 
+    // 返回当前页面标题、地址和已提取正文摘要，供模型请求拼装浏览器上下文。
     func browserSummary(maxLength: Int = 1200) -> String {
         var parts: [String] = []
         if !pageTitle.isEmpty {
@@ -175,6 +185,7 @@ final class BrowserController: ObservableObject {
         }
     }
 
+    // 提取页面文字内容，送入模型上下文；长文本分段提取，用完释放。
     private func extractPageText(target: String?) {
         guard let webView = webView else { return }
         let script = "document.body.innerText"
@@ -187,6 +198,7 @@ final class BrowserController: ObservableObject {
         extractLinks()
     }
 
+    // 扫描页面内链接（文字 + href），供模型判断下一步浏览目标。
     private func extractLinks() {
         guard let webView = webView else { return }
         let script = """
@@ -209,6 +221,7 @@ final class BrowserController: ObservableObject {
         }
     }
 
+    // 注入已启用脚本；页面切换后随页面重新应用。
     private func applyEnabledScripts() {
         let enabled = scripts.filter { $0.isEnabled }
         guard let webView = webView else { return }
@@ -223,6 +236,23 @@ final class BrowserController: ObservableObject {
         scripts[index].isEnabled.toggle()
     }
 
+    // 已启用脚本数量；供浏览器脚本状态角标展示。
+    var enabledScriptCount: Int {
+        var count = 0
+        for script in scripts {
+            if script.isEnabled {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 当前页面已提取正文的字符数；供浏览器上下文占用估算。
+    var extractedTextCharacterCount: Int {
+        return extractedText.count
+    }
+
+    // 翻译按钮：第一版注入占位翻译脚本，遍历文本节点替换占位标记；真实翻译引擎后续接入。
     func toggleTranslation() {
         isTranslated.toggle()
         guard let webView = webView else { return }
@@ -268,6 +298,7 @@ final class BrowserController: ObservableObject {
     }
 }
 
+// 页面链接条目：标题与目标地址。
 struct PageLink: Identifiable {
     let id = UUID()
     var title: String
