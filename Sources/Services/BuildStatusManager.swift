@@ -26,6 +26,11 @@ final class BuildStatusManager: ObservableObject {
         persist()
     }
 
+    // 最近一条构建记录：供首页或状态入口快速查看上次结果；无记录返回 nil。
+    var latestRecord: BuildRecord? {
+        return records.first
+    }
+
     private func persist() {
         store.save(records)
     }
