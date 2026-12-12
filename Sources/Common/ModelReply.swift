@@ -15,4 +15,14 @@ struct ModelReply: Identifiable {
         self.browserActions = browserActions
         self.createdAt = createdAt
     }
+
+    // 回复携带的代码块数量；供对话列表与上下文占用估算。
+    var codeBlockCount: Int {
+        return codeBlocks.count
+    }
+
+    // 回复携带的浏览器动作数量。
+    var browserActionCount: Int {
+        return browserActions.count
+    }
 }
