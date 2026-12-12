@@ -57,6 +57,17 @@ struct ChatView: View {
         return LocalizedKey.noSelectedModel.text
     }
 
+    // 文件选择器只列出解析器可读取的文本与代码类型，避免图片、PDF 等文件在列表中不可选择。
+    private var supportedFileContentTypes: [UTType] {
+        var types: [UTType] = [.plainText, .json, .xml, .sourceCode, .commaSeparatedText]
+        for extensionName in TextFileParser.supportedExtensions {
+            if let fileType = UTType(filenameExtension: extensionName) {
+                types.append(fileType)
+            }
+        }
+        return Array(Set(types))
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
@@ -121,7 +132,7 @@ struct ChatView: View {
             }
             .fileImporter(
                 isPresented: $showAttachmentImporter,
-                allowedContentTypes: [.fileURL, .image],
+                allowedContentTypes: supportedFileContentTypes,
                 allowsMultipleSelection: true
             ) { result in
                 handleAttachmentImport(result: result)
@@ -151,7 +162,7 @@ struct ChatView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
     }
 
     private var inputBar: some View {
@@ -162,10 +173,9 @@ struct ChatView: View {
                 textInputRow
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 8)
-        .padding(.bottom, 14)
-        .background(.ultraThinMaterial)
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
+        .padding(.bottom, 10)
     }
 
     private var textInputRow: some View {
@@ -182,6 +192,7 @@ struct ChatView: View {
             TextField(LocalizedKey.inputPlaceholder.text, text: $inputText, axis: .vertical)
                 .focused($inputFocused)
                 .lineLimit(1...4)
+                .submitLabel(.send)
                 .onSubmit {
                     sendMessage()
                 }
@@ -199,15 +210,16 @@ struct ChatView: View {
             Button {
                 sendMessage()
             } label: {
-                Image(systemName: "waveform")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundColor(AppPalette.accent)
+                Image(systemName: "paperplane.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(inputText.isEmpty ? AppPalette.secondaryText : AppPalette.accent)
                     .frame(width: 38, height: 38)
                     .contentShape(Rectangle())
             }
-            .disabled(inputText.isEmpty || chat.isReplying)
+            .accessibilityLabel(LocalizedKey.send.text)
+            .disabled(inputText.isEmpty)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .frame(minHeight: 52)
         .background(AppPalette.secondaryBackground)
         .clipShape(Capsule())

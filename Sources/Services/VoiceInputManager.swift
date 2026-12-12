@@ -13,15 +13,21 @@ final class VoiceInputManager: ObservableObject {
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private var sessionID: Int = 0
-    private let recognizer: SFSpeechRecognizer?
+    private var shouldRecord = false
+    private var recognizer: SFSpeechRecognizer?
 
     init() {
-        recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-Hans"))
+        recognizer = makeRecognizer()
+    }
+
+    private func makeRecognizer() -> SFSpeechRecognizer? {
+        return SFSpeechRecognizer(locale: Locale(identifier: "zh-Hans"))
     }
 
     func start() {
         errorMessage = nil
         transcript = ""
+        shouldRecord = true
         guard let recognizer = recognizer, recognizer.isAvailable else {
             errorMessage = "语音识别当前不可用"
             return
@@ -29,7 +35,7 @@ final class VoiceInputManager: ObservableObject {
 
         SFSpeechRecognizer.requestAuthorization { [weak self] speechStatus in
             DispatchQueue.main.async {
-                guard let self = self else { return }
+                guard let self = self, self.shouldRecord else { return }
                 guard speechStatus == .authorized else {
                     self.errorMessage = "未授权语音识别"
                     return
@@ -40,6 +46,7 @@ final class VoiceInputManager: ObservableObject {
     }
 
     func stop() {
+        shouldRecord = false
         sessionID += 1
         recognitionTask?.cancel()
         recognitionTask = nil
@@ -65,7 +72,7 @@ final class VoiceInputManager: ObservableObject {
 
         session.requestRecordPermission { [weak self] granted in
             DispatchQueue.main.async {
-                guard let self = self else { return }
+                guard let self = self, self.shouldRecord else { return }
                 guard granted else {
                     self.errorMessage = "未授权麦克风"
                     return
@@ -76,15 +83,14 @@ final class VoiceInputManager: ObservableObject {
     }
 
     private func beginRecording(recognizer: SFSpeechRecognizer) {
+        guard shouldRecord else { return }
         stop()
+        shouldRecord = true
         sessionID += 1
         let activeSessionID = sessionID
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        if recognizer.supportsOnDeviceRecognition {
-            request.requiresOnDeviceRecognition = true
-        }
         recognitionRequest = request
 
         let node = audioEngine.inputNode
@@ -108,7 +114,15 @@ final class VoiceInputManager: ObservableObject {
                 if let result = result {
                     self.transcript = result.bestTranscription.formattedString
                 }
-                if let error = error, self.audioEngine.isRunning {
+                guard let error = error else { return }
+                let nsError = error as NSError
+                if nsError.domain == "kLSRErrorDomain", nsError.code == 301 {
+                    return
+                }
+                if nsError.domain == "kAFAssistantErrorDomain", nsError.code == 1101 || nsError.code == 1107 {
+                    self.recognizer = self.makeRecognizer()
+                    self.errorMessage = "语音服务暂时中断，请松开后再试一次"
+                } else {
                     self.errorMessage = error.localizedDescription
                 }
             }
