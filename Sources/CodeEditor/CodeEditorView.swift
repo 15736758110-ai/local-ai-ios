@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+// 代码编辑界面：代码区手动编辑，支持复制、剪切、外部粘贴导入、清空和保存。
 struct CodeEditorView: View {
     @StateObject private var editor = CodeEditorViewModel()
     private let initialCode: String
@@ -46,6 +47,10 @@ struct CodeEditorView: View {
                 TextEditor(text: $editor.code)
                     .font(.system(.caption, design: .monospaced))
                     .background(AppPalette.secondaryBackground)
+
+                Text("\(LocalizedKey.memoryStatus.text)：\(ByteFormat.characters(editor.code.count))")
+                    .font(.caption)
+                    .foregroundColor(AppPalette.secondaryText)
             }
             .padding()
             .navigationTitle(LocalizedKey.codeEditor.text)
