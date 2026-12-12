@@ -78,13 +78,13 @@ struct ModelsTemplatesView: View {
                     ForEach(modelManager.installedModels) { model in
                         let fileExists = FileManager.default.fileExists(atPath: model.localPath)
                         let loadDisabled = !model.isEnabled || !fileExists
-                        AppRowView(
-                            icon: "sparkles",
-                            title: model.name,
-                            subtitle: modelStatusText(model: model, fileExists: fileExists),
-                            showsChevron: false
-                        ) {
-                            HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            AppRowView(
+                                icon: "sparkles",
+                                title: model.name,
+                                subtitle: modelStatusText(model: model, fileExists: fileExists),
+                                showsChevron: false
+                            ) {
                                 Toggle(
                                     isOn: Binding(
                                         get: { model.isEnabled },
@@ -96,6 +96,8 @@ struct ModelsTemplatesView: View {
                                     EmptyView()
                                 }
                                 .labelsHidden()
+                            }
+                            HStack(spacing: 12) {
                                 Button {
                                     modelManager.loadModel(id: model.id)
                                 } label: {
@@ -109,6 +111,7 @@ struct ModelsTemplatesView: View {
                                     modelManager.removeModel(id: model.id)
                                 }
                             }
+                            .font(.caption)
                         }
                         .listRowBackground(AppPalette.groupedCard)
                     }
@@ -118,8 +121,15 @@ struct ModelsTemplatesView: View {
                             .foregroundColor(AppPalette.secondaryText)
                             .listRowBackground(AppPalette.groupedCard)
                     }
-                    Button(LocalizedKey.importModel.text) {
+                    Button {
                         showModelImporter = true
+                    } label: {
+                        AppRowView(
+                            icon: "square.and.arrow.down",
+                            title: LocalizedKey.importModel.text,
+                            subtitle: "\(installedModelCount)",
+                            showsChevron: true
+                        ) {}
                     }
                     .listRowBackground(AppPalette.groupedCard)
                 }
@@ -135,13 +145,14 @@ struct ModelsTemplatesView: View {
                             templateId: template.id,
                             parameters: [:]
                         )
-                        AppRowView(
-                            icon: "square.and.pencil",
-                            title: template.name,
-                            subtitle: templateCategoryText(template: template, missingCount: missingCount, complete: complete),
-                            showsChevron: false
-                        ) {
-                            HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            AppRowView(
+                                icon: "square.and.pencil",
+                                title: template.name,
+                                subtitle: templateCategoryText(template: template, missingCount: missingCount, complete: complete),
+                                showsChevron: false
+                            ) {}
+                            HStack(spacing: 12) {
                                 Button(LocalizedKey.assemble.text) {
                                     buildPreview(template.id)
                                 }
@@ -150,11 +161,19 @@ struct ModelsTemplatesView: View {
                                     templateManager.removeTemplate(id: template.id)
                                 }
                             }
+                            .font(.caption)
                         }
                         .listRowBackground(AppPalette.groupedCard)
                     }
-                    Button(LocalizedKey.importTemplate.text) {
+                    Button {
                         showTemplateImporter = true
+                    } label: {
+                        AppRowView(
+                            icon: "square.and.arrow.down",
+                            title: LocalizedKey.importTemplate.text,
+                            subtitle: "\(templateCount)",
+                            showsChevron: true
+                        ) {}
                     }
                     .listRowBackground(AppPalette.groupedCard)
                 }
@@ -179,18 +198,18 @@ struct ModelsTemplatesView: View {
 
                 Section(header: AppSectionTitle(text: LocalizedKey.download.text)) {
                     ForEach(downloadManager.tasks) { task in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(task.fileName)
-                                Spacer()
+                        VStack(alignment: .leading, spacing: 8) {
+                            AppRowView(
+                                icon: "arrow.down.circle",
+                                title: task.fileName,
+                                subtitle: downloadMetaText(task),
+                                showsChevron: false
+                            ) {
                                 Text(statusText(task.status))
                                     .font(.caption)
                                     .foregroundColor(AppPalette.secondaryText)
                             }
                             ProgressView(value: task.progress)
-                            Text(downloadMetaText(task))
-                                .font(.caption)
-                                .foregroundColor(AppPalette.secondaryText)
                             if let failureReason = failureReasonText(task), !failureReason.isEmpty {
                                 Text(failureReason)
                                     .font(.caption)
@@ -215,12 +234,12 @@ struct ModelsTemplatesView: View {
                     }
                     .listRowBackground(AppPalette.groupedCard)
                     ForEach(mediaAssets) { asset in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(asset.fileName)
-                            Text("\(assetTypeText(asset.assetType)) · \(ByteFormat.bytes(asset.byteCount))")
-                                .font(.caption)
-                                .foregroundColor(AppPalette.secondaryText)
-                        }
+                        AppRowView(
+                            icon: "photo",
+                            title: asset.fileName,
+                            subtitle: "\(assetTypeText(asset.assetType)) · \(ByteFormat.bytes(asset.byteCount))",
+                            showsChevron: false
+                        ) {}
                         .listRowBackground(AppPalette.groupedCard)
                     }
                 }
@@ -238,12 +257,12 @@ struct ModelsTemplatesView: View {
                     }
                     .listRowBackground(AppPalette.groupedCard)
                     ForEach(fileCatalog) { entry in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.name)
-                            Text("\(categoryText(entry.category)) · \(ByteFormat.bytes(entry.byteCount))")
-                                .font(.caption)
-                                .foregroundColor(AppPalette.secondaryText)
-                        }
+                        AppRowView(
+                            icon: "folder",
+                            title: entry.name,
+                            subtitle: "\(categoryText(entry.category)) · \(ByteFormat.bytes(entry.byteCount))",
+                            showsChevron: false
+                        ) {}
                         .listRowBackground(AppPalette.groupedCard)
                     }
                 }
