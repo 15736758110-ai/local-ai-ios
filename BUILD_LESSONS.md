@@ -62,3 +62,12 @@
 - 已复核：`project.yml`、`Info.plist`、workflow 仍保持成功出包配置；Swift 版本保持 5.0；未使用 5.7+ 简写；类型名未发现重复定义。
 - 本次修复：补回 `statusQueued`、`statusRunning` 两个缺失的 `LocalizedKey` 枚举成员；下载完成提示音跟随设置开关；通知权限先申请再排期；模板拼装结果写入 Projects 目录；本机文件清单纳入工程目录与媒体素材目录。
 - 未完成编译验证：VM 无 Swift/Xcode 工具链；真正编译结果需后续 macOS runner 或本机 Xcode 构建确认。
+
+## 2026-12-12 第六批配置侧复核
+
+- workflow：继续使用 `macos-15-intel`；流水线仍为 XcodeGen → 无签名归档 → `Payload` 手动压缩 IPA，不调用 `xcodebuild -exportArchive`。
+- `project.yml`：目标级 `bundleId`、`INFOPLIST_FILE`、`SWIFT_VERSION=5.0`、无签名编译参数保持不变。
+- `Info.plist`：保留 `CFBundleIdentifier`、`CFBundleExecutable`、`CFBundlePackageType`；未添加非法 XML 注释。
+- 本地化：源码引用的 `LocalizedKey` 枚举成员无缺失；中英文 strings 键与枚举保持一致。
+- 台账规则：后续新增界面文案必须先补枚举 case，再同步补中英文字符串表；新增类型必须单文件定义；路径操作统一走 `URL`。
+- 仍未完成编译验证：VM 无 Swift/Xcode 工具链；真实编译结果以 macOS runner 或本机 Xcode 构建为准。
