@@ -123,6 +123,13 @@ final class BrowserController: ObservableObject {
         canGoForward = webView.canGoForward
     }
 
+    // 新页面加载完成后复位翻译状态；旧页面的译文映射和请求序号不能套用到新 DOM。
+    func resetTranslationOnNavigation() {
+        translationRequestID += 1
+        translationMap.removeAll()
+        isTranslated = false
+    }
+
     // 批量执行模型下发的浏览器动作；按顺序导航、提取、点击或下载，并记录执行摘要供下一轮模型上下文使用。
     func perform(actions: [BrowserAction]) {
         guard !actions.isEmpty else {
@@ -427,10 +434,12 @@ final class BrowserController: ObservableObject {
 
     // 翻译按钮：采集页面文本节点，通过网络翻译接口替换为中文；关闭时恢复原始文本。
     func toggleTranslation() {
-        isTranslated.toggle()
         guard let webView = webView else { return }
-        if !isTranslated {
-            translationRequestID += 1
+        translationRequestID += 1
+        let requestID = translationRequestID
+
+        if isTranslated {
+            isTranslated = false
             let restoreScript = """
             (function() {
                 var nodes = Array.prototype.slice.call(document.body.querySelectorAll('[data-original-text]'));
@@ -445,11 +454,10 @@ final class BrowserController: ObservableObject {
             return
         }
 
-        translationRequestID += 1
-        let requestID = translationRequestID
+        isTranslated = true
         let collectScript = """
         (function() {
-            var nodes = Array.prototype.slice.call(document.body.querySelectorAll('h1,h2,h3,p,li,span,a,button'));
+            var nodes = Array.prototype.slice.call(document.body.querySelectorAll('h1,h2,h3,p,li,td,th,label'));
             var originals = [];
             nodes.forEach(function(node) {
                 if (node.dataset.originalText == null) {
@@ -471,8 +479,14 @@ final class BrowserController: ObservableObject {
 
     private func translateOriginalTexts(_ texts: [String], requestID: Int) {
         let uniqueTexts = Array(Set(texts)).filter { !$0.isEmpty }
-        let targets = Array(uniqueTexts.prefix(30))
-        guard !targets.isEmpty else { return }
+        let targets = Array(uniqueTexts.prefix(40))
+        guard !targets.isEmpty else {
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, requestID == self.translationRequestID else { return }
+                self.isTranslated = false
+            }
+            return
+        }
         let group = DispatchGroup()
         let resultQueue = DispatchQueue(label: "local-ai-translation-results")
         var results: [String: String] = [:]
@@ -494,6 +508,10 @@ final class BrowserController: ObservableObject {
 
         group.notify(queue: DispatchQueue.main) { [weak self] in
             guard let self = self, requestID == self.translationRequestID else { return }
+            if results.isEmpty {
+                self.isTranslated = false
+                return
+            }
             self.applyTranslationMap(results)
         }
     }
@@ -510,7 +528,9 @@ final class BrowserController: ObservableObject {
             URLQueryItem(name: "q", value: text)
         ]
         guard let url = components.url else { return nil }
-        return URLRequest(url: url)
+        var request = URLRequest(url: url)
+        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
+        return request
     }
 
     private func parseTranslationResponse(data: Data) -> String? {
@@ -533,7 +553,7 @@ final class BrowserController: ObservableObject {
               let json = String(data: data, encoding: .utf8) else { return }
         let script = """
         (function(translations) {
-            var nodes = Array.prototype.slice.call(document.body.querySelectorAll('h1,h2,h3,p,li,span,a,button'));
+            var nodes = Array.prototype.slice.call(document.body.querySelectorAll('h1,h2,h3,p,li,td,th,label'));
             nodes.forEach(function(node) {
                 if (node.dataset.originalText == null) {
                     node.dataset.originalText = node.innerText;
