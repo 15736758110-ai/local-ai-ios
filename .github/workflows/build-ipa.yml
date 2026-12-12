@@ -1,9 +1,9 @@
 name: build-ipa
 
-# 同一分支重复推送时取消旧运行，避免占用多余 macOS runner 分钟数。
+# 同一分支重复推送时排队保留旧运行；每个 runner 使用独立工作区，按提交 SHA 构建。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 # Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 无签名归档 -> Payload 手动打包 IPA。
 # 不调用归档导出流程；产物为未签名 IPA。编译产物放入固定 DerivedData，便于后续增量缓存复用。
