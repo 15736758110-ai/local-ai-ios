@@ -26,6 +26,11 @@ struct ChatMessage: Identifiable, Codable {
     var codeBlockCount: Int {
         return codeBlocks.count
     }
+
+    // 消息正文字符数；供对话上下文占用估算。
+    var contentCharacterCount: Int {
+        return content.count
+    }
 }
 
 // 代码块：卡片化展示，代码区支持复制 / 剪切 / 粘贴 / 手动编辑。
@@ -40,6 +45,11 @@ struct CodeBlock: Identifiable, Codable {
         self.language = language
         self.code = code
         self.title = title
+    }
+
+    // 代码文本字符数；供代码卡片占用与上下文估算。
+    var codeCharacterCount: Int {
+        return code.count
     }
 }
 
@@ -67,5 +77,10 @@ struct BrowserAction: Identifiable, Codable {
         self.url = url
         self.extractTarget = extractTarget
         self.shouldDownload = shouldDownload
+    }
+
+    // 动作链接字符数；无链接返回 0；供浏览器动作上下文占用估算。
+    var urlCharacterCount: Int {
+        return url?.count ?? 0
     }
 }
