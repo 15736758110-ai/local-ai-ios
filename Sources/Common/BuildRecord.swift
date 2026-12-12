@@ -32,4 +32,14 @@ struct BuildRecord: Identifiable, Codable {
         self.logSummary = logSummary
         self.artifactName = artifactName
     }
+
+    // 构建是否已结束：成功、失败、取消均视为结束；排队与构建中未结束。
+    var isFinished: Bool {
+        switch status {
+        case .succeeded, .failed, .cancelled:
+            return true
+        case .queued, .running:
+            return false
+        }
+    }
 }
