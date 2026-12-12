@@ -1,7 +1,5 @@
 import Foundation
 
-// 本地文件统一管理：模型、模板、脚本、下载资源、生成工程文件在本机文件夹归类；
-// 提供跨目录的元信息条目，供模型 / 模板板块的文件列表集中查看与操作。
 struct CatalogEntry: Identifiable, Codable {
     let id: UUID
     var name: String
@@ -29,7 +27,6 @@ struct CatalogEntry: Identifiable, Codable {
     }
 }
 
-// 扫描各业务目录，汇总为统一文件清单；不递归系统目录，只覆盖沙盒内固定子文件夹。
 enum FileCatalogScanner {
     static func scan() -> [CatalogEntry] {
         var entries: [CatalogEntry] = []
@@ -41,6 +38,7 @@ enum FileCatalogScanner {
         entries.append(contentsOf: scanFolder(AppDirectories.projects, category: .project))
         entries.append(contentsOf: scanFolder(MediaDirectories.images, category: .media))
         entries.append(contentsOf: scanFolder(MediaDirectories.videos, category: .media))
+        entries.append(contentsOf: scanFolder(MediaDirectories.exports, category: .media))
 
         entries.sort { $0.modifiedAt > $1.modifiedAt }
         return entries
