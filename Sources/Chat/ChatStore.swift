@@ -171,6 +171,15 @@ final class ChatStore: ObservableObject {
         return attachments.count
     }
 
+    // 当前附件文件总字节数；供对话附件存储占用汇总展示。
+    var totalAttachmentByteCount: Int64 {
+        var total: Int64 = 0
+        for attachment in attachments {
+            total += attachment.byteCount
+        }
+        return total
+    }
+
     // 思考步骤数量；供思考进度状态展示。
     var thinkingStepCount: Int {
         return thinkingSteps.count
