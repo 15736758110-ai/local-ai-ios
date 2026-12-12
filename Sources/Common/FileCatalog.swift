@@ -101,7 +101,7 @@ enum FileCatalogScanner {
                 if let fileSize = values.fileSize {
                     size = Int64(fileSize)
                 }
-                if let date = values.contentModificationDateKey {
+                if let date = values.contentModificationDate {
                     modified = date
                 }
             }
