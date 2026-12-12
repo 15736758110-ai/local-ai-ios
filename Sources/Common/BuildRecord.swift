@@ -48,6 +48,26 @@ struct BuildRecord: Identifiable, Codable {
         return logSummary.count
     }
 
+    // 构建编号字符数；供构建记录元信息占用估算。
+    var runNumberCharacterCount: Int {
+        return runNumber.count
+    }
+
+    // 分支名字符数；供构建记录元信息占用估算。
+    var branchCharacterCount: Int {
+        return branch.count
+    }
+
+    // 提交短哈希字符数；供构建记录元信息占用估算。
+    var commitShortCharacterCount: Int {
+        return commitShort.count
+    }
+
+    // 产物名字符数；无产物返回 0；供构建记录元信息占用估算。
+    var artifactNameCharacterCount: Int {
+        return artifactName?.count ?? 0
+    }
+
     // 构建耗时秒数；未结束时返回 0。
     var durationSeconds: Double {
         guard let finishedAt = finishedAt else {

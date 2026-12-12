@@ -28,6 +28,11 @@ struct ThinkingStep: Identifiable, Codable {
     var detailCharacterCount: Int {
         return detail.count
     }
+
+    // 思考步骤标题字符数；供思考进度元信息占用估算。
+    var titleCharacterCount: Int {
+        return title.count
+    }
 }
 
 // 信息不足时的确认弹窗：歧义选项、参数追问、条目选择、动作确认四类；
@@ -64,6 +69,11 @@ struct ConfirmationPrompt: Identifiable, Codable {
     var optionCount: Int {
         return options.count
     }
+
+    // 弹窗问题字符数；供确认弹窗上下文占用估算。
+    var questionCharacterCount: Int {
+        return question.count
+    }
 }
 
 struct PromptOption: Identifiable, Codable {
@@ -77,5 +87,15 @@ struct PromptOption: Identifiable, Codable {
         self.label = label
         self.value = value
         self.isPreferred = isPreferred
+    }
+
+    // 选项标题字符数；供确认弹窗元信息占用估算。
+    var labelCharacterCount: Int {
+        return label.count
+    }
+
+    // 选项值字符数；供确认弹窗元信息占用估算。
+    var valueCharacterCount: Int {
+        return value.count
     }
 }
