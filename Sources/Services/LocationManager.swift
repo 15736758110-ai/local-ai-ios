@@ -52,4 +52,9 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
             return false
         }
     }
+
+    // 城市名称字符数；供定位状态展示与上下文占用估算。
+    var cityNameCharacterCount: Int {
+        return cityName.count
+    }
 }
