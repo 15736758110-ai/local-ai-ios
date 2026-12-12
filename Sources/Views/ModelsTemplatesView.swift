@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 // 模型 / 模板页：Core ML 模型管理、模板管理、下载任务、本地文件清单、媒体素材入口。
 struct ModelsTemplatesView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var modelManager: ModelManager
     @EnvironmentObject var templateManager: TemplateManager
     @EnvironmentObject var downloadManager: DownloadManager
@@ -268,6 +269,10 @@ struct ModelsTemplatesView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .background(
+                AppPalette.pageGradient(for: colorScheme)
+                    .ignoresSafeArea()
+            )
             .navigationTitle(LocalizedKey.tabModels.text)
             .navigationBarTitleDisplayMode(.inline)
             .fileImporter(

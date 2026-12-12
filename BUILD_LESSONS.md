@@ -477,3 +477,9 @@
 - `VERSION` 文件保存上一次发布版本；流水线每次构建先递增补丁号，IPA 工件名带 `v主.次.补丁` 标签；版本文件在构建成功后提交回仓库，提交信息带 `[skip ci]`，避免版本提交再次触发流水线造成循环构建。
 - 预防规则：底部常驻输入条必须使用 `safeAreaInset`，不要放在被 Dock 覆盖的普通 `VStack` 末尾；CI 覆盖版本号时必须同时处理 Info.plist 变量、工程默认值、归档命令参数和工件名称。
 - VM 无 Swift/Xcode，本轮仅完成 YAML、plist、括号平衡与 Swift 5.0 写法静态检查；真实编译结论以 macOS Actions 的 Build and Archive 日志为准。
+
+## 2026-12-13 第一百八十二批：模型模板页背景跟随全局主题
+
+- 模型/模板页原先只隐藏 List 滚动背景，没有挂载 `AppPalette.pageGradient(for:)`，页面会露出默认列表底色，与对话、浏览器、设置页的深浅渐变不一致。
+- 修复为在 List 后读取 `colorScheme`，并复用全局深浅渐变背景；行背景、标题色和副标题色继续使用 `AppPalette` 动态令牌，不写死深色或浅色。
+- 预防规则：新增 List/Form 页面时必须同时处理 `scrollContentBackground(.hidden)` 与全局页面渐变背景；主题统一先查背景容器，再查卡片和文字令牌。
