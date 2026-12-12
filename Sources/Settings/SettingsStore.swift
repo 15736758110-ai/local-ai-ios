@@ -90,4 +90,9 @@ final class SettingsStore: ObservableObject {
     var disabledFeatureCount: Int {
         return totalFeatureCount - enabledFeatureCount
     }
+
+    // 默认下载目录字符数；供下载目录状态与上下文占用估算。
+    var downloadDirectoryCharacterCount: Int {
+        return defaultDownloadDirectory.count
+    }
 }
