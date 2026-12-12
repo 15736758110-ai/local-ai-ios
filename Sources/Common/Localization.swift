@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 本地化：仅中英文。界面文案走字符串表，切换后即时刷新。
+// 本地化：仅中英文。字符串走内置字典，避免主 Bundle 资源未命中时直接显示键名。
 enum LocalizedKey: String {
     case tabChat = "tab_chat"
     case tabBrowser = "tab_browser"
@@ -66,10 +66,163 @@ enum LocalizedKey: String {
     case offlineModel = "offline_model"
     case memoryStatus = "memory_status"
     case developerMode = "developer_mode"
+    case language = "language"
+    case appearance = "appearance"
+    case general = "general"
+    case scriptManagement = "script_management"
+    case showBrowserPage = "show_browser_page"
+
+    // 当前界面语言；设置页切换后写入，视图由 SettingsStore 的 ObservableObject 驱动刷新。
+    static var currentLanguage: AppLanguage = .zh
 
     var text: String {
-        NSLocalizedString(rawValue, comment: "")
+        let table: [String: String] = Self.currentLanguage == .en ? Self.enStrings : Self.zhStrings
+        return table[rawValue] ?? rawValue
     }
+
+    private static let zhStrings: [String: String] = [
+        "tab_chat": "对话",
+        "tab_browser": "浏览器",
+        "tab_models": "模型/模板",
+        "tab_settings": "设置",
+        "input_placeholder": "输入你的需求…",
+        "send": "发送",
+        "voice": "语音",
+        "copy": "复制",
+        "cut": "剪切",
+        "paste": "粘贴",
+        "share": "分享",
+        "delete": "删除",
+        "open": "打开",
+        "view": "查看",
+        "translate_to_chinese": "翻译成中文",
+        "download": "下载",
+        "clear_chat": "清空对话",
+        "import_model": "导入模型",
+        "import_script": "导入脚本",
+        "import_template": "导入模板",
+        "status_paused": "已暂停",
+        "status_completed": "已完成",
+        "status_failed": "下载失败",
+        "status_cancelled": "已取消",
+        "status_downloading": "下载中",
+        "status_queued": "排队中",
+        "status_running": "构建中",
+        "use_location": "使用定位",
+        "daily_news": "每日热点通知",
+        "reduce_motion": "减弱动效",
+        "download_directory": "下载目录",
+        "version_update": "检查版本更新",
+        "theme_light": "白天",
+        "theme_dark": "黑夜",
+        "theme_system": "跟随系统",
+        "pause": "暂停",
+        "resume": "继续",
+        "cancel": "取消",
+        "retry": "重试",
+        "model_active": "使用中",
+        "unload": "卸载",
+        "address_bar": "输入网址",
+        "assemble": "拼装",
+        "template_preview": "模板预览",
+        "code_editor": "代码编辑",
+        "clear": "清空",
+        "location": "定位城市",
+        "notification": "本地通知",
+        "completion_sound": "完成提示音",
+        "background_refresh": "后台刷新",
+        "file_catalog": "本机文件清单",
+        "media": "媒体素材",
+        "build_status": "构建状态",
+        "attachment": "附件",
+        "thinking": "思考过程",
+        "save": "保存",
+        "version_title": "版本信息",
+        "update_check": "检查版本更新",
+        "update_available": "发现新版本，可在后续版本更新",
+        "update_up_to_date": "当前已是最新版本",
+        "github_acceleration": "GitHub 加速",
+        "offline_model": "离线模型",
+        "memory_status": "临时文本缓存",
+        "developer_mode": "开发者模式",
+        "language": "语言",
+        "appearance": "外观",
+        "general": "通用",
+        "script_management": "脚本管理",
+        "show_browser_page": "显示浏览器页面"
+    ]
+
+    private static let enStrings: [String: String] = [
+        "tab_chat": "Chat",
+        "tab_browser": "Browser",
+        "tab_models": "Models",
+        "tab_settings": "Settings",
+        "input_placeholder": "Type your request…",
+        "send": "Send",
+        "voice": "Voice",
+        "copy": "Copy",
+        "cut": "Cut",
+        "paste": "Paste",
+        "share": "Share",
+        "delete": "Delete",
+        "open": "Open",
+        "view": "View",
+        "translate_to_chinese": "Translate to Chinese",
+        "download": "Download",
+        "clear_chat": "Clear Chat",
+        "import_model": "Import Model",
+        "import_script": "Import Script",
+        "import_template": "Import Template",
+        "status_paused": "Paused",
+        "status_completed": "Completed",
+        "status_failed": "Failed",
+        "status_cancelled": "Cancelled",
+        "status_downloading": "Downloading",
+        "status_queued": "Queued",
+        "status_running": "Building",
+        "use_location": "Use Location",
+        "daily_news": "Daily News Notification",
+        "reduce_motion": "Reduce Motion",
+        "download_directory": "Download Directory",
+        "version_update": "Check for Updates",
+        "theme_light": "Light",
+        "theme_dark": "Dark",
+        "theme_system": "System",
+        "pause": "Pause",
+        "resume": "Resume",
+        "cancel": "Cancel",
+        "retry": "Retry",
+        "model_active": "Active",
+        "unload": "Unload",
+        "address_bar": "Enter URL",
+        "assemble": "Assemble",
+        "template_preview": "Template Preview",
+        "code_editor": "Code Editor",
+        "clear": "Clear",
+        "location": "City",
+        "notification": "Local Notifications",
+        "completion_sound": "Completion Sound",
+        "background_refresh": "Background Refresh",
+        "file_catalog": "Local Files",
+        "media": "Media Assets",
+        "build_status": "Build Status",
+        "attachment": "Attachment",
+        "thinking": "Thinking",
+        "save": "Save",
+        "version_title": "Version",
+        "update_check": "Check for Updates",
+        "update_available": "A newer version is available in a later release.",
+        "update_up_to_date": "You are on the latest version.",
+        "github_acceleration": "GitHub Acceleration",
+        "offline_model": "Offline Model",
+        "memory_status": "Temporary Text Cache",
+        "developer_mode": "Developer Mode",
+        "language": "Language",
+        "appearance": "Appearance",
+        "general": "General",
+        "script_management": "Script Management",
+        "show_browser_page": "Show Browser Page"
+    ]
 }
 
 // 支持的语言：中文、英文。

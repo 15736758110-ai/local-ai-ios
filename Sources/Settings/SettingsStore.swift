@@ -5,7 +5,10 @@ import SwiftUI
 // 设置持久化存储：语言、主题、浏览器显示开关、定位、通知、下载目录、减弱动效、提示音等。
 final class SettingsStore: ObservableObject {
     @Published var appLanguage: AppLanguage {
-        didSet { UserDefaults.standard.set(appLanguage.rawValue, forKey: "appLanguage") }
+        didSet {
+            UserDefaults.standard.set(appLanguage.rawValue, forKey: "appLanguage")
+            LocalizedKey.currentLanguage = appLanguage
+        }
     }
     @Published var theme: AppTheme {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
@@ -44,6 +47,7 @@ final class SettingsStore: ObservableObject {
     init() {
         let languageRaw = UserDefaults.standard.string(forKey: "appLanguage") ?? AppLanguage.zh.rawValue
         appLanguage = AppLanguage(rawValue: languageRaw) ?? .zh
+        LocalizedKey.currentLanguage = appLanguage
 
         let themeRaw = UserDefaults.standard.string(forKey: "theme") ?? AppTheme.system.rawValue
         theme = AppTheme(rawValue: themeRaw) ?? .system

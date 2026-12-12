@@ -271,5 +271,14 @@
 - 模型加载后读取 `modelDescription`，自动登记字符串输入和字符串/整数/浮点标量输出；其他图像、数组、字典、序列特征保留为未适配状态，不阻断可用文本模型的 prediction。
 - 模型回复解析新增 JSON 浏览器动作解码；字段缺失或动作类型不合法时跳过，不影响正文与代码块展示。
 - 模板生成工程缺少 `ContentView.swift` 或 App 入口时，补入最小 SwiftUI 骨架文件；完整 `.xcodeproj` 产物、资源引用和 App 内 GitHub 网络提交仍留待后续批次。
+- Actions 运行 `49005975414` 编译失败，根因为当前 SDK 的 `MLFeatureType` 没有 `.bool` 成员；已删除该分支，布尔语义如需适配应结合具体模型约束处理。
+- 预防规则：Core ML 枚举只使用 `string`、`int64`、`double`、`multiArray`、`dictionary`、`image`、`sequence` 与 `@unknown default`，不猜测平台未提供的枚举成员。
 - 本地检查：39 个 Swift 文件；括号平衡、类型重复定义、Swift 5.7 可选绑定简写检查通过。
+- 仍未完成本地编译验证：VM 无 Swift/Xcode 工具链；真实编译结果以下一次 macOS Actions 为准。
+
+## 2026-12-13 第一百四十批：内置本地化字典与设置页分组
+
+- 本地化改为 Swift 内置中英文字典，不再依赖主 Bundle 字符串表是否命中；设置语言切换时同步写入 `LocalizedKey.currentLanguage`，由 SettingsStore 的 ObservableObject 驱动视图刷新。
+- 设置页首项改为“语言”，其次为“外观”“通用”“脚本管理”；新增语言、外观、通用、脚本管理、显示浏览器页面文案键。
+- 本地检查：69 个本地化键在枚举、中英文字典和字符串表之间一致；39 个 Swift 文件括号平衡、类型无重复、未发现 Swift 5.7 简写。
 - 仍未完成本地编译验证：VM 无 Swift/Xcode 工具链；真实编译结果以下一次 macOS Actions 为准。

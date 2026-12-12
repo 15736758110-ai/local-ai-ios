@@ -62,3 +62,8 @@
 "offline_model" = "Offline Model";
 "memory_status" = "Temporary Text Cache";
 "developer_mode" = "Developer Mode";
+"language" = "Language";
+"appearance" = "Appearance";
+"general" = "General";
+"script_management" = "Script Management";
+"show_browser_page" = "Show Browser Page";

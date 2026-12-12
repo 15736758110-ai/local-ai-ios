@@ -305,8 +305,6 @@ final class ModelManager: ObservableObject, ModelManaging {
             return "int64"
         case .double:
             return "double"
-        case .bool:
-            return "bool"
         case .multiArray:
             return "multiArray"
         case .dictionary:

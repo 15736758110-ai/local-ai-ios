@@ -45,8 +45,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(LocalizedKey.tabSettings.text) {
-                    Picker(LocalizedKey.tabSettings.text, selection: $settings.appLanguage) {
+                Section(LocalizedKey.language.text) {
+                    Picker(LocalizedKey.language.text, selection: $settings.appLanguage) {
                         ForEach(AppLanguage.allCases) { language in
                             Text(language.displayName).tag(language)
                         }
@@ -54,8 +54,8 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
 
-                Section(LocalizedKey.tabModels.text) {
-                    Picker(LocalizedKey.tabModels.text, selection: $settings.theme) {
+                Section(LocalizedKey.appearance.text) {
+                    Picker(LocalizedKey.appearance.text, selection: $settings.theme) {
                         Text(LocalizedKey.themeLight.text).tag(AppTheme.light)
                         Text(LocalizedKey.themeDark.text).tag(AppTheme.dark)
                         Text(LocalizedKey.themeSystem.text).tag(AppTheme.system)
@@ -63,8 +63,8 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
 
-                Section(LocalizedKey.tabBrowser.text) {
-                    Toggle(LocalizedKey.tabBrowser.text, isOn: $settings.showBrowserPage)
+                Section(LocalizedKey.general.text) {
+                    Toggle(LocalizedKey.showBrowserPage.text, isOn: $settings.showBrowserPage)
                     Toggle(LocalizedKey.useLocation.text, isOn: $settings.useLocation)
                     if !locationManager.cityName.isEmpty {
                         Text("\(LocalizedKey.location.text)：\(locationManager.cityName)")
@@ -78,7 +78,7 @@ struct SettingsView: View {
                     Toggle(LocalizedKey.reduceMotion.text, isOn: $settings.reduceMotion)
                 }
 
-                Section(LocalizedKey.importScript.text) {
+                Section(LocalizedKey.scriptManagement.text) {
                     ForEach(scriptManager.scripts) { script in
                         HStack {
                             Button {

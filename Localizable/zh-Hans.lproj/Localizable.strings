@@ -62,3 +62,8 @@
 "offline_model" = "离线模型";
 "memory_status" = "临时文本缓存";
 "developer_mode" = "开发者模式";
+"language" = "语言";
+"appearance" = "外观";
+"general" = "通用";
+"script_management" = "脚本管理";
+"show_browser_page" = "显示浏览器页面";
