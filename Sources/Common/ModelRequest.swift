@@ -8,14 +8,16 @@ struct ModelRequest: Identifiable {
     var history: [ChatMessage]
     var attachmentTexts: [String]
     var browserContext: String
+    var downloadContext: String
     var createdAt: Date
 
-    init(id: UUID = UUID(), prompt: String, history: [ChatMessage], attachmentTexts: [String], browserContext: String, createdAt: Date = Date()) {
+    init(id: UUID = UUID(), prompt: String, history: [ChatMessage], attachmentTexts: [String], browserContext: String, downloadContext: String = "", createdAt: Date = Date()) {
         self.id = id
         self.prompt = prompt
         self.history = history
         self.attachmentTexts = attachmentTexts
         self.browserContext = browserContext
+        self.downloadContext = downloadContext
         self.createdAt = createdAt
     }
 
@@ -39,6 +41,11 @@ struct ModelRequest: Identifiable {
         return browserContext.count
     }
 
+    // 下载任务状态上下文字符数；供请求上下文占用估算。
+    var downloadContextCharacterCount: Int {
+        return downloadContext.count
+    }
+
     // 附件文本总字符数；供请求上下文占用估算。
     var totalAttachmentTextCharacterCount: Int {
         var total = 0
@@ -59,6 +66,10 @@ struct ModelRequest: Identifiable {
 
         if !browserContext.isEmpty {
             parts.append("浏览器上下文：\n\(browserContext)")
+        }
+
+        if !downloadContext.isEmpty {
+            parts.append("下载任务状态：\n\(downloadContext)")
         }
 
         let recentHistory = Array(history.suffix(historyLimit))

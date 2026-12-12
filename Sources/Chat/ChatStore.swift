@@ -40,11 +40,13 @@ final class ChatStore: ObservableObject {
             attachment.extractedText
         }
         let browserContext = browserController?.browserSummary() ?? ""
+        let downloadContext = browserController?.downloadManager?.statusSummary() ?? ""
         let request = ModelRequest(
             prompt: text,
             history: trimmedHistory(),
             attachmentTexts: attachmentTexts,
-            browserContext: browserContext
+            browserContext: browserContext,
+            downloadContext: downloadContext
         )
 
         guard let manager = modelManager else {
@@ -262,6 +264,21 @@ final class ChatStore: ObservableObject {
     // 无效浏览器动作记录数量；供对话上下文判断是否缺少链接或页面选择器。
     var invalidBrowserActionRecordCount: Int {
         return browserController?.invalidActionRecordCount ?? 0
+    }
+
+    // 进行中下载任务数量；供对话状态衔接后台下载进度。
+    var activeDownloadTaskCount: Int {
+        return browserController?.downloadManager?.activeTaskCount ?? 0
+    }
+
+    // 已完成下载任务数量；供对话状态衔接后台下载结果。
+    var completedDownloadTaskCount: Int {
+        return browserController?.downloadManager?.completedTaskCount ?? 0
+    }
+
+    // 失败或取消下载任务数量；供对话状态判断下载阻塞。
+    var failedDownloadTaskCount: Int {
+        return browserController?.downloadManager?.failedTaskCount ?? 0
     }
 
     // 全部消息正文总字符数；供对话上下文占用估算。

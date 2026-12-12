@@ -178,6 +178,14 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         return record.failureReason
     }
 
+    // 下载任务状态摘要；供模型请求衔接后台下载进度、完成和失败或取消状态。
+    func statusSummary() -> String {
+        if tasks.isEmpty {
+            return ""
+        }
+        return "任务总数 \(totalTaskCount)，进行中 \(activeTaskCount)，已完成 \(completedTaskCount)，失败或取消 \(failedTaskCount)"
+    }
+
     // 全部下载任务数量；供下载分区角标展示。
     var totalTaskCount: Int {
         return tasks.count
