@@ -1,0 +1,48 @@
+import Foundation
+
+// 模型推理请求：把本轮用户输入、历史消息、附件文本和浏览器上下文统一交给模型管理层。
+// 第一版只提供请求组装；真实 Core ML 推理接口在模型输入输出格式确认后接入。
+struct ModelRequest: Identifiable {
+    let id: UUID
+    var prompt: String
+    var history: [ChatMessage]
+    var attachmentTexts: [String]
+    var browserContext: String
+    var createdAt: Date
+
+    init(id: UUID = UUID(), prompt: String, history: [ChatMessage], attachmentTexts: [String], browserContext: String, createdAt: Date = Date()) {
+        self.id = id
+        self.prompt = prompt
+        self.history = history
+        self.attachmentTexts = attachmentTexts
+        self.browserContext = browserContext
+        self.createdAt = createdAt
+    }
+
+    // 合并上下文，避免把超长历史全部送入模型；只保留最近对话和附件摘要。
+    func composedPrompt(historyLimit: Int = 12, attachmentLimit: Int = 3) -> String {
+        var parts: [String] = []
+
+        if !browserContext.isEmpty {
+            parts.append("浏览器上下文：\n\(browserContext)")
+        }
+
+        let recentHistory = Array(history.suffix(historyLimit))
+        if !recentHistory.isEmpty {
+            var historyText: [String] = []
+            for message in recentHistory {
+                let roleText = message.role == .user ? "用户" : "助手"
+                historyText.append("\(roleText)：\(message.content)")
+            }
+            parts.append("历史对话：\n" + historyText.joined(separator: "\n"))
+        }
+
+        let limitedAttachments = Array(attachmentTexts.prefix(attachmentLimit))
+        if !limitedAttachments.isEmpty {
+            parts.append("附件内容：\n" + limitedAttachments.joined(separator: "\n---\n"))
+        }
+
+        parts.append("当前问题：\n" + prompt)
+        return parts.joined(separator: "\n\n")
+    }
+}

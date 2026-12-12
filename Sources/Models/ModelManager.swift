@@ -13,7 +13,7 @@ struct MLModelInfo: Identifiable, Codable {
     var isEnabled: Bool
 }
 
-// 模型管理协议：加载 / 卸载 / 切换。只驻留当前模型，不用即释放，控制 RAM。
+// 模型管理协议：加载 / 卸载 / 切换；第一版预留推理请求入口。只驻留当前模型，不用即释放，控制 RAM。
 protocol ModelManaging: ObservableObject {
     var installedModels: [MLModelInfo] { get }
     var activeModelId: String? { get }
@@ -24,6 +24,7 @@ protocol ModelManaging: ObservableObject {
     func switchModel(id: String)
     func importModel(fileURL: URL)
     func refreshModelList()
+    func reply(for request: ModelRequest, completion: @escaping (Result<ModelReply, Error>) -> Void)
 }
 
 // 模型管理实现：扫描本机模型目录、导入文件、保存列表元数据；
@@ -112,6 +113,18 @@ final class ModelManager: ObservableObject, ModelManaging {
 
         installedModels = result
         store.save(result)
+    }
+
+    // 最小推理入口：当前模型未接通真实 Core ML 输出时，返回结构化兜底回复。
+    // 真实模型适配时，在这里把 ModelRequest 转成模型输入、执行 prediction、再解析输出为 ModelReply。
+    func reply(for request: ModelRequest, completion: @escaping (Result<ModelReply, Error>) -> Void) {
+        let _ = request.composedPrompt()
+        BackgroundQueue.run { () -> ModelReply in
+            let replyText = "已收到本轮问题：\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。"
+            return ModelReply(text: replyText, codeBlocks: [], browserActions: [])
+        } completion: { completedResult in
+            completion(completedResult)
+        }
     }
 
     // 删除本机模型文件并移除列表；若是当前活动模型则先卸载释放内存。

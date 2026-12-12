@@ -7,7 +7,7 @@ import WebKit
 final class BrowserController: ObservableObject {
     @Published var currentURL: URL?
     @Published var pageTitle: String = ""
-    @Published var showBrowserPage: Bool = true   // 浏览器显示开关：关闭时后台提取内容、不弹页面
+    @Published var showBrowserPage: Bool = true
     @Published var extractedText: String = ""
     @Published var extractedLinks: [PageLink] = []
     @Published var scripts: [ScriptInfo] = []
@@ -82,12 +82,10 @@ final class BrowserController: ObservableObject {
         case .extractContent:
             extractPageText(target: action.extractTarget)
         case .clickLink:
-            // 根据链接选择器定位页面元素并触发点击；第一版预留选择器接口。
             if let selector = action.extractTarget {
                 evaluateClick(selector: selector)
             }
         case .downloadFile:
-            // 识别下载链接后转交 DownloadManager 后台加速下载；文件名取链接末尾路径。
             if let url = action.url {
                 let name = URL(string: url)?.lastPathComponent ?? "download"
                 enqueueDownload(urlString: url, fileName: name)
@@ -101,6 +99,22 @@ final class BrowserController: ObservableObject {
         guard let webView = webView, let url = currentURL else { return }
         let request = URLRequest(url: url)
         webView.load(request)
+    }
+
+    // 返回当前页面标题、地址和已提取正文摘要，供模型请求拼装浏览器上下文。
+    func browserSummary(maxLength: Int = 1200) -> String {
+        var parts: [String] = []
+        if !pageTitle.isEmpty {
+            parts.append("标题：\(pageTitle)")
+        }
+        if let url = currentURL {
+            parts.append("地址：\(url.absoluteString)")
+        }
+        if !extractedText.isEmpty {
+            let summary = String(extractedText.prefix(maxLength))
+            parts.append("正文摘要：\(summary)")
+        }
+        return parts.joined(separator: "\n")
     }
 
     // 提取页面文字内容，送入模型上下文；长文本分段提取，用完释放。
@@ -153,7 +167,7 @@ final class BrowserController: ObservableObject {
         scripts[index].isEnabled.toggle()
     }
 
-    // 翻译按钮：第一版注入占位翻译脚本，遍历文本节点替换占位标记；真实翻译引擎后续接入。
+    // 翻译按钮：第一版注入占位翻译脚本；真实翻译引擎后续接入。
     func toggleTranslation() {
         isTranslated.toggle()
         guard let webView = webView else { return }

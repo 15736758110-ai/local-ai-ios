@@ -2,7 +2,6 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-// 模型 / 模板页：Core ML 模型管理、模板管理、下载任务、本地文件清单、媒体素材入口。
 struct ModelsTemplatesView: View {
     @EnvironmentObject var modelManager: ModelManager
     @EnvironmentObject var templateManager: TemplateManager
@@ -187,7 +186,7 @@ struct ModelsTemplatesView: View {
                     downloadManager.retry(id: task.id)
                 }
             case .completed:
-                if let url = localFileURL(task) {
+                if let url = downloadManager.localFileURL(id: task.id) {
                     ShareLink(item: url) {
                         Label(LocalizedKey.share.text, systemImage: "square.and.arrow.up")
                     }
@@ -215,17 +214,6 @@ struct ModelsTemplatesView: View {
         case .failure:
             break
         }
-    }
-
-    private func localFileURL(_ task: DownloadTask) -> URL? {
-        guard !task.localPath.isEmpty else {
-            return nil
-        }
-        let url = URL(fileURLWithPath: task.localPath)
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            return nil
-        }
-        return url
     }
 
     private func statusText(_ status: DownloadStatus) -> String {

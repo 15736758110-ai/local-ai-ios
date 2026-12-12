@@ -6,7 +6,11 @@ import UniformTypeIdentifiers
 struct ChatView: View {
     @EnvironmentObject var modelManager: ModelManager
     @EnvironmentObject var browserController: BrowserController
-    @StateObject private var chat = ChatStore()
+    @StateObject private var chat: ChatStore
+
+    init() {
+        _chat = StateObject(wrappedValue: ChatStore())
+    }
     @State private var inputText: String = ""
     @State private var showAttachmentImporter: Bool = false
     @FocusState private var inputFocused: Bool
@@ -44,6 +48,8 @@ struct ChatView: View {
                 }
             }
             .onAppear {
+                chat.modelManager = modelManager
+                chat.browserController = browserController
                 if let pending = chat.consumePendingCommand() {
                     chat.send(pending)
                 }

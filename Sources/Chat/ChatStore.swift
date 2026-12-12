@@ -15,6 +15,10 @@ final class ChatStore: ObservableObject {
     private let messageStore = JsonStore<ChatMessage>(fileName: "chat_messages")
     private let attachmentStore = JsonStore<FileAttachment>(fileName: "chat_attachments")
 
+    // 模型管理器由 App 入口注入；对话状态通过它发起推理请求。
+    weak var modelManager: ModelManager?
+    weak var browserController: BrowserController?
+
     init() {
         messages = messageStore.load()
         attachments = attachmentStore.load()
@@ -31,15 +35,29 @@ final class ChatStore: ObservableObject {
 
         startThinking(for: text)
 
-        // TODO: 接入本机 Core ML 模型推理；当前离线兜底回复只用于骨架演示，不联网、不购买 token。
-        BackgroundQueue.run {
-            self.fallbackReply(for: text)
-        } completion: { [weak self] result in
+        let attachmentTexts = attachments.map { attachment in
+            attachment.extractedText
+        }
+        let browserContext = browserController?.browserSummary() ?? ""
+        let request = ModelRequest(
+            prompt: text,
+            history: trimmedHistory(),
+            attachmentTexts: attachmentTexts,
+            browserContext: browserContext
+        )
+
+        guard let manager = modelManager else {
+            finishThinking()
+            setAssistantReply("模型管理器尚未初始化，请重新打开应用。")
+            return
+        }
+
+        manager.reply(for: request) { [weak self] result in
             guard let self = self else { return }
             switch result {
             case .success(let reply):
                 self.finishThinking()
-                self.setAssistantReply(reply)
+                self.setAssistantReply(reply.text)
             case .failure:
                 self.finishThinking()
                 self.setAssistantReply("本地模型暂不可用，请导入并加载 Core ML 模型后再试。")
@@ -139,10 +157,6 @@ final class ChatStore: ObservableObject {
         }
         let start = messages.count - limit
         return Array(messages[start...])
-    }
-
-    private func fallbackReply(for text: String) -> String {
-        return "已收到：\(text)\n当前为离线兜底回复；导入并加载本机 Core ML 模型后，这里会显示模型生成的回答。代码工程可在模型/模板页拼装，下载任务在同一页面管理。"
     }
 
     private func persistMessages() {

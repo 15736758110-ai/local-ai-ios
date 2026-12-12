@@ -2,7 +2,6 @@ import Foundation
 import Combine
 import AudioToolbox
 
-// 下载任务状态。
 enum DownloadStatus: String, Codable {
     case waiting
     case downloading
@@ -25,8 +24,6 @@ struct DownloadTask: Identifiable, Codable {
     var failureReason: String
 }
 
-// 下载器协议：后台下载、断点续传；任务可暂停 / 继续 / 取消 / 重试；
-// 删除任务时同时删除本机原文件。
 protocol DownloadManaging: ObservableObject {
     var tasks: [DownloadTask] { get }
     func enqueue(sourceURL: String, fileName: String, directory: String)
@@ -37,8 +34,6 @@ protocol DownloadManaging: ObservableObject {
     func removeTaskAndFile(id: UUID)
 }
 
-// 下载器实现：URLSession 后台下载；进度、速度、状态由代理回调更新；
-// 完成后文件保存到本机下载目录，播放完成提示音；删除任务记录时一并删除原文件。
 final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDelegate {
     @Published var tasks: [DownloadTask] = []
 
@@ -50,9 +45,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
 
     override init() {
         super.init()
-        let configuration = URLSessionConfiguration.background(
-            withIdentifier: "com.localaiapp.downloads"
-        )
+        let configuration = URLSessionConfiguration.background(withIdentifier: "com.localaiapp.downloads")
         session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
         tasks = store.load()
     }
@@ -125,7 +118,20 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         startDownload(uuid: id, url: url, resumeData: nil)
     }
 
-    // 删除任务记录并删除本机已下载的原文件。
+    func localFileURL(id: UUID) -> URL? {
+        guard let record = tasks.first(where: { $0.id == id }) else {
+            return nil
+        }
+        guard !record.localPath.isEmpty else {
+            return nil
+        }
+        let url = URL(fileURLWithPath: record.localPath)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return nil
+        }
+        return url
+    }
+
     func removeTaskAndFile(id: UUID) {
         guard let record = tasks.first(where: { $0.id == id }) else {
             return
@@ -136,8 +142,6 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         tasks.removeAll { $0.id == id }
         persist()
     }
-
-    // MARK: URLSessionDownloadDelegate
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         guard let uuid = taskIdentifierMap[downloadTask.taskIdentifier] else {

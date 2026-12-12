@@ -1,0 +1,18 @@
+import Foundation
+
+// 模型回复结果：区分纯文本回答、代码块和浏览器动作；第一版先保留结构化输出位置。
+struct ModelReply: Identifiable {
+    let id: UUID
+    var text: String
+    var codeBlocks: [CodeBlock]
+    var browserActions: [BrowserAction]
+    var createdAt: Date
+
+    init(id: UUID = UUID(), text: String, codeBlocks: [CodeBlock] = [], browserActions: [BrowserAction] = [], createdAt: Date = Date()) {
+        self.id = id
+        self.text = text
+        self.codeBlocks = codeBlocks
+        self.browserActions = browserActions
+        self.createdAt = createdAt
+    }
+}
