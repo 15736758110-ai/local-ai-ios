@@ -5,7 +5,7 @@ import SwiftUI
 struct LocalAIApp: App {
     // 注入到根视图的管理器数量；供启动状态与依赖排查展示。
     static var injectedManagerCount: Int {
-        return 9
+        return 10
     }
 
     @StateObject private var settings = SettingsStore()
@@ -17,6 +17,7 @@ struct LocalAIApp: App {
     @StateObject private var locationManager = LocationManager()
     @StateObject private var notificationScheduler = NotificationScheduler.shared
     @StateObject private var buildStatusManager = BuildStatusManager()
+    @StateObject private var repositoryChangeManager = RepositoryChangeManager()
 
     var body: some Scene {
         WindowGroup {
@@ -30,6 +31,7 @@ struct LocalAIApp: App {
                 .environmentObject(locationManager)
                 .environmentObject(notificationScheduler)
                 .environmentObject(buildStatusManager)
+                .environmentObject(repositoryChangeManager)
                 .onAppear {
                     browserController.downloadManager = downloadManager
                     browserController.accelerationEnabled = settings.githubAccelerationEnabled

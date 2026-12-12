@@ -56,6 +56,18 @@ final class RepositoryChangeManager: ObservableObject {
         persist()
     }
 
+    // 模板生成文件批量登记为待提交改动；真实 GitHub 提交仍需后续接入网络与鉴权。
+    func addGeneratedFiles(_ files: [GeneratedProjectFile], projectName: String) {
+        for file in files {
+            addRecord(
+                relativePath: file.relativePath,
+                changeKind: .added,
+                content: file.content,
+                commitMessage: "模板生成：\(projectName)"
+            )
+        }
+    }
+
     func clearRecords() {
         records.removeAll()
         persist()

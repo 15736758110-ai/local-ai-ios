@@ -7,6 +7,7 @@ struct ModelsTemplatesView: View {
     @EnvironmentObject var modelManager: ModelManager
     @EnvironmentObject var templateManager: TemplateManager
     @EnvironmentObject var downloadManager: DownloadManager
+    @EnvironmentObject var repositoryChangeManager: RepositoryChangeManager
 
     @State private var showModelImporter: Bool = false
     @State private var showTemplateImporter: Bool = false
@@ -244,6 +245,10 @@ struct ModelsTemplatesView: View {
                 editorFileName = savedURL.lastPathComponent
                 editorLanguage = savedURL.pathExtension.isEmpty ? "swift" : savedURL.pathExtension
                 editorPath = savedURL.path
+                repositoryChangeManager.addGeneratedFiles(
+                    templateManager.generatedFiles,
+                    projectName: templateManager.lastGeneratedProjectName
+                )
             }
         }
         previewText = result.isEmpty ? "(模板内容为空)" : result
