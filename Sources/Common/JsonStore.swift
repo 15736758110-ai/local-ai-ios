@@ -32,4 +32,14 @@ struct JsonStore<T: Codable> {
     var storedCount: Int {
         return load().count
     }
+
+    // 持久化文件名为字符数；供记录规模与持久化状态排查估算。
+    var fileNameCharacterCount: Int {
+        return fileName.count
+    }
+
+    // 当前记录是否为空；供列表空态判断使用。
+    var isEmpty: Bool {
+        return storedCount == 0
+    }
 }
