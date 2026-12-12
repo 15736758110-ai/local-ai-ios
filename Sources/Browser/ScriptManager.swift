@@ -107,6 +107,16 @@ final class ScriptManager: ObservableObject, ScriptManaging {
         return total
     }
 
+    // 本机脚本文件总字节数；供脚本目录存储占用汇总展示。
+    var totalScriptByteCount: Int64 {
+        var total: Int64 = 0
+        for script in scripts {
+            let fileURL = URL(fileURLWithPath: script.sourcePath)
+            total += AppDirectories.fileSize(of: fileURL)
+        }
+        return total
+    }
+
     func refreshScriptList() {
         let files = AppDirectories.files(
             in: AppDirectories.scripts,
