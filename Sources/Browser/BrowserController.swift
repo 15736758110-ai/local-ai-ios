@@ -252,6 +252,16 @@ final class BrowserController: ObservableObject {
         return extractedText.count
     }
 
+    // 当前页面已提取链接数量；供浏览器链接清单状态展示。
+    var extractedLinkCount: Int {
+        return extractedLinks.count
+    }
+
+    // 页面标题字符数；供浏览器上下文占用估算。
+    var pageTitleCharacterCount: Int {
+        return pageTitle.count
+    }
+
     // 翻译按钮：第一版注入占位翻译脚本，遍历文本节点替换占位标记；真实翻译引擎后续接入。
     func toggleTranslation() {
         isTranslated.toggle()
@@ -303,4 +313,9 @@ struct PageLink: Identifiable {
     let id = UUID()
     var title: String
     var href: String
+
+    // 链接标题字符数；供链接清单占用与上下文估算。
+    var titleCharacterCount: Int {
+        return title.count
+    }
 }
