@@ -10,6 +10,7 @@ struct TemplateInfo: Identifiable, Codable {
     var localPath: String
 }
 
+// 模板管理协议：下载、导入、拼装、列表刷新。
 protocol TemplateManaging: ObservableObject {
     var templates: [TemplateInfo] { get }
     func importTemplate(fileURL: URL)
@@ -43,6 +44,31 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         }
         text = text.replacingOccurrences(of: "{{projectName}}", with: projectName)
         return text
+    }
+
+    // 模板占位符清单：拼装前列出未替换的参数名，供界面提示缺失参数。
+    func placeholderKeys(templateId: String) -> [String] {
+        guard let template = templates.first(where: { $0.id == templateId }) else {
+            return []
+        }
+        let text = (try? String(contentsOfFile: template.localPath, encoding: .utf8)) ?? ""
+        let pattern = "\\{\\{([^}]+)\\}\\}"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return []
+        }
+        let range = NSRange(text.startIndex..., in: text)
+        var keys: [String] = []
+        regex.enumerateMatches(in: text, range: range) { match, _, _ in
+            guard let match = match, match.numberOfRanges > 1 else { return }
+            let keyRange = Range(match.range(at: 1), in: text)
+            if let keyRange = keyRange {
+                let key = String(text[keyRange])
+                if !keys.contains(key) {
+                    keys.append(key)
+                }
+            }
+        }
+        return keys
     }
 
     // 把拼装结果写入本机工程目录，供代码编辑区与后续提交流程读取。
@@ -85,6 +111,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         store.save(result)
     }
 
+    // 删除本机模板文件并移除列表。
     func removeTemplate(id: String) {
         guard let index = templates.firstIndex(where: { $0.id == id }) else {
             return
