@@ -2,8 +2,14 @@ import Foundation
 import Combine
 import AudioToolbox
 
+// 下载任务状态。
 enum DownloadStatus: String, Codable {
-    case waiting, downloading, paused, completed, failed, cancelled
+    case waiting
+    case downloading
+    case paused
+    case completed
+    case failed
+    case cancelled
 }
 
 struct DownloadTask: Identifiable, Codable {
@@ -18,10 +24,19 @@ struct DownloadTask: Identifiable, Codable {
     var localPath: String
     var failureReason: String
 
-    var fileNameCharacterCount: Int { return fileName.count }
-    var sourceURLCharacterCount: Int { return sourceURL.count }
+    // 下载文件名字符数；供任务清单占用与状态排查估算。
+    var fileNameCharacterCount: Int {
+        return fileName.count
+    }
+
+    // 下载来源地址字符数；供任务清单占用与上下文估算。
+    var sourceURLCharacterCount: Int {
+        return sourceURL.count
+    }
 }
 
+// 下载器协议：后台下载、断点续传；任务可暂停 / 继续 / 取消 / 重试；
+// 删除任务时同时删除本机原文件。
 protocol DownloadManaging: ObservableObject {
     var tasks: [DownloadTask] { get }
     func enqueue(sourceURL: String, fileName: String, directory: String)
@@ -32,8 +47,11 @@ protocol DownloadManaging: ObservableObject {
     func removeTaskAndFile(id: UUID)
 }
 
+// 下载器实现：URLSession 后台下载；进度、速度、状态由代理回调更新；
+// 完成后文件保存到本机下载目录，播放完成提示音；删除任务记录时一并删除原文件。
 final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDelegate {
     @Published var tasks: [DownloadTask] = []
+
     private var backgroundTasks: [UUID: URLSessionDownloadTask] = [:]
     private var taskIdentifierMap: [Int: UUID] = [:]
     private var resumeDataMap: [UUID: Data] = [:]
@@ -42,17 +60,28 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
 
     override init() {
         super.init()
-        let configuration = URLSessionConfiguration.background(withIdentifier: "com.localaiapp.downloads")
+        let configuration = URLSessionConfiguration.background(
+            withIdentifier: "com.localaiapp.downloads"
+        )
         session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
         tasks = store.load()
     }
 
     func enqueue(sourceURL: String, fileName: String, directory: String) {
-        guard let url = URL(string: sourceURL) else { return }
+        guard let url = URL(string: sourceURL) else {
+            return
+        }
         let task = DownloadTask(
-            id: UUID(), fileName: fileName, sourceURL: sourceURL, savedDirectory: directory,
-            progress: 0, speedBytesPerSecond: 0, status: .waiting,
-            fileSizeBytes: 0, localPath: "", failureReason: ""
+            id: UUID(),
+            fileName: fileName,
+            sourceURL: sourceURL,
+            savedDirectory: directory,
+            progress: 0,
+            speedBytesPerSecond: 0,
+            status: .waiting,
+            fileSizeBytes: 0,
+            localPath: "",
+            failureReason: ""
         )
         tasks.append(task)
         persist()
@@ -60,11 +89,17 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
     }
 
     func pause(id: UUID) {
-        guard let task = backgroundTasks[id] else { return }
+        guard let task = backgroundTasks[id] else {
+            return
+        }
         task.cancel(byProducingResumeData: { [weak self] data in
-            guard let self = self else { return }
+            guard let self = self else {
+                return
+            }
             DispatchQueue.main.async {
-                if let data = data { self.resumeDataMap[id] = data }
+                if let data = data {
+                    self.resumeDataMap[id] = data
+                }
                 self.updateStatus(id: id, status: .paused)
             }
         })
@@ -72,8 +107,12 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
     }
 
     func resume(id: UUID) {
-        guard let record = tasks.first(where: { $0.id == id }) else { return }
-        guard let url = URL(string: record.sourceURL) else { return }
+        guard let record = tasks.first(where: { $0.id == id }) else {
+            return
+        }
+        guard let url = URL(string: record.sourceURL) else {
+            return
+        }
         let resumeData = resumeDataMap[id]
         startDownload(uuid: id, url: url, resumeData: resumeData)
         resumeDataMap[id] = nil
@@ -88,79 +127,145 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
     }
 
     func retry(id: UUID) {
-        guard let record = tasks.first(where: { $0.id == id }) else { return }
-        guard record.status == .failed || record.status == .cancelled else { return }
-        guard let url = URL(string: record.sourceURL) else { return }
+        guard let record = tasks.first(where: { $0.id == id }) else {
+            return
+        }
+        guard record.status == .failed || record.status == .cancelled else {
+            return
+        }
+        guard let url = URL(string: record.sourceURL) else {
+            return
+        }
         resumeDataMap[id] = nil
         startDownload(uuid: id, url: url, resumeData: nil)
     }
 
+    // 打开本机已下载文件；系统无法预览时由调用方走分享或文件清单。
     func localFileURL(id: UUID) -> URL? {
-        guard let record = tasks.first(where: { $0.id == id }) else { return nil }
-        guard !record.localPath.isEmpty else { return nil }
+        guard let record = tasks.first(where: { $0.id == id }) else {
+            return nil
+        }
+        guard !record.localPath.isEmpty else {
+            return nil
+        }
         let url = URL(fileURLWithPath: record.localPath)
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return nil
+        }
         return url
     }
 
-    func hasLocalFile(id: UUID) -> Bool { return localFileURL(id: id) != nil }
+    // 判断本机文件是否存在；供界面决定能否打开或预览。
+    func hasLocalFile(id: UUID) -> Bool {
+        return localFileURL(id: id) != nil
+    }
 
+    // 失败原因摘要：界面展示给用户定位下载中断原因；无原因时返回空字符串。
     func failureReasonText(id: UUID) -> String {
-        guard let record = tasks.first(where: { $0.id == id }) else { return "" }
+        guard let record = tasks.first(where: { $0.id == id }) else {
+            return ""
+        }
         return record.failureReason
     }
 
+    // 已完成任务数量；供下载分区角标展示。
     var completedTaskCount: Int {
         var count = 0
-        for task in tasks { if task.status == .completed { count += 1 } }
+        for task in tasks {
+            if task.status == .completed {
+                count += 1
+            }
+        }
         return count
     }
 
+    // 进行中任务数量；供下载分区角标展示。
     var activeTaskCount: Int {
         var count = 0
-        for task in tasks { if task.status == .waiting || task.status == .downloading || task.status == .paused { count += 1 } }
+        for task in tasks {
+            if task.status == .waiting || task.status == .downloading || task.status == .paused {
+                count += 1
+            }
+        }
         return count
     }
 
+    // 失败或已取消任务数量；供下载分区角标展示。
     var failedTaskCount: Int {
         var count = 0
-        for task in tasks { if task.status == .failed || task.status == .cancelled { count += 1 } }
+        for task in tasks {
+            if task.status == .failed || task.status == .cancelled {
+                count += 1
+            }
+        }
         return count
     }
 
+    // 下载任务记录的总文件字节数；供本地下载存储占用汇总展示。
     var totalDownloadByteCount: Int64 {
         var total: Int64 = 0
-        for task in tasks { total += task.fileSizeBytes }
+        for task in tasks {
+            total += task.fileSizeBytes
+        }
         return total
     }
 
     // 全部失败原因总字符数；供下载任务错误上下文占用估算。
     var totalFailureReasonCharacterCount: Int {
         var total = 0
-        for task in tasks { total += task.failureReason.count }
+        for task in tasks {
+            total += task.failureReason.count
+        }
         return total
     }
 
+    // 全部下载来源地址总字符数；供下载清单上下文占用估算。
+    var totalSourceURLCharacterCount: Int {
+        var total = 0
+        for task in tasks {
+            total += task.sourceURLCharacterCount
+        }
+        return total
+    }
+
+    // 删除任务记录并删除本机已下载的原文件。
     func removeTaskAndFile(id: UUID) {
-        guard let record = tasks.first(where: { $0.id == id }) else { return }
-        if !record.localPath.isEmpty { AppDirectories.removeFile(at: URL(fileURLWithPath: record.localPath)) }
+        guard let record = tasks.first(where: { $0.id == id }) else {
+            return
+        }
+        if !record.localPath.isEmpty {
+            AppDirectories.removeFile(at: URL(fileURLWithPath: record.localPath))
+        }
         resumeDataMap[id] = nil
         backgroundTasks[id] = nil
         tasks.removeAll { $0.id == id }
         persist()
     }
 
+    // MARK: URLSessionDownloadDelegate
+
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        guard let uuid = taskIdentifierMap[downloadTask.taskIdentifier] else { return }
-        guard let index = tasks.firstIndex(where: { $0.id == uuid }) else { return }
+        guard let uuid = taskIdentifierMap[downloadTask.taskIdentifier] else {
+            return
+        }
+        guard let index = tasks.firstIndex(where: { $0.id == uuid }) else {
+            return
+        }
         let savedDirectory = tasks[index].savedDirectory
         let directory: URL
-        if savedDirectory.isEmpty { directory = AppDirectories.downloads } else { directory = AppDirectories.root.appendingPathComponent(savedDirectory) }
+        if savedDirectory.isEmpty {
+            directory = AppDirectories.downloads
+        } else {
+            directory = AppDirectories.root.appendingPathComponent(savedDirectory)
+        }
         var fileName = tasks[index].fileName
-        if fileName.isEmpty { fileName = downloadTask.response?.suggestedFilename ?? "downloaded-file" }
+        if fileName.isEmpty {
+            fileName = downloadTask.response?.suggestedFilename ?? "downloaded-file"
+        }
         let destination = directory.appendingPathComponent(fileName)
         AppDirectories.removeFile(at: destination)
         try? FileManager.default.moveItem(at: location, to: destination)
+
         DispatchQueue.main.async {
             self.tasks[index].localPath = destination.path
             self.tasks[index].fileName = fileName
@@ -169,15 +274,23 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             self.tasks[index].failureReason = ""
             self.persist()
             let playSound = UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true
-            if playSound { AudioServicesPlaySystemSound(1025) }
+            if playSound {
+                AudioServicesPlaySystemSound(1025)
+            }
         }
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-        guard let uuid = taskIdentifierMap[downloadTask.taskIdentifier] else { return }
+        guard let uuid = taskIdentifierMap[downloadTask.taskIdentifier] else {
+            return
+        }
         DispatchQueue.main.async {
-            guard let index = self.tasks.firstIndex(where: { $0.id == uuid }) else { return }
-            let progress = totalBytesExpectedToWrite > 0 ? Double(totalBytesWritten) / Double(totalBytesExpectedToWrite) : 0
+            guard let index = self.tasks.firstIndex(where: { $0.id == uuid }) else {
+                return
+            }
+            let progress = totalBytesExpectedToWrite > 0
+                ? Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
+                : 0
             self.tasks[index].progress = progress
             self.tasks[index].fileSizeBytes = totalBytesExpectedToWrite
             self.tasks[index].speedBytesPerSecond = bytesWritten
@@ -185,7 +298,9 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        guard let uuid = taskIdentifierMap[task.taskIdentifier] else { return }
+        guard let uuid = taskIdentifierMap[task.taskIdentifier] else {
+            return
+        }
         if let error = error {
             DispatchQueue.main.async {
                 self.updateStatus(id: uuid, status: .failed)
@@ -199,7 +314,11 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
 
     private func startDownload(uuid: UUID, url: URL, resumeData: Data?) {
         let downloadTask: URLSessionDownloadTask
-        if let data = resumeData { downloadTask = session.downloadTask(withResumeData: data) } else { downloadTask = session.downloadTask(with: url) }
+        if let data = resumeData {
+            downloadTask = session.downloadTask(withResumeData: data)
+        } else {
+            downloadTask = session.downloadTask(with: url)
+        }
         taskIdentifierMap[downloadTask.taskIdentifier] = uuid
         backgroundTasks[uuid] = downloadTask
         updateStatus(id: uuid, status: .downloading)
@@ -207,14 +326,20 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
     }
 
     private func updateStatus(id: UUID, status: DownloadStatus) {
-        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else {
+            return
+        }
         tasks[index].status = status
     }
 
     private func setFailureReason(id: UUID, reason: String) {
-        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else {
+            return
+        }
         tasks[index].failureReason = reason
     }
 
-    private func persist() { store.save(tasks) }
+    private func persist() {
+        store.save(tasks)
+    }
 }
