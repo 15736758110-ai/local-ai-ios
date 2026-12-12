@@ -313,6 +313,10 @@ final class ModelManager: ObservableObject, ModelManaging {
             return "image"
         case .sequence:
             return "sequence"
+        case .state:
+            return "state"
+        case .invalid:
+            return "invalid"
         @unknown default:
             return "other"
         }

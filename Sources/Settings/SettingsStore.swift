@@ -46,8 +46,9 @@ final class SettingsStore: ObservableObject {
 
     init() {
         let languageRaw = UserDefaults.standard.string(forKey: "appLanguage") ?? AppLanguage.zh.rawValue
-        appLanguage = AppLanguage(rawValue: languageRaw) ?? .zh
-        LocalizedKey.currentLanguage = appLanguage
+        let selectedLanguage = AppLanguage(rawValue: languageRaw) ?? .zh
+        appLanguage = selectedLanguage
+        LocalizedKey.currentLanguage = selectedLanguage
 
         let themeRaw = UserDefaults.standard.string(forKey: "theme") ?? AppTheme.system.rawValue
         theme = AppTheme(rawValue: themeRaw) ?? .system
