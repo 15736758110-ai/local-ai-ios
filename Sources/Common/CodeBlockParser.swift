@@ -52,4 +52,13 @@ enum CodeBlockParser {
 
         return CodeBlockParseResult(plainText: plainParts.joined(), blocks: blocks)
     }
+
+    // 代码块总字符数：供上下文占用与代码卡片预览估算；无代码块返回 0。
+    static func totalCharacterCount(_ blocks: [CodeBlock]) -> Int {
+        var total = 0
+        for block in blocks {
+            total += block.code.count
+        }
+        return total
+    }
 }

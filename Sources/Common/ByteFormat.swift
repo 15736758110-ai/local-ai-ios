@@ -17,4 +17,9 @@ enum ByteFormat {
     static func speed(_ bytesPerSecond: Int64) -> String {
         return bytes(bytesPerSecond) + "/s"
     }
+
+    // 字符数格式化：文本、代码、附件预览复用；按字符量显示 B / KB / MB。
+    static func characters(_ count: Int) -> String {
+        return bytes(Int64(count))
+    }
 }
