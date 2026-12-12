@@ -29,6 +29,16 @@ final class NotificationScheduler: ObservableObject {
         return scheduledCount > 0
     }
 
+    // 通知标题字符数；供通知内容占用估算。
+    static var reminderTitleCharacterCount: Int {
+        return "本地热点与更新提醒".count
+    }
+
+    // 通知正文字符数；供通知内容占用估算。
+    static var reminderBodyCharacterCount: Int {
+        return "点击查看当日新闻、天气与 GitHub 热门开源项目。".count
+    }
+
     // 当前待排期通知条数：供设置页通知状态展示。
     func pendingNotificationCount(completion: @escaping (Int) -> Void) {
         center.getPendingNotificationRequests { requests in

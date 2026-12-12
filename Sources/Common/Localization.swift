@@ -94,4 +94,14 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     static var supportedLanguageCount: Int {
         return allCases.count
     }
+
+    // 语言标识字符数；供语言选项元信息占用估算。
+    var rawValueCharacterCount: Int {
+        return rawValue.count
+    }
+
+    // 语言显示名称字符数；供语言选项元信息占用估算。
+    var displayNameCharacterCount: Int {
+        return displayName.count
+    }
 }
