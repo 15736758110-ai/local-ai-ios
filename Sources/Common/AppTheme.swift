@@ -15,6 +15,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .system: return nil
         }
     }
+
+    // 主题选项数量；供设置页主题状态展示。
+    static var themeOptionCount: Int {
+        return allCases.count
+    }
 }
 
 // 界面配色占位规范：低饱和、低对比、护眼；主色用于按钮、选中态、链接。
