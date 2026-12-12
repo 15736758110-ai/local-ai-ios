@@ -11,6 +11,16 @@ struct RootTabView: View {
         case settings
     }
 
+    // 当前选中 Tab 的本地化标题；供导航栏与无障碍朗读使用。
+    var selectedTabTitle: String {
+        switch selectedTab {
+        case .chat: return LocalizedKey.tabChat.text
+        case .browser: return LocalizedKey.tabBrowser.text
+        case .models: return LocalizedKey.tabModels.text
+        case .settings: return LocalizedKey.tabSettings.text
+        }
+    }
+
     var body: some View {
         TabView(selection: $selectedTab) {
             ChatView()
