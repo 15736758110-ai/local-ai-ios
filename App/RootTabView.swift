@@ -2,6 +2,7 @@ import SwiftUI
 
 // 底部固定 4 Tab 根视图：对话、浏览器、模型/模板、设置/我的。
 struct RootTabView: View {
+    @EnvironmentObject private var settings: SettingsStore
     @State private var selectedTab: Tab = .chat
     @Namespace private var tabNamespace
 
@@ -25,11 +26,18 @@ struct RootTabView: View {
     }
 
     private let tabs: [TabItem] = [
-        TabItem(id: LocalizedKey.tabChat.rawValue, tab: .chat, icon: "bubble.left.and.bubble.right", title: .tabChat),
+        TabItem(id: LocalizedKey.tabChat.rawValue, tab: .chat, icon: "bubble.left", title: .tabChat),
         TabItem(id: LocalizedKey.tabBrowser.rawValue, tab: .browser, icon: "doc.text", title: .tabBrowser),
         TabItem(id: LocalizedKey.tabModels.rawValue, tab: .models, icon: "checkmark.square", title: .tabModels),
         TabItem(id: LocalizedKey.tabSettings.rawValue, tab: .settings, icon: "person", title: .tabSettings)
     ]
+
+    private var tabAnimation: Animation? {
+        if settings.reduceMotion {
+            return nil
+        }
+        return .spring(response: 0.28, dampingFraction: 0.75)
+    }
 
     var body: some View {
         ZStack {
@@ -48,7 +56,11 @@ struct RootTabView: View {
             HStack(spacing: 6) {
                 ForEach(tabs) { item in
                     Button {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
+                        if let tabAnimation = tabAnimation {
+                            withAnimation(tabAnimation) {
+                                selectedTab = item.tab
+                            }
+                        } else {
                             selectedTab = item.tab
                         }
                     } label: {
@@ -59,10 +71,11 @@ struct RootTabView: View {
                                     .matchedGeometryEffect(id: "activeTab", in: tabNamespace)
                             }
                             Image(systemName: item.icon)
+                                .font(.title3)
                                 .foregroundColor(selectedTab == item.tab ? Color.primary : Color.secondary)
                                 .scaleEffect(selectedTab == item.tab ? 1.08 : 1.0)
                         }
-                        .frame(width: 64, height: 52)
+                        .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52)
                     }
                     .accessibilityLabel(item.title.text)
                 }

@@ -14,6 +14,8 @@ struct ChatView: View {
     }
     @State private var inputText: String = ""
     @State private var showAttachmentImporter: Bool = false
+    // 语音展示态：App 不自带录音引擎，此状态只在“按住说话”外观与键盘输入外观之间切换。
+    @State private var voiceMode: Bool = true
     @FocusState private var inputFocused: Bool
 
     // 当前对话消息数量；供对话页状态角标展示。
@@ -84,52 +86,74 @@ struct ChatView: View {
 
     private var inputBar: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                TextField(LocalizedKey.inputPlaceholder.text, text: $inputText, axis: .vertical)
-                    .focused($inputFocused)
-                    .lineLimit(1...4)
-                    .padding(12)
-                    .background(AppPalette.secondaryBackground)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                Button {
-                    sendMessage()
-                } label: {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.title2)
-                        .frame(width: 40, height: 40)
-                }
-            }
-
-            HStack(spacing: 10) {
-                Button {
-                    // 语音按钮：聚焦输入框，唤起输入法自带语音识别；App 不自带语音引擎、不接外部语音服务。
-                    inputFocused = true
-                } label: {
-                    Image(systemName: "mic")
-                        .frame(width: 40, height: 40)
-                }
-
-                Button {
-                    showAttachmentImporter = true
-                } label: {
-                    Image(systemName: "paperclip")
-                        .frame(width: 40, height: 40)
-                }
-
-                Button {
-                    if let pasted = UIPasteboard.general.string, !pasted.isEmpty {
-                        inputText += pasted
-                    }
-                } label: {
-                    Image(systemName: "doc.on.clipboard")
-                        .frame(width: 40, height: 40)
-                }
-
-                Spacer()
+            if voiceMode {
+                voiceInputBar
+            } else {
+                textInputRow
             }
         }
         .padding()
+    }
+
+    private var textInputRow: some View {
+        HStack(spacing: 10) {
+            TextField(LocalizedKey.inputPlaceholder.text, text: $inputText, axis: .vertical)
+                .focused($inputFocused)
+                .lineLimit(1...4)
+                .padding(12)
+                .background(AppPalette.secondaryBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+
+            Button {
+                sendMessage()
+            } label: {
+                Image(systemName: "arrow.up.circle.fill")
+                    .font(.title2)
+                    .frame(width: 40, height: 40)
+            }
+        }
+    }
+
+    private var voiceInputBar: some View {
+        HStack(spacing: 12) {
+            Button {
+                showAttachmentImporter = true
+            } label: {
+                Image(systemName: "camera")
+                    .frame(width: 40, height: 40)
+            }
+
+            Button {
+                switchToTextInput()
+            } label: {
+                Text(LocalizedKey.holdToTalk.text)
+                    .foregroundColor(AppPalette.secondaryText)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            }
+
+            Button {
+                switchToTextInput()
+            } label: {
+                Image(systemName: "square.grid.3x3")
+                    .frame(width: 40, height: 40)
+            }
+
+            Button {
+                showAttachmentImporter = true
+            } label: {
+                Image(systemName: "plus")
+                    .frame(width: 40, height: 40)
+            }
+        }
+        .padding(.horizontal, 8)
+        .background(AppPalette.secondaryBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func switchToTextInput() {
+        voiceMode = false
+        inputFocused = true
     }
 
     private func sendMessage() {
