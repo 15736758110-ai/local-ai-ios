@@ -25,4 +25,5 @@ struct AppPalette {
     static let primaryText = Color(uiColor: .label)
     static let secondaryText = Color(uiColor: .secondaryLabel)
     static let accent = Color.accentColor
+    static let danger = Color(uiColor: .systemRed)
 }

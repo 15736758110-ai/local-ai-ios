@@ -27,4 +27,9 @@ struct JsonStore<T: Codable> {
         }
         try? data.write(to: fileURL)
     }
+
+    // 持久化条目数：供设置页与状态排查查看记录规模；读取失败返回 0。
+    var storedCount: Int {
+        return load().count
+    }
 }
