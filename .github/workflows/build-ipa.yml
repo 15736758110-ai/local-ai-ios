@@ -12,6 +12,9 @@ on:
     branches: [ main, ci-check ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15-intel
@@ -23,6 +26,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Prepare Build Version
+        id: version
+        run: |
+          set -euo pipefail
+          if [ ! -f VERSION ]; then
+            echo "0.0.0" > VERSION
+          fi
+          current=$(tr -d '[:space:]' < VERSION)
+          IFS='.' read -r major minor patch <<< "$current"
+          major=${major:-0}
+          minor=${minor:-0}
+          patch=${patch:-0}
+          next="$major.$minor.$((patch + 1))"
+          echo "$next" > VERSION
+          echo "marketing=$next" >> "$GITHUB_OUTPUT"
+          echo "build=$((patch + 1))" >> "$GITHUB_OUTPUT"
+          echo "version_tag=v$next" >> "$GITHUB_OUTPUT"
 
       - name: Verify Xcode
         run: xcodebuild -version
@@ -55,6 +76,8 @@ jobs:
       - name: Build and Archive
         env:
           COMPILER_INDEX_STORE_ENABLE: 'NO'
+          MARKETING_VERSION: ${{ steps.version.outputs.marketing }}
+          CURRENT_PROJECT_VERSION: ${{ steps.version.outputs.build }}
         run: |
           set -o pipefail
           xcodebuild archive \
@@ -67,9 +90,12 @@ jobs:
             -quiet \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_IDENTITY=""
+            CODE_SIGNING_IDENTITY="" \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION"
 
       - name: Package Unsigned IPA
+        id: package-ipa
         run: |
           set -euo pipefail
           APP_PATH=$(find build/LocalAIApp.xcarchive/Products/Applications -maxdepth 1 -type d -name '*.app' | head -n 1)
@@ -80,13 +106,25 @@ jobs:
           rm -rf build/ipa
           mkdir -p build/ipa/Payload
           cp -R "$APP_PATH" build/ipa/Payload/
+          ipa_name="LocalAIApp-${{ steps.version.outputs.version_tag }}.ipa"
           cd build/ipa
-          zip -qr LocalAIApp.ipa Payload
+          zip -qr "$ipa_name" Payload
+          echo "ipa_name=$ipa_name" >> "$GITHUB_OUTPUT"
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: LocalAIApp.ipa
-          path: build/ipa/LocalAIApp.ipa
+          name: LocalAIApp-${{ steps.version.outputs.version_tag }}
+          path: build/ipa/${{ steps.package-ipa.outputs.ipa_name }}
           archive: false
           retention-days: 7
+
+      - name: Persist Version Bump
+        if: success()
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION
+          git commit -m "chore: bump ${{ steps.version.outputs.version_tag }} [skip ci]"
+          git push

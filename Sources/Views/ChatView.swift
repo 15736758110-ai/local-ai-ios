@@ -57,8 +57,6 @@ struct ChatView: View {
                     })
                     .padding(.horizontal)
                 }
-
-                inputBar
             }
             .background(
                 AppPalette.pageGradient(for: colorScheme)
@@ -105,6 +103,9 @@ struct ChatView: View {
             }
             .sheet(isPresented: $showHistory) {
                 ChatHistoryView(chat: chat, isPresented: $showHistory)
+            }
+            .safeAreaInset(edge: .bottom) {
+                inputBar
             }
         }
     }
