@@ -47,6 +47,10 @@ protocol TemplateManaging: ObservableObject {
 // 拼装时把 {{参数名}} 占位符替换为实际参数；拼装结果可导出到本机工程目录。
 final class TemplateManager: ObservableObject, TemplateManaging {
     @Published var templates: [TemplateInfo] = []
+    @Published var lastGeneratedProjectName: String = ""
+    @Published var lastGeneratedContent: String = ""
+    @Published var lastGeneratedFilePath: String = ""
+    @Published var generatedProjectCount: Int = 0
     private let store = JsonStore<TemplateInfo>(fileName: "installed_templates")
 
     init() {
@@ -197,10 +201,34 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         let destination = projectsFolder.appendingPathComponent(baseName).appendingPathExtension("swift")
         do {
             try content.write(to: destination, atomically: true, encoding: .utf8)
+            lastGeneratedProjectName = sanitized
+            lastGeneratedContent = content
+            lastGeneratedFilePath = destination.path
+            generatedProjectCount += 1
             return destination
         } catch {
             return nil
         }
+    }
+
+    // 是否已有成功生成的工程文件；供代码编辑入口状态判断。
+    var hasGeneratedProject: Bool {
+        return !lastGeneratedFilePath.isEmpty
+    }
+
+    // 最近生成工程名称字符数；供模板生成结果占用估算。
+    var lastGeneratedProjectNameCharacterCount: Int {
+        return lastGeneratedProjectName.count
+    }
+
+    // 最近生成代码字符数；供模板生成结果与编辑页占用估算。
+    var lastGeneratedContentCharacterCount: Int {
+        return lastGeneratedContent.count
+    }
+
+    // 最近生成文件路径字符数；供模板生成结果排查占用估算。
+    var lastGeneratedFilePathCharacterCount: Int {
+        return lastGeneratedFilePath.count
     }
 
     func refreshTemplateList() {
