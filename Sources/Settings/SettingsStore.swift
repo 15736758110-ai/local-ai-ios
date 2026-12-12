@@ -22,9 +22,6 @@ final class SettingsStore: ObservableObject {
     @Published var dailyNewsEnabled: Bool {
         didSet { UserDefaults.standard.set(dailyNewsEnabled, forKey: "dailyNewsEnabled") }
     }
-    @Published var reduceMotion: Bool {
-        didSet { UserDefaults.standard.set(reduceMotion, forKey: "reduceMotion") }
-    }
     @Published var defaultDownloadDirectory: String {
         didSet { UserDefaults.standard.set(defaultDownloadDirectory, forKey: "downloadDirectory") }
     }
@@ -56,7 +53,6 @@ final class SettingsStore: ObservableObject {
         showBrowserPage = UserDefaults.standard.object(forKey: "showBrowserPage") as? Bool ?? true
         useLocation = UserDefaults.standard.object(forKey: "useLocation") as? Bool ?? true
         dailyNewsEnabled = UserDefaults.standard.object(forKey: "dailyNewsEnabled") as? Bool ?? true
-        reduceMotion = UserDefaults.standard.object(forKey: "reduceMotion") as? Bool ?? false
         let savedDirectory = UserDefaults.standard.string(forKey: "downloadDirectory") ?? "Downloads"
         defaultDownloadDirectory = SettingsStore.safeDirectory(savedDirectory)
         notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true

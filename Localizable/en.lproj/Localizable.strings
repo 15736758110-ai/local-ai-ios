@@ -27,7 +27,6 @@
 "status_running" = "Building";
 "use_location" = "Use Location";
 "daily_news" = "Daily News Notification";
-"reduce_motion" = "Reduce Motion";
 "download_directory" = "Download Directory";
 "version_update" = "Check for Updates";
 "theme_light" = "Light";

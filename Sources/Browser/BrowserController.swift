@@ -15,11 +15,19 @@ final class BrowserController: ObservableObject {
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
     @Published var isTranslated: Bool = false
+    @Published var history: [BrowserRecord] = []
+    @Published var bookmarks: [BrowserRecord] = []
+    @Published var browserTheme: BrowserTheme = .system
+    @Published var pageProgress: Double = 0
+
+    private let historyStore = JsonStore<BrowserRecord>(fileName: "browser_history")
+    private let bookmarkStore = JsonStore<BrowserRecord>(fileName: "browser_bookmarks")
 
     var downloadManager: DownloadManager?
     var lastActionSummary: String = ""
     var accelerationEnabled: Bool = true
     private var webView: WKWebView?
+    private var progressObserver: NSKeyValueObservation?
     private var translationMap: [String: String] = [:]
     private var translationRequestID = 0
     private let translationSession: URLSession = {
@@ -28,8 +36,16 @@ final class BrowserController: ObservableObject {
         return URLSession(configuration: configuration)
     }()
 
+    init() {
+        history = historyStore.load()
+        bookmarks = bookmarkStore.load()
+    }
+
     func attach(webView: WKWebView) {
         self.webView = webView
+        progressObserver = webView.observe(\.estimatedProgress, options: [.new]) { observed, _ in
+            self.pageProgress = min(max(observed.estimatedProgress, 0), 1)
+        }
         applyEnabledScripts()
     }
 
@@ -115,12 +131,117 @@ final class BrowserController: ObservableObject {
         webView?.reload()
     }
 
+    func cycleBrowserTheme() {
+        let order: [BrowserTheme] = [.system, .light, .dark]
+        if let index = order.firstIndex(of: browserTheme) {
+            browserTheme = order[(index + 1) % order.count]
+        }
+        applyBrowserTheme()
+    }
+
+    // 浏览器独立主题：页面加载完成后注入覆盖样式；跟随系统时读取 WebView 当前浅色/深色模式。
+    func applyBrowserTheme() {
+        guard let webView = webView else {
+            return
+        }
+        let isDark: Bool
+        switch browserTheme {
+        case .system:
+            isDark = webView.traitCollection.userInterfaceStyle == .dark
+        case .light:
+            isDark = false
+        case .dark:
+            isDark = true
+        }
+        let css = isDark ? BrowserTheme.darkCss : BrowserTheme.lightCss
+        guard let cssJSON = String(data: try! JSONEncoder().encode(css), encoding: .utf8) else {
+            return
+        }
+        let script = """
+        var oldStyle = document.getElementById('browser-theme-style');
+        if (oldStyle) { oldStyle.remove(); }
+        var style = document.createElement('style');
+        style.id = 'browser-theme-style';
+        style.textContent = \(cssJSON);
+        if (document.head) { document.head.appendChild(style); }
+        """
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
     func refreshNavigationFlags() {
         guard let webView = webView else {
             return
         }
         canGoBack = webView.canGoBack
         canGoForward = webView.canGoForward
+    }
+
+    // 页面完成加载后写入浏览历史；同一地址去重，最新记录排在最前。
+    func recordHistory() {
+        guard let url = currentURL else {
+            return
+        }
+        let title = pageTitle.isEmpty ? (url.host ?? url.absoluteString) : pageTitle
+        let record = BrowserRecord(
+            id: UUID(),
+            title: title,
+            urlString: url.absoluteString,
+            createdAt: Date()
+        )
+        history.removeAll { item in
+            return item.urlString == record.urlString
+        }
+        history.insert(record, at: 0)
+        if history.count > 100 {
+            history = Array(history.prefix(100))
+        }
+        historyStore.save(history)
+    }
+
+    var isBookmarked: Bool {
+        guard let url = currentURL?.absoluteString else {
+            return false
+        }
+        return bookmarks.contains { item in
+            return item.urlString == url
+        }
+    }
+
+    func toggleBookmark() {
+        guard let url = currentURL?.absoluteString else {
+            return
+        }
+        if let index = bookmarks.firstIndex(where: { item in item.urlString == url }) {
+            bookmarks.remove(at: index)
+        } else {
+            let title = pageTitle.isEmpty ? (currentURL?.host ?? url) : pageTitle
+            let record = BrowserRecord(
+                id: UUID(),
+                title: title,
+                urlString: url,
+                createdAt: Date()
+            )
+            bookmarks.insert(record, at: 0)
+        }
+        bookmarkStore.save(bookmarks)
+    }
+
+    func removeHistory(id: UUID) {
+        history.removeAll { item in
+            return item.id == id
+        }
+        historyStore.save(history)
+    }
+
+    func removeBookmark(id: UUID) {
+        bookmarks.removeAll { item in
+            return item.id == id
+        }
+        bookmarkStore.save(bookmarks)
+    }
+
+    func openRecord(_ record: BrowserRecord) {
+        navigate(to: record.urlString)
     }
 
     // 新页面加载完成后复位翻译状态；旧页面的译文映射和请求序号不能套用到新 DOM。
@@ -183,6 +304,7 @@ final class BrowserController: ObservableObject {
     func loadURL() {
         translationRequestID += 1
         translationMap.removeAll()
+        pageProgress = 0
         guard let webView = webView, let url = currentURL else { return }
         let request = URLRequest(url: url)
         webView.load(request)
@@ -633,6 +755,37 @@ final class BrowserController: ObservableObject {
         escaped = escaped.replacingOccurrences(of: "\n", with: "\\n")
         return "'\(escaped)'"
     }
+}
+
+// 浏览器独立主题：跟随系统、浅色、深色。
+enum BrowserTheme: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    var id: String {
+        return rawValue
+    }
+
+    static let lightCss = """
+    html, body { background-color: #f7f7f9 !important; color: #111827 !important; }
+    a { color: #0066cc !important; }
+    input, textarea, select { background-color: #ffffff !important; color: #111827 !important; }
+    """
+
+    static let darkCss = """
+    html, body { background-color: #1c1c1e !important; color: #f2f2f7 !important; }
+    a { color: #7db4ff !important; }
+    input, textarea, select { background-color: #2c2c2e !important; color: #f2f2f7 !important; }
+    """
+}
+
+// 浏览历史与书签条目：标题、地址和保存时间。
+struct BrowserRecord: Identifiable, Codable {
+    let id: UUID
+    var title: String
+    var urlString: String
+    var createdAt: Date
 }
 
 // 页面链接条目：标题与目标地址。

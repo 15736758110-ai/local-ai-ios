@@ -38,6 +38,9 @@ struct BrowserView: UIViewRepresentable {
             controller?.currentURL = webView.url
             controller?.pageTitle = webView.title ?? ""
             controller?.refreshNavigationFlags()
+            controller?.recordHistory()
+            controller?.pageProgress = 1
+            controller?.applyBrowserTheme()
             controller?.resetTranslationOnNavigation()
         }
 
@@ -63,7 +66,6 @@ struct BrowserContainerView: View {
     @EnvironmentObject var controller: BrowserController
     @EnvironmentObject var scriptManager: ScriptManager
     @State private var address: String = ""
-    @State private var showLinks: Bool = false
 
     // 地址栏文字字符数；供浏览器地址输入占用估算。
     private var addressCharacterCount: Int {
@@ -78,81 +80,28 @@ struct BrowserContainerView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                VStack(spacing: 8) {
-                    HStack(spacing: 12) {
-                        Button {
-                            controller.goBack()
-                        } label: {
-                            Image(systemName: "chevron.left")
-                                .frame(width: 28, height: 28)
+                HStack(spacing: 8) {
+                    TextField(LocalizedKey.addressBar.text, text: $address)
+                        .textFieldStyle(.plain)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .onSubmit {
+                            controller.navigate(to: address)
                         }
-                        .disabled(!controller.canGoBack)
-
-                        Button {
-                            controller.goForward()
-                        } label: {
-                            Image(systemName: "chevron.right")
-                                .frame(width: 28, height: 28)
-                        }
-                        .disabled(!controller.canGoForward)
-
-                        Button {
-                            controller.reload()
-                        } label: {
-                            Image(systemName: "arrow.clockwise")
-                                .frame(width: 28, height: 28)
-                        }
-
-                        Button {
-                            controller.stopLoading()
-                        } label: {
-                            Image(systemName: "xmark")
-                                .frame(width: 28, height: 28)
-                        }
-
-                        Spacer()
-
-                        Button {
-                            showLinks.toggle()
-                        } label: {
-                            Label("\(controller.extractedLinks.count)", systemImage: "link")
-                                .labelStyle(.titleAndIcon)
-                        }
-                    }
-
-                    HStack(spacing: 8) {
-                        TextField(LocalizedKey.addressBar.text, text: $address)
-                            .textFieldStyle(.plain)
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                            .onSubmit {
-                                controller.navigate(to: address)
-                            }
-
-                        Button {
-                            controller.toggleTranslation()
-                        } label: {
-                            Image(systemName: controller.isTranslated ? "globe.fill" : "globe")
-                                .frame(width: 28, height: 28)
-                                .foregroundColor(controller.isTranslated ? .accentColor : AppPalette.secondaryText)
-                        }
-                        .accessibilityLabel(LocalizedKey.translateToChinese.text)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(AppPalette.secondaryBackground)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(AppPalette.secondaryBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding(8)
 
-                Toggle(LocalizedKey.tabBrowser.text, isOn: $controller.showBrowserPage)
-                    .padding(.horizontal)
+                ProgressView(value: controller.pageProgress)
+                    .progressViewStyle(.linear)
+                    .frame(height: 2)
+                    .padding(.horizontal, 12)
+                    .opacity(controller.pageProgress >= 1 ? 0 : 1)
 
                 BrowserView()
-
-                if showLinks && !controller.extractedLinks.isEmpty {
-                    linkList
-                }
             }
             .background(AppPalette.background)
             .navigationTitle(controller.pageTitle.isEmpty ? LocalizedKey.tabBrowser.text : controller.pageTitle)
@@ -175,21 +124,4 @@ struct BrowserContainerView: View {
         }
     }
 
-    private var linkList: some View {
-        List(controller.extractedLinks) { link in
-            Button {
-                controller.navigate(to: link.href)
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(link.title.isEmpty ? link.href : link.title)
-                        .font(.subheadline)
-                    Text(link.href)
-                        .font(.caption)
-                        .foregroundColor(AppPalette.secondaryText)
-                        .lineLimit(1)
-                }
-            }
-        }
-        .frame(maxHeight: 180)
-    }
 }

@@ -32,7 +32,6 @@ enum LocalizedKey: String {
     case statusDownloading = "status_downloading"
     case useLocation = "use_location"
     case dailyNews = "daily_news"
-    case reduceMotion = "reduce_motion"
     case downloadDirectory = "download_directory"
     case versionUpdate = "version_update"
     case themeLight = "theme_light"
@@ -71,6 +70,12 @@ enum LocalizedKey: String {
     case appearance = "appearance"
     case general = "general"
     case scriptManagement = "script_management"
+    case browserHistory = "browser_history"
+    case browserBookmarks = "browser_bookmarks"
+    case browserScripts = "browser_scripts"
+    case emptyHistory = "empty_history"
+    case emptyBookmarks = "empty_bookmarks"
+    case emptyScripts = "empty_scripts"
     case showBrowserPage = "show_browser_page"
     case browserPageDesc = "browser_page_desc"
     case useLocationDesc = "use_location_desc"
@@ -78,7 +83,6 @@ enum LocalizedKey: String {
     case notificationDesc = "notification_desc"
     case completionSoundDesc = "completion_sound_desc"
     case backgroundRefreshDesc = "background_refresh_desc"
-    case reduceMotionDesc = "reduce_motion_desc"
     case githubAccelerationDesc = "github_acceleration_desc"
     case developerModeDesc = "developer_mode_desc"
     case languageDesc = "language_desc"
@@ -123,7 +127,6 @@ enum LocalizedKey: String {
         "status_running": "构建中",
         "use_location": "使用定位",
         "daily_news": "每日热点通知",
-        "reduce_motion": "减弱动效",
         "download_directory": "下载目录",
         "version_update": "检查版本更新",
         "theme_light": "白天",
@@ -162,6 +165,12 @@ enum LocalizedKey: String {
         "appearance": "外观",
         "general": "通用",
         "script_management": "脚本管理",
+        "browser_history": "浏览历史",
+        "browser_bookmarks": "书签",
+        "browser_scripts": "浏览器脚本",
+        "empty_history": "暂无浏览历史",
+        "empty_bookmarks": "暂无书签",
+        "empty_scripts": "暂无浏览器脚本",
         "show_browser_page": "显示浏览器页面",
         "browser_page_desc": "关闭后只在后台提取网页内容，不再弹出浏览器页面。",
         "use_location_desc": "允许读取当前城市，仅用于定位相关上下文。",
@@ -169,7 +178,6 @@ enum LocalizedKey: String {
         "notification_desc": "控制任务完成和每日摘要的本地通知。",
         "completion_sound_desc": "任务完成时播放提示音。",
         "background_refresh_desc": "后台刷新网页缓存和临时文本状态。",
-        "reduce_motion_desc": "减弱标签栏切换等界面动画。",
         "github_acceleration_desc": "通过备用镜像加速 GitHub 与 raw 文件访问；镜像不可用时可关闭。",
         "developer_mode_desc": "开发者调试入口，目前为预留开关。",
         "language_desc": "切换界面显示语言，设置后保持不变。",
@@ -207,7 +215,6 @@ enum LocalizedKey: String {
         "status_running": "Building",
         "use_location": "Use Location",
         "daily_news": "Daily News Notification",
-        "reduce_motion": "Reduce Motion",
         "download_directory": "Download Directory",
         "version_update": "Check for Updates",
         "theme_light": "Light",
@@ -246,6 +253,12 @@ enum LocalizedKey: String {
         "appearance": "Appearance",
         "general": "General",
         "script_management": "Script Management",
+        "browser_history": "History",
+        "browser_bookmarks": "Bookmarks",
+        "browser_scripts": "Browser Scripts",
+        "empty_history": "No browsing history",
+        "empty_bookmarks": "No bookmarks",
+        "empty_scripts": "No browser scripts",
         "show_browser_page": "Show Browser Page",
         "browser_page_desc": "Extract page content in the background when hidden.",
         "use_location_desc": "Read the current city only for location-related context.",
@@ -253,7 +266,6 @@ enum LocalizedKey: String {
         "notification_desc": "Controls local notifications for completed tasks and daily summaries.",
         "completion_sound_desc": "Play a sound when a task completes.",
         "background_refresh_desc": "Refresh web cache and temporary text state in the background.",
-        "reduce_motion_desc": "Reduce tab switching and other interface animations.",
         "github_acceleration_desc": "Speed up GitHub and raw file access through a mirror; turn it off if the mirror fails.",
         "developer_mode_desc": "Developer debugging entry; this switch is currently reserved.",
         "language_desc": "Switch the interface language; the choice stays saved.",

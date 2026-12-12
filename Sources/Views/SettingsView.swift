@@ -46,22 +46,44 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section(LocalizedKey.language.text) {
-                    Picker(LocalizedKey.language.text, selection: $settings.appLanguage) {
-                        ForEach(AppLanguage.allCases) { language in
-                            Text(language.displayName).tag(language)
+                    ForEach(AppLanguage.allCases) { language in
+                        Button {
+                            settings.appLanguage = language
+                        } label: {
+                            HStack(spacing: 10) {
+                                Text(language.displayName)
+                                    .font(.body)
+                                    .foregroundColor(AppPalette.primaryText)
+                                Spacer()
+                                if settings.appLanguage == language {
+                                    Image(systemName: "checkmark")
+                                        .foregroundColor(.accentColor)
+                                }
+                            }
                         }
+                        .buttonStyle(.plain)
                     }
-                    .pickerStyle(.segmented)
                     descriptionText(.languageDesc)
                 }
 
                 Section(LocalizedKey.appearance.text) {
-                    Picker(LocalizedKey.appearance.text, selection: $settings.theme) {
-                        Text(LocalizedKey.themeLight.text).tag(AppTheme.light)
-                        Text(LocalizedKey.themeDark.text).tag(AppTheme.dark)
-                        Text(LocalizedKey.themeSystem.text).tag(AppTheme.system)
+                    ForEach(AppTheme.allCases) { theme in
+                        Button {
+                            settings.theme = theme
+                        } label: {
+                            HStack(spacing: 10) {
+                                Text(themeDisplayName(theme))
+                                    .font(.body)
+                                    .foregroundColor(AppPalette.primaryText)
+                                Spacer()
+                                if settings.theme == theme {
+                                    Image(systemName: "checkmark")
+                                        .foregroundColor(.accentColor)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .pickerStyle(.segmented)
                     descriptionText(.appearanceDesc)
                 }
 
@@ -77,7 +99,6 @@ struct SettingsView: View {
                     settingRow(title: .notification, description: .notificationDesc, isOn: $settings.notificationEnabled)
                     settingRow(title: .completionSound, description: .completionSoundDesc, isOn: $settings.completionSoundEnabled)
                     settingRow(title: .backgroundRefresh, description: .backgroundRefreshDesc, isOn: $settings.backgroundRefreshEnabled)
-                    settingRow(title: .reduceMotion, description: .reduceMotionDesc, isOn: $settings.reduceMotion)
                 }
 
                 Section(LocalizedKey.scriptManagement.text) {
@@ -167,21 +188,41 @@ struct SettingsView: View {
                     locationManager.requestLocation()
                 }
             }
+            .onChange(of: settings.useLocation) { enabled in
+                if enabled {
+                    locationManager.requestLocation()
+                }
+            }
+            .padding(.bottom, 88)
         }
     }
 
     private func settingRow(title: LocalizedKey, description: LocalizedKey, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(title.text)
-                    .font(.subheadline)
+                    .font(.body)
                 Text(description.text)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundColor(AppPalette.secondaryText)
             }
             Spacer()
             Toggle("", isOn: isOn)
                 .labelsHidden()
+        }
+        .frame(minHeight: 52)
+        .padding(.vertical, 8)
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+    }
+
+    private func themeDisplayName(_ theme: AppTheme) -> String {
+        switch theme {
+        case .light:
+            return LocalizedKey.themeLight.text
+        case .dark:
+            return LocalizedKey.themeDark.text
+        case .system:
+            return LocalizedKey.themeSystem.text
         }
     }
 
