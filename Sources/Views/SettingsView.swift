@@ -17,6 +17,21 @@ struct SettingsView: View {
         return version ?? "1.0"
     }
 
+    // 当前脚本数量；供设置脚本分区状态展示。
+    private var scriptCount: Int {
+        return scriptManager.scripts.count
+    }
+
+    // 构建历史记录数量；供构建状态分区展示。
+    private var buildRecordCount: Int {
+        return buildStatusManager.records.count
+    }
+
+    // 当前定位城市字符数；供定位信息占用估算。
+    private var cityCharacterCount: Int {
+        return locationManager.cityName.count
+    }
+
     var body: some View {
         NavigationStack {
             Form {
