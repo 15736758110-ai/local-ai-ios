@@ -97,6 +97,16 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         return total
     }
 
+    // 本机模板源码总字符数；供模板目录文本占用估算。
+    var totalTemplateSourceCharacterCount: Int {
+        var total = 0
+        for template in templates {
+            let text = (try? String(contentsOfFile: template.localPath, encoding: .utf8)) ?? ""
+            total += text.count
+        }
+        return total
+    }
+
     // 把拼装结果写入本机工程目录，供代码编辑区与后续提交流程读取。
     @discardableResult
     func saveAssembledProject(projectName: String, content: String) -> URL? {
