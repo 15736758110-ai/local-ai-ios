@@ -120,13 +120,12 @@ final class BrowserController: ObservableObject {
         switch action.type {
         case .open, .navigate:
             if let url = action.url {
-                currentURL = URL(string: url)
-                loadURL()
+                navigate(to: url)
             }
         case .extractContent:
             extractPageText(target: action.extractTarget)
         case .clickLink:
-            // 根据链接选择器定位页面元素并触发点击；第一版预留选择器接口。
+            // 根据链接选择器定位页面元素并触发点击；选择器先转义为 JS 字符串字面量。
             if let selector = action.extractTarget {
                 evaluateClick(selector: selector)
             }
@@ -427,14 +426,25 @@ final class BrowserController: ObservableObject {
 
     private func evaluateClick(selector: String) {
         guard let webView = webView else { return }
-        let script = "document.querySelector(\(selector))?.click()"
+        let selectorLiteral = javaScriptString(selector)
+        let script = "document.querySelector(\(selectorLiteral))?.click()"
         webView.evaluateJavaScript(script, completionHandler: nil)
     }
 
     private func evaluateSubmit(selector: String) {
         guard let webView = webView else { return }
-        let script = "document.querySelector(\(selector))?.submit()"
+        let selectorLiteral = javaScriptString(selector)
+        let script = "document.querySelector(\(selectorLiteral))?.submit()"
         webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    // 把选择器转成 JS 字符串字面量；先转义反斜杠，再处理引号和换行，避免选择器破坏页面脚本。
+    private func javaScriptString(_ value: String) -> String {
+        var escaped = value.replacingOccurrences(of: "\\", with: "\\\\")
+        escaped = escaped.replacingOccurrences(of: "'", with: "\\'")
+        escaped = escaped.replacingOccurrences(of: "\"", with: "\\\"")
+        escaped = escaped.replacingOccurrences(of: "\n", with: "\\n")
+        return "'\(escaped)'"
     }
 }
 
