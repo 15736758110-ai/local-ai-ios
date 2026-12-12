@@ -25,6 +25,11 @@ struct FileAttachment: Identifiable, Codable {
     var textCharacterCount: Int {
         return extractedText.count
     }
+
+    // 附件文件名字符数；供附件清单占用与状态排查估算。
+    var fileNameCharacterCount: Int {
+        return fileName.count
+    }
 }
 
 // 文件解析器：读取沙盒内文本类文件，按扩展名识别编码；超大文本截断到上限，避免占用过多内存。
@@ -40,6 +45,11 @@ enum TextFileParser {
     static func canParse(url: URL) -> Bool {
         let ext = url.pathExtension.lowercased()
         return supportedExtensions.contains(ext)
+    }
+
+    // 支持解析的扩展名数量；供附件能力说明与状态排查展示。
+    static var supportedExtensionCount: Int {
+        return supportedExtensions.count
     }
 
     // 附件文本字符数：供编辑页与上下文占用估算；空附件返回 0。
