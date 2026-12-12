@@ -133,6 +133,24 @@ final class ModelManager: ObservableObject, ModelManaging {
         return installedModels.count - enabledModelCount
     }
 
+    // 当前活动模型信息；供模型状态汇总属性复用。
+    private var activeModel: MLModelInfo? {
+        guard let id = activeModelId else {
+            return nil
+        }
+        return installedModels.first(where: { $0.id == id })
+    }
+
+    // 当前活动模型名称字符数；无活动模型返回 0；供模型状态排查估算。
+    var activeModelNameCharacterCount: Int {
+        return activeModel?.nameCharacterCount ?? 0
+    }
+
+    // 已加载模型数量；同一时刻只驻留一个模型，未加载返回 0。
+    var loadedModelCount: Int {
+        return isLoaded ? 1 : 0
+    }
+
     // 本机模型文件总字节数；供模型目录存储占用汇总展示。
     var totalModelByteCount: Int64 {
         var total: Int64 = 0
