@@ -39,10 +39,20 @@ struct MediaAsset: Identifiable, Codable {
         let rest = seconds % 60
         return String(format: "%02d:%02d", minutes, rest)
     }
+
+    // 素材文件名字符数；供媒体清单占用与状态排查估算。
+    var fileNameCharacterCount: Int {
+        return fileName.count
+    }
 }
 
 // 本地媒体目录：合成图片、剪辑成片与临时素材统一归类存放。
 enum MediaDirectories {
+    // 固定媒体文件夹数量；供目录状态展示与存储排查使用。
+    static var mediaFolderCount: Int {
+        return 3
+    }
+
     static var images: URL {
         AppDirectories.folder("Media/Images")
     }
