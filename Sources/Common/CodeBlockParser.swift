@@ -61,4 +61,13 @@ enum CodeBlockParser {
         }
         return total
     }
+
+    // 代码块使用的不同语言数量；供代码卡片分类展示估算。
+    static func distinctLanguageCount(_ blocks: [CodeBlock]) -> Int {
+        var languages: Set<String> = []
+        for block in blocks {
+            languages.insert(block.language)
+        }
+        return languages.count
+    }
 }
