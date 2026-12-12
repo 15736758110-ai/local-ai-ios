@@ -386,7 +386,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         """
     }
 
-    // 把工程名整理为配置文件可使用的目标名；非字母数字字符统一替换为连字符。
+    // 把工程名整理为配置文件可使用的目标名；非字母数字字符统一替换为连字符，数字开头补下划线。
     private func projectTargetName(from projectName: String) -> String {
         let base = projectName.isEmpty ? "LocalApp" : projectName
         var result = ""
@@ -400,14 +400,20 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         if result.isEmpty {
             result = "LocalApp"
         }
+        if let first = result.first, first.isNumber {
+            result = "_" + result
+        }
         return result
     }
 
-    // 校验生成文件相对路径不包含空目录或上级目录跳转。
+    // 校验生成文件相对路径：禁止绝对路径、反斜杠、空目录、当前目录和上级目录跳转。
     private func isSafeRelativePath(_ path: String) -> Bool {
+        if path.hasPrefix("/") || path.contains("\\") {
+            return false
+        }
         let components = path.components(separatedBy: "/")
         for component in components {
-            if component.isEmpty || component == ".." {
+            if component.isEmpty || component == "." || component == ".." {
                 return false
             }
         }
@@ -428,6 +434,9 @@ final class TemplateManager: ObservableObject, TemplateManaging {
             }
             if file.content.isEmpty {
                 issues.append("生成文件内容为空：\(file.relativePath)")
+            }
+            if file.language.isEmpty {
+                issues.append("生成文件语言标识为空：\(file.relativePath)")
             }
             if seen.contains(file.relativePath) {
                 issues.append("生成文件路径重复：\(file.relativePath)")
