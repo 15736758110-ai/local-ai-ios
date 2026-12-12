@@ -10,7 +10,6 @@ struct TemplateInfo: Identifiable, Codable {
     var localPath: String
 }
 
-// 模板管理协议：下载、导入、拼装、列表刷新。
 protocol TemplateManaging: ObservableObject {
     var templates: [TemplateInfo] { get }
     func importTemplate(fileURL: URL)
@@ -51,7 +50,8 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     func saveAssembledProject(projectName: String, content: String) -> URL? {
         let projectsFolder = AppDirectories.projects
         let sanitized = projectName.isEmpty ? "LocalApp" : projectName
-        let destination = projectsFolder.appendingPathComponent(sanitized).appendingPathExtension("swift")
+        let baseName = sanitized.replacingOccurrences(of: " ", with: "-")
+        let destination = projectsFolder.appendingPathComponent(baseName).appendingPathExtension("swift")
         do {
             try content.write(to: destination, atomically: true, encoding: .utf8)
             return destination
@@ -85,7 +85,6 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         store.save(result)
     }
 
-    // 删除本机模板文件并移除列表。
     func removeTemplate(id: String) {
         guard let index = templates.firstIndex(where: { $0.id == id }) else {
             return
