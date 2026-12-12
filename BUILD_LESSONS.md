@@ -509,7 +509,7 @@
 - 导航失败补充 `didFail` 与 `didFailProvisionalNavigation` 回调，页面错误在地址栏下方展示；取消导航的 `NSURLErrorCancelled` 不作为错误提示。
 - 对话输入栏从嵌套在页面内的 `safeAreaInset` 移回主 `VStack` 末尾普通兄弟视图；外层 Dock 已通过根视图 `safeAreaInset` 预留底部安全区，输入栏在 Dock 上方排布。输入按钮补 `contentShape(Rectangle())`，发送按钮在空文本或回复中禁用，避免不可点和重复提交。
 - Actions 运行 `49030409479` 结论为 failure；Build and Archive、IPA 打包和工件上传均已完成，失败只发生在最后的 Persist Version Bump 推送：构建期间 main 出现新提交，版本号提交直接 `git push` 被拒绝。根因不是 Swift 编译、归档或签名问题。
-- 预防规则：下载镜像与网页浏览器会话必须分开；底部常驻控件先确认外层 Dock 是否已预留安全区，再决定使用嵌套 `safeAreaInset` 或普通 VStack 兄弟节点；按钮触控区域要显式给 `contentShape`；版本号自动提交前需先 `git pull --rebase origin main`，避免并发推送导致收尾步骤失败。
+- 预防规则：下载镜像与网页浏览器会话必须分开；底部常驻控件先确认外层 Dock 是否已预留安全区，再决定使用嵌套 `safeAreaInset` 或普通 VStack 兄弟节点；按钮触控区域要显式给 `contentShape`；版本号改动必须先提交成本地提交，再执行 `git pull --rebase origin main`，最后推送，不能在脏工作树上先变基。
 
 ## 2026-12-13 第一百八十七批：PS4 局域网 OpenAI 兼容模型接入
 
@@ -520,3 +520,10 @@
 - Actions 运行 `49031181426`（提交 `ef7d168`，版本 `v0.0.7`）成功；Build and Archive、IPA 打包和工件上传完成，产物 `LocalAIApp-v0.0.7.ipa`。日志仅有既有 WKWebView `javaScriptEnabled` 废弃警告和方向提示，无 Swift 编译错误。
 - 预防规则：新增局域网 HTTP 例外必须保持窄范围；新 UI 文案同步补齐 `LocalizedKey`、中文表和英文表；外部接口凭据不能硬编码进仓库。
 - VM 无 Swift/Xcode，提交前仅完成源码引用、本地化键、plist 与 Swift 5.0 保守写法静态检查；远程接口的真机可达性、模型名称和返回字段仍需手机与 PS4 处于同一 Wi-Fi 后实测。
+
+## 2026-12-13 第一百八十八批：版本号收尾步骤变基顺序修复
+
+- Actions 运行 `49030409479` 的 Build and Archive、IPA 打包与工件上传已完成；失败仅在收尾推送，原因是构建期间 main 出现新提交，未变基的本地版本号提交直接推送被拒绝。
+- Actions 运行 `49032347747` 的 Build and Archive、IPA 打包与工件 `LocalAIApp-v0.0.8.ipa` 已完成；`Persist Version Bump` 退出码 128，根因是工作流先执行 `git pull --rebase origin main`，此时 `Prepare Build Version` 改出的 VERSION 仍是未暂存改动，Git 拒绝在脏工作树上变基。
+- 修复顺序调整为：先 `git add VERSION` 并提交版本号提交，再 `git pull --rebase origin main` 合并远端新提交，最后 `git push`。
+- 预防规则：本地版本号提交必须先成为干净提交；变基只能作用于已提交内容，不能在存在未暂存或未提交改动的工作树上直接执行。
