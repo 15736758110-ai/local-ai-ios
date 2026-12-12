@@ -17,6 +17,11 @@ struct ScriptInfo: Identifiable, Codable {
         self.isEnabled = isEnabled
         self.createdAt = createdAt
     }
+
+    // 脚本名称字符数；供脚本清单占用与状态排查估算。
+    var nameCharacterCount: Int {
+        return name.count
+    }
 }
 
 // 脚本管理协议：导入、启停、删除、列表刷新。
@@ -91,6 +96,15 @@ final class ScriptManager: ObservableObject, ScriptManaging {
     // 已停用脚本数量；供脚本分区角标展示。
     var disabledScriptCount: Int {
         return scripts.count - enabledScriptCount
+    }
+
+    // 全部脚本源码总字符数；供脚本缓存占用估算。
+    var totalSourceCharacterCount: Int {
+        var total = 0
+        for script in scripts {
+            total += script.source.count
+        }
+        return total
     }
 
     func refreshScriptList() {
