@@ -52,6 +52,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     @Published var lastGeneratedFilePath: String = ""
     @Published var lastManifestFilePath: String = ""
     @Published var generatedFiles: [GeneratedProjectFile] = []
+    @Published var generatedValidationIssues: [String] = []
     @Published var generatedProjectCount: Int = 0
     private let store = JsonStore<TemplateInfo>(fileName: "installed_templates")
 
@@ -200,11 +201,12 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         guard !files.isEmpty else {
             return nil
         }
-        for file in files {
-            if !isSafeRelativePath(file.relativePath) {
-                return nil
-            }
+        let issues = validationIssues(for: files)
+        guard issues.isEmpty else {
+            generatedValidationIssues = issues
+            return nil
         }
+        generatedValidationIssues = []
 
         let fileManager = FileManager.default
         let projectsFolder = AppDirectories.projects
@@ -270,6 +272,29 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         return true
     }
 
+    // 汇总生成文件的路径、内容与重复项校验问题；供多文件工程生成前排查。
+    private func validationIssues(for files: [GeneratedProjectFile]) -> [String] {
+        var issues: [String] = []
+        var seen: Set<String> = []
+        for file in files {
+            if file.relativePath.isEmpty {
+                issues.append("生成文件路径为空")
+                continue
+            }
+            if !isSafeRelativePath(file.relativePath) {
+                issues.append("生成文件路径不安全：\(file.relativePath)")
+            }
+            if file.content.isEmpty {
+                issues.append("生成文件内容为空：\(file.relativePath)")
+            }
+            if seen.contains(file.relativePath) {
+                issues.append("生成文件路径重复：\(file.relativePath)")
+            }
+            seen.insert(file.relativePath)
+        }
+        return issues
+    }
+
     // 是否已有成功生成的工程文件；供代码编辑入口状态判断。
     var hasGeneratedProject: Bool {
         return !lastGeneratedFilePath.isEmpty
@@ -314,6 +339,20 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         var total = 0
         for file in generatedFiles {
             total += file.pathCharacterCount
+        }
+        return total
+    }
+
+    // 生成文件校验问题数量；供多文件工程生成前状态展示。
+    var generatedValidationIssueCount: Int {
+        return generatedValidationIssues.count
+    }
+
+    // 生成文件校验问题总字符数；供校验信息规模估算。
+    var totalGeneratedValidationIssueCharacterCount: Int {
+        var total = 0
+        for issue in generatedValidationIssues {
+            total += issue.count
         }
         return total
     }
