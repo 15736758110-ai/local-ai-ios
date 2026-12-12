@@ -43,15 +43,18 @@ final class ModelManager: ObservableObject, ModelManaging {
     }
 
     func loadModel(id: String) {
+        // 加载新模型前先卸载旧模型，避免多个模型同时常驻内存。
         unloadModel()
         guard let info = installedModels.first(where: { $0.id == id }) else {
             return
         }
         activeModelId = info.id
         loadError = nil
+        isLoaded = false
 
         let modelURL = URL(fileURLWithPath: info.localPath)
         BackgroundQueue.run { () -> MLModel? in
+            // 第一版加载 .mlmodelc 编译目录；.mlmodel 源文件需在 Mac 端编译后再放入目录。
             if FileManager.default.fileExists(atPath: modelURL.path) {
                 return try MLModel(contentsOf: modelURL)
             }
@@ -61,8 +64,12 @@ final class ModelManager: ObservableObject, ModelManaging {
             switch result {
             case .success(let model):
                 self.loadedModel = model
-                self.isLoaded = true
+                self.isLoaded = model != nil
+                if model == nil {
+                    self.loadError = "模型文件不存在或目录无效"
+                }
             case .failure(let error):
+                // 真实模型尚未提供时，本地占位状态保持可用；错误信息仅记录在界面上。
                 self.loadError = error.localizedDescription
                 self.isLoaded = false
             }
@@ -119,6 +126,7 @@ final class ModelManager: ObservableObject, ModelManaging {
             let composed = request.composedPrompt()
             let replyText: String
             if let loaded = loadedModel {
+                // 已加载 MLModel 时保留 prediction 调用位置；输入输出接口需按具体模型的特征名称适配。
                 _ = loaded
                 replyText = "模型已加载；当前骨架尚未接通 prediction 输入输出适配。\n\n当前问题：\(request.prompt)\n\n上下文长度：\(composed.count) 字符。"
             } else {
@@ -130,6 +138,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         }
     }
 
+    // 删除本机模型文件并移除列表；若是当前活动模型则先卸载释放内存。
     func removeModel(id: String) {
         guard let index = installedModels.firstIndex(where: { $0.id == id }) else {
             return

@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import AudioToolbox
 
+// 下载任务状态。
 enum DownloadStatus: String, Codable {
     case waiting
     case downloading
@@ -24,6 +25,8 @@ struct DownloadTask: Identifiable, Codable {
     var failureReason: String
 }
 
+// 下载器协议：后台下载、断点续传；任务可暂停 / 继续 / 取消 / 重试；
+// 删除任务时同时删除本机原文件。
 protocol DownloadManaging: ObservableObject {
     var tasks: [DownloadTask] { get }
     func enqueue(sourceURL: String, fileName: String, directory: String)
@@ -34,6 +37,8 @@ protocol DownloadManaging: ObservableObject {
     func removeTaskAndFile(id: UUID)
 }
 
+// 下载器实现：URLSession 后台下载；进度、速度、状态由代理回调更新；
+// 完成后文件保存到本机下载目录，播放完成提示音；删除任务记录时一并删除原文件。
 final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDelegate {
     @Published var tasks: [DownloadTask] = []
 
@@ -115,12 +120,17 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard let record = tasks.first(where: { $0.id == id }) else {
             return
         }
+        guard record.status == .failed || record.status == .cancelled else {
+            return
+        }
         guard let url = URL(string: record.sourceURL) else {
             return
         }
+        resumeDataMap[id] = nil
         startDownload(uuid: id, url: url, resumeData: nil)
     }
 
+    // 打开本机已下载文件；系统无法预览时由调用方走分享或文件清单。
     func localFileURL(id: UUID) -> URL? {
         guard let record = tasks.first(where: { $0.id == id }) else {
             return nil
@@ -135,10 +145,12 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         return url
     }
 
+    // 判断本机文件是否存在；供界面决定能否打开或预览。
     func hasLocalFile(id: UUID) -> Bool {
         return localFileURL(id: id) != nil
     }
 
+    // 失败原因摘要：界面展示给用户定位下载中断原因；无原因时返回空字符串。
     func failureReasonText(id: UUID) -> String {
         guard let record = tasks.first(where: { $0.id == id }) else {
             return ""
@@ -146,6 +158,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         return record.failureReason
     }
 
+    // 删除任务记录并删除本机已下载的原文件。
     func removeTaskAndFile(id: UUID) {
         guard let record = tasks.first(where: { $0.id == id }) else {
             return
@@ -159,6 +172,8 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         persist()
     }
 
+    // MARK: URLSessionDownloadDelegate
+
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         guard let uuid = taskIdentifierMap[downloadTask.taskIdentifier] else {
             return
@@ -166,12 +181,18 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         guard let index = tasks.firstIndex(where: { $0.id == uuid }) else {
             return
         }
-
+        let savedDirectory = tasks[index].savedDirectory
+        let directory: URL
+        if savedDirectory.isEmpty {
+            directory = AppDirectories.downloads
+        } else {
+            directory = AppDirectories.root.appendingPathComponent(savedDirectory)
+        }
         var fileName = tasks[index].fileName
         if fileName.isEmpty {
             fileName = downloadTask.response?.suggestedFilename ?? "downloaded-file"
         }
-        let destination = AppDirectories.downloads.appendingPathComponent(fileName)
+        let destination = directory.appendingPathComponent(fileName)
         AppDirectories.removeFile(at: destination)
         try? FileManager.default.moveItem(at: location, to: destination)
 
@@ -228,7 +249,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         } else {
             downloadTask = session.downloadTask(with: url)
         }
-        taskIdentifierMap[downloadTask.taskIdentifier] = uuid
+        taskIdentifierMap(downloadTask.taskIdentifier, uuid: uuid)
         backgroundTasks[uuid] = downloadTask
         updateStatus(id: uuid, status: .downloading)
         downloadTask.resume()
