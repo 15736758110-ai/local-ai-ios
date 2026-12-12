@@ -254,6 +254,16 @@ final class ChatStore: ObservableObject {
         return pendingPrompt?.optionCount ?? 0
     }
 
+    // 浏览器结构化动作记录数量；供对话上下文判断上一轮自动化结果。
+    var browserActionRecordCount: Int {
+        return browserController?.actionRecordCount ?? 0
+    }
+
+    // 无效浏览器动作记录数量；供对话上下文判断是否缺少链接或页面选择器。
+    var invalidBrowserActionRecordCount: Int {
+        return browserController?.invalidActionRecordCount ?? 0
+    }
+
     // 全部消息正文总字符数；供对话上下文占用估算。
     var totalMessageCharacterCount: Int {
         var total = 0

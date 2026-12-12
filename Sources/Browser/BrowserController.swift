@@ -10,6 +10,7 @@ final class BrowserController: ObservableObject {
     @Published var showBrowserPage: Bool = true   // 浏览器显示开关：关闭时后台提取内容、不弹页面
     @Published var extractedText: String = ""
     @Published var extractedLinks: [PageLink] = []
+    @Published var actionRecords: [BrowserActionRecord] = []
     @Published var scripts: [ScriptInfo] = []
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
@@ -101,12 +102,15 @@ final class BrowserController: ObservableObject {
     func perform(actions: [BrowserAction]) {
         guard !actions.isEmpty else {
             lastActionSummary = ""
+            actionRecords.removeAll()
             return
         }
         var summaries: [String] = []
         for action in actions {
             perform(action: action)
-            summaries.append(actionSummary(action))
+            let record = makeActionRecord(action)
+            actionRecords.append(record)
+            summaries.append(record.summary)
         }
         lastActionSummary = summaries.joined(separator: "；")
     }
@@ -163,7 +167,52 @@ final class BrowserController: ObservableObject {
         if !lastActionSummary.isEmpty {
             parts.append("浏览器动作结果：\(lastActionSummary)")
         }
+        if !actionRecords.isEmpty {
+            let recentRecords = Array(actionRecords.suffix(5))
+            let recordLines = recentRecords.map { record in
+                return "\(record.actionType)：\(record.summary)"
+            }
+            parts.append("浏览器动作记录：\(recordLines.joined(separator: "；"))")
+        }
         return parts.joined(separator: "\n")
+    }
+
+    private func makeActionRecord(_ action: BrowserAction) -> BrowserActionRecord {
+        let isValid = actionIsValid(action)
+        let summary = actionRecordSummary(action, isValid: isValid)
+        return BrowserActionRecord(
+            actionType: action.type.rawValue,
+            url: action.url,
+            extractTarget: action.extractTarget,
+            summary: summary,
+            recordedAt: Date(),
+            isValid: isValid
+        )
+    }
+
+    private func actionIsValid(_ action: BrowserAction) -> Bool {
+        switch action.type {
+        case .open, .navigate, .downloadFile:
+            return !(action.url ?? "").isEmpty
+        case .clickLink, .submitForm:
+            return !(action.extractTarget ?? "").isEmpty
+        case .extractContent, .finish:
+            return true
+        }
+    }
+
+    private func actionRecordSummary(_ action: BrowserAction, isValid: Bool) -> String {
+        if !isValid {
+            switch action.type {
+            case .open, .navigate, .downloadFile:
+                return "动作缺少目标链接，未生成有效浏览器记录"
+            case .clickLink, .submitForm:
+                return "动作缺少页面选择器，未生成有效浏览器记录"
+            case .extractContent, .finish:
+                return actionSummary(action)
+            }
+        }
+        return actionSummary(action)
     }
 
     private func actionSummary(_ action: BrowserAction) -> String {
@@ -277,6 +326,54 @@ final class BrowserController: ObservableObject {
         return lastActionSummary.count
     }
 
+    // 结构化浏览器动作记录数量；供浏览器自动化状态与上下文占用估算。
+    var actionRecordCount: Int {
+        return actionRecords.count
+    }
+
+    // 有效浏览器动作记录数量；目标链接或选择器缺失时不计为有效记录。
+    var validActionRecordCount: Int {
+        var count = 0
+        for record in actionRecords {
+            if record.isValid {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    // 无效浏览器动作记录数量；供模型判断上一轮浏览器指令是否缺少必要参数。
+    var invalidActionRecordCount: Int {
+        return actionRecords.count - validActionRecordCount
+    }
+
+    // 全部动作记录目标链接总字符数；供浏览器上下文占用估算。
+    var totalRecordURLCharacterCount: Int {
+        var total = 0
+        for record in actionRecords {
+            total += record.urlCharacterCount
+        }
+        return total
+    }
+
+    // 全部动作记录选择器总字符数；供浏览器上下文占用估算。
+    var totalRecordTargetCharacterCount: Int {
+        var total = 0
+        for record in actionRecords {
+            total += record.extractTargetCharacterCount
+        }
+        return total
+    }
+
+    // 全部动作记录摘要总字符数；供浏览器上下文占用估算。
+    var totalRecordSummaryCharacterCount: Int {
+        var total = 0
+        for record in actionRecords {
+            total += record.summaryCharacterCount
+        }
+        return total
+    }
+
     // 已提取链接标题总字符数；供浏览器链接清单上下文占用估算。
     var totalLinkTitleCharacterCount: Int {
         var total = 0
@@ -355,5 +452,49 @@ struct PageLink: Identifiable {
     // 链接地址字符数；供链接清单占用与上下文估算。
     var hrefCharacterCount: Int {
         return href.count
+    }
+}
+
+// 浏览器动作执行记录：保存动作类型、目标参数、有效性和摘要，供下一轮模型结构化回喂。
+struct BrowserActionRecord: Identifiable {
+    let id: UUID
+    var actionType: String
+    var url: String?
+    var extractTarget: String?
+    var summary: String
+    var recordedAt: Date
+    var isValid: Bool
+
+    init(
+        id: UUID = UUID(),
+        actionType: String,
+        url: String?,
+        extractTarget: String?,
+        summary: String,
+        recordedAt: Date,
+        isValid: Bool
+    ) {
+        self.id = id
+        self.actionType = actionType
+        self.url = url
+        self.extractTarget = extractTarget
+        self.summary = summary
+        self.recordedAt = recordedAt
+        self.isValid = isValid
+    }
+
+    // 动作记录链接字符数；无链接返回 0。
+    var urlCharacterCount: Int {
+        return url?.count ?? 0
+    }
+
+    // 动作记录选择器字符数；无选择器返回 0。
+    var extractTargetCharacterCount: Int {
+        return extractTarget?.count ?? 0
+    }
+
+    // 动作记录摘要字符数；供浏览器上下文占用估算。
+    var summaryCharacterCount: Int {
+        return summary.count
     }
 }
