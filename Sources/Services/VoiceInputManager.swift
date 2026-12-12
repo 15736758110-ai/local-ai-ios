@@ -3,7 +3,7 @@ import Combine
 import Foundation
 import Speech
 
-// 按住说话：录音先在 iPhone 本机转为文字，再填入现有文本输入框；远程模型链路仍发送文字。
+// 按住说话：先在 iPhone 本机把语音转成文字；本地 LLM 与远程聊天接口都只接收这段文字。
 final class VoiceInputManager: ObservableObject {
     @Published var transcript: String = ""
     @Published var isRecording: Bool = false
