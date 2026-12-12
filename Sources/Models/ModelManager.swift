@@ -334,6 +334,15 @@ final class ModelManager: ObservableObject, ModelManaging {
         }
     }
 
+    // 流式回复预留入口：真实模型接入后，onFragment 按模型输出片段回调；当前骨架先走完整回复。
+    func replyStream(
+        for request: ModelRequest,
+        onFragment: @escaping (String) -> Void,
+        completion: @escaping (Result<ModelReply, Error>) -> Void
+    ) {
+        reply(for: request, completion: completion)
+    }
+
     // 删除本机模型文件并移除列表；若是当前活动模型则先卸载释放内存。
     func removeModel(id: String) {
         guard let index = installedModels.firstIndex(where: { $0.id == id }) else {

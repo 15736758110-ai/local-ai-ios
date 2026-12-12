@@ -294,6 +294,14 @@ final class ChatStore: ObservableObject {
         return lastStreamingFragment.count
     }
 
+    // 当前最后一条助手消息缓冲字符数；供流式回答进度与上下文占用估算。
+    var streamingBufferCharacterCount: Int {
+        guard let message = messages.last(where: { $0.role == .assistant }) else {
+            return 0
+        }
+        return message.contentCharacterCount
+    }
+
     // 全部消息正文总字符数；供对话上下文占用估算。
     var totalMessageCharacterCount: Int {
         var total = 0
