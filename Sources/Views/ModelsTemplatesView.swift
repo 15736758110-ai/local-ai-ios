@@ -121,7 +121,7 @@ struct ModelsTemplatesView: View {
                     Button {
                         mediaAssets = scanMediaAssets()
                     } label: {
-                        Label(LocalizedKey.media.text, systemImage: "photo.stack")
+                        Label("\(LocalizedKey.media.text) · \(mediaAssets.count)", systemImage: "photo.stack")
                     }
                     ForEach(mediaAssets) { asset in
                         VStack(alignment: .leading, spacing: 2) {
@@ -137,7 +137,7 @@ struct ModelsTemplatesView: View {
                     Button {
                         fileCatalog = FileCatalogScanner.scan()
                     } label: {
-                        Label(LocalizedKey.fileCatalog.text, systemImage: "folder")
+                        Label("\(LocalizedKey.fileCatalog.text) · \(fileCatalog.count)", systemImage: "folder")
                     }
                     ForEach(fileCatalog) { entry in
                         VStack(alignment: .leading, spacing: 2) {
@@ -224,6 +224,7 @@ struct ModelsTemplatesView: View {
             case .completed:
                 if let url = downloadManager.localFileURL(id: task.id) {
                     Button(LocalizedKey.open.text) {
+                        // 本机文件预览入口由系统分享面板承接；系统无法预览时仍可分享文件地址。
                         UIPasteboard.general.url = url
                     }
                     ShareLink(item: url) {
