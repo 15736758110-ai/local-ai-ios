@@ -50,6 +50,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     @Published var lastGeneratedProjectName: String = ""
     @Published var lastGeneratedContent: String = ""
     @Published var lastGeneratedFilePath: String = ""
+    @Published var lastManifestFilePath: String = ""
     @Published var generatedFiles: [GeneratedProjectFile] = []
     @Published var generatedProjectCount: Int = 0
     private let store = JsonStore<TemplateInfo>(fileName: "installed_templates")
@@ -232,6 +233,14 @@ final class TemplateManager: ObservableObject, TemplateManaging {
             lastGeneratedProjectName = sanitized
             lastGeneratedContent = joinedContent
             lastGeneratedFilePath = firstFilePath
+            let manifest = GeneratedProjectManifest(projectName: sanitized, files: files)
+            let manifestURL = projectFolder.appendingPathComponent("manifest.json")
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .prettyPrinted
+            if let manifestData = try? encoder.encode(manifest) {
+                try? manifestData.write(to: manifestURL, atomically: true, encoding: .utf8)
+                lastManifestFilePath = manifestURL.path
+            }
             generatedProjectCount += 1
             return projectFolder
         } catch {
@@ -279,6 +288,11 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     // 最近生成文件路径字符数；供模板生成结果排查占用估算。
     var lastGeneratedFilePathCharacterCount: Int {
         return lastGeneratedFilePath.count
+    }
+
+    // 最近生成清单文件路径字符数；供工程清单排查占用估算。
+    var lastManifestFilePathCharacterCount: Int {
+        return lastManifestFilePath.count
     }
 
     // 本次生成的工程文件数量；供多文件工程清单角标展示。
