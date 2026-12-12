@@ -203,7 +203,8 @@ final class TemplateManager: ObservableObject, TemplateManaging {
         guard !files.isEmpty else {
             return nil
         }
-        let issues = validationIssues(for: files)
+        let projectFiles = defaultProjectFiles(files: files)
+        let issues = validationIssues(for: projectFiles)
         guard issues.isEmpty else {
             generatedValidationIssues = issues
             return nil
@@ -220,7 +221,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
             try fileManager.createDirectory(at: projectFolder, withIntermediateDirectories: true)
             var firstFilePath = ""
             var joinedContent = ""
-            for file in files {
+            for file in projectFiles {
                 let destination = projectFolder.appendingPathComponent(file.relativePath)
                 let parentFolder = destination.deletingLastPathComponent()
                 try fileManager.createDirectory(at: parentFolder, withIntermediateDirectories: true)
@@ -239,18 +240,18 @@ final class TemplateManager: ObservableObject, TemplateManaging {
                 content: configContent,
                 language: "yaml"
             )
-            var projectFiles = files
-            projectFiles.append(configFile)
+            var savedFiles = projectFiles
+            savedFiles.append(configFile)
             let configURL = projectFolder.appendingPathComponent("project.yml")
             try configContent.write(to: configURL, atomically: true, encoding: .utf8)
 
-            generatedFiles = projectFiles
+            generatedFiles = savedFiles
             lastGeneratedProjectName = sanitized
             lastGeneratedContent = joinedContent
             lastGeneratedFilePath = firstFilePath
             lastProjectConfigContent = configContent
             lastProjectConfigFilePath = configURL.path
-            let manifest = GeneratedProjectManifest(projectName: sanitized, files: projectFiles)
+            let manifest = GeneratedProjectManifest(projectName: sanitized, files: savedFiles)
             let manifestURL = projectFolder.appendingPathComponent("manifest.json")
             let encoder = JSONEncoder()
             encoder.outputFormatting = .prettyPrinted
@@ -274,6 +275,57 @@ final class TemplateManager: ObservableObject, TemplateManaging {
             language: "swift"
         )
         return saveAssembledProject(projectName: projectName, files: [file])
+    }
+
+    // 模板未提供首页或 App 入口时，补入最小 SwiftUI 骨架文件，避免生成工程缺少入口。
+    private func defaultProjectFiles(files: [GeneratedProjectFile]) -> [GeneratedProjectFile] {
+        var result = files
+        if !result.contains(where: { $0.relativePath == "ContentView.swift" }) {
+            result.append(
+                GeneratedProjectFile(
+                    relativePath: "ContentView.swift",
+                    content: defaultContentViewSource(),
+                    language: "swift"
+                )
+            )
+        }
+        if !result.contains(where: { $0.relativePath.hasSuffix("App.swift") }) {
+            result.append(
+                GeneratedProjectFile(
+                    relativePath: "App/LocalGeneratedApp.swift",
+                    content: defaultAppEntrySource(),
+                    language: "swift"
+                )
+            )
+        }
+        return result
+    }
+
+    private func defaultContentViewSource() -> String {
+        return """
+        import SwiftUI
+
+        struct ContentView: View {
+            var body: some View {
+                Text("本地生成工程")
+            }
+        }
+        """
+    }
+
+    private func defaultAppEntrySource() -> String {
+        return """
+        import SwiftUI
+
+        @main
+        struct LocalGeneratedApp: App {
+            var body: some Scene {
+                WindowGroup {
+                    ContentView()
+                }
+            }
+        }
+        """
     }
 
     // 生成子工程的 XcodeGen 配置骨架；入口文件、资源引用和完整工程文件仍需后续补齐。

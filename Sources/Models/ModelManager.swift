@@ -88,7 +88,9 @@ final class ModelManager: ObservableObject, ModelManaging {
             case .success(let model):
                 self.loadedModel = model
                 self.isLoaded = model != nil
-                if model == nil {
+                if let loaded = model {
+                    self.registerDescriptionBindings(model: loaded)
+                } else {
                     self.loadError = "模型文件不存在或目录无效"
                 }
             case .failure(let error):
@@ -266,15 +268,56 @@ final class ModelManager: ObservableObject, ModelManaging {
         return outputFeatureBindings.count - mappedOutputBindingCount
     }
 
-    // 模型是否具备 prediction 预留条件：已加载模型，且输入输出特征均已登记并映射。
+    // 模型是否具备 prediction 条件：已加载模型，且至少有一个可用文本输入和标量文本输出。
     var predictionReady: Bool {
         guard isLoaded else {
             return false
         }
-        guard !inputFeatureBindings.isEmpty, !outputFeatureBindings.isEmpty else {
-            return false
+        return mappedInputBindingCount > 0 && mappedOutputBindingCount > 0
+    }
+
+    // 读取模型描述并自动登记特征；字符串输入、字符串/整数/浮点标量输出先标记为可用映射。
+    private func registerDescriptionBindings(model: MLModel) {
+        inputFeatureBindings = []
+        outputFeatureBindings = []
+        let description = model.modelDescription
+        for (featureName, featureDescription) in description.inputDescriptionsByName {
+            let featureType = featureTypeLabel(featureDescription.type)
+            let isMapped = featureDescription.type == .string
+            let note = isMapped ? "模型描述自动登记的文本输入" : "该输入类型需结合具体模型适配"
+            setInputBinding(featureName: featureName, featureType: featureType, isMapped: isMapped, note: note)
         }
-        return unmappedInputBindingCount == 0 && unmappedOutputBindingCount == 0
+        for (featureName, featureDescription) in description.outputDescriptionsByName {
+            let featureType = featureTypeLabel(featureDescription.type)
+            let mappedTypes: [MLFeatureType] = [.string, .int64, .double]
+            let isMapped = mappedTypes.contains(featureDescription.type)
+            let note = isMapped ? "模型描述自动登记的标量文本输出" : "该输出类型需结合具体模型适配"
+            setOutputBinding(featureName: featureName, featureType: featureType, isMapped: isMapped, note: note)
+        }
+    }
+
+    // Core ML 特征类型转成本机可读标签；未知类型归入 other，避免依赖新增枚举值。
+    private func featureTypeLabel(_ featureType: MLFeatureType) -> String {
+        switch featureType {
+        case .string:
+            return "string"
+        case .int64:
+            return "int64"
+        case .double:
+            return "double"
+        case .bool:
+            return "bool"
+        case .multiArray:
+            return "multiArray"
+        case .dictionary:
+            return "dictionary"
+        case .image:
+            return "image"
+        case .sequence:
+            return "sequence"
+        @unknown default:
+            return "other"
+        }
     }
 
     // 全部输入特征名称总字符数；供模型适配上下文占用估算。
@@ -431,10 +474,62 @@ final class ModelManager: ObservableObject, ModelManaging {
         }
     }
 
-    // 把模型输出文本解析为结构化回复；真实 prediction 接入后在此解析输出特征中的文字、代码块和浏览器动作。
+    // 把模型输出文本解析为结构化回复；拆分正文、代码块，并从 JSON 动作块恢复浏览器指令。
     private func makeReply(from outputText: String) -> ModelReply {
         let result = CodeBlockParser.parse(outputText)
-        return ModelReply(text: result.plainText, codeBlocks: result.blocks, browserActions: [])
+        let actions = parseBrowserActions(plainText: result.plainText, blocks: result.blocks)
+        return ModelReply(text: result.plainText, codeBlocks: result.blocks, browserActions: actions)
+    }
+
+    // 解析模型输出中的 JSON 浏览器动作；字段缺失或类型不合法时跳过，不让动作解析影响正文展示。
+    private func parseBrowserActions(plainText: String, blocks: [CodeBlock]) -> [BrowserAction] {
+        var candidates: [String] = []
+        for block in blocks {
+            let language = block.language.lowercased()
+            let title = block.title.lowercased()
+            if language == "json" || title == "json" {
+                candidates.append(block.code)
+            }
+        }
+        if candidates.isEmpty {
+            candidates.append(plainText)
+        }
+
+        var actions: [BrowserAction] = []
+        for candidate in candidates {
+            guard let data = candidate.data(using: .utf8) else {
+                continue
+            }
+            guard let decoded = try? JSONDecoder().decode([ActionJSON].self, from: data) else {
+                continue
+            }
+            for item in decoded {
+                guard let rawType = item.type else {
+                    continue
+                }
+                guard let actionType = BrowserAction.ActionType(rawValue: rawType) else {
+                    continue
+                }
+                let target = item.target ?? item.selector
+                let action = BrowserAction(
+                    type: actionType,
+                    url: item.url,
+                    extractTarget: target,
+                    shouldDownload: item.shouldDownload ?? false
+                )
+                actions.append(action)
+            }
+        }
+        return actions
+    }
+
+    // 浏览器动作 JSON 的轻量解码结构；不要求模型提供 id，动作 ID 由浏览器侧生成。
+    private struct ActionJSON: Codable {
+        let type: String?
+        let url: String?
+        let target: String?
+        let selector: String?
+        let shouldDownload: Bool?
     }
 
     // 流式回复入口：完整回复生成后，按行拆成片段交给界面追加，再回传结构化结果。
