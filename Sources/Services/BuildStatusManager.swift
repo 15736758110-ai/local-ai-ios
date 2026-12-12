@@ -31,6 +31,22 @@ final class BuildStatusManager: ObservableObject {
         return records.first
     }
 
+    // 构建历史记录数量；供构建分区角标展示。
+    var recordCount: Int {
+        return records.count
+    }
+
+    // 已完成构建记录数量；供构建分区角标展示。
+    var finishedRecordCount: Int {
+        var count = 0
+        for record in records {
+            if record.isFinished {
+                count += 1
+            }
+        }
+        return count
+    }
+
     private func persist() {
         store.save(records)
     }
