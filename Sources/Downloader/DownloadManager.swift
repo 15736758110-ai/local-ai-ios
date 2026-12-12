@@ -33,6 +33,11 @@ struct DownloadTask: Identifiable, Codable {
     var sourceURLCharacterCount: Int {
         return sourceURL.count
     }
+
+    // 保存目录字符数；供下载任务元信息占用估算。
+    var savedDirectoryCharacterCount: Int {
+        return savedDirectory.count
+    }
 }
 
 // 下载器协议：后台下载、断点续传；任务可暂停 / 继续 / 取消 / 重试；
