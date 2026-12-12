@@ -180,6 +180,15 @@ final class ChatStore: ObservableObject {
         return total
     }
 
+    // 当前附件解析文本总字符数；供对话上下文占用估算。
+    var totalAttachmentTextCharacterCount: Int {
+        var total = 0
+        for attachment in attachments {
+            total += attachment.textCharacterCount
+        }
+        return total
+    }
+
     // 思考步骤数量；供思考进度状态展示。
     var thinkingStepCount: Int {
         return thinkingSteps.count
