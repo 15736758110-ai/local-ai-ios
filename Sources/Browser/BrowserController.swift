@@ -14,6 +14,7 @@ final class BrowserController: ObservableObject {
     @Published var isTranslated: Bool = false
 
     var downloadManager: DownloadManager?
+    var lastActionSummary: String = ""
     private var webView: WKWebView?
 
     func attach(webView: WKWebView) {
@@ -68,9 +69,16 @@ final class BrowserController: ObservableObject {
     }
 
     func perform(actions: [BrowserAction]) {
+        guard !actions.isEmpty else {
+            lastActionSummary = ""
+            return
+        }
+        var summaries: [String] = []
         for action in actions {
             perform(action: action)
+            summaries.append(actionSummary(action))
         }
+        lastActionSummary = summaries.joined(separator: "；")
     }
 
     func perform(action: BrowserAction) {
@@ -114,7 +122,27 @@ final class BrowserController: ObservableObject {
             let summary = String(extractedText.prefix(maxLength))
             parts.append("正文摘要：\(summary)")
         }
+        if !lastActionSummary.isEmpty {
+            parts.append("浏览器动作结果：\(lastActionSummary)")
+        }
         return parts.joined(separator: "\n")
+    }
+
+    private func actionSummary(_ action: BrowserAction) -> String {
+        switch action.type {
+        case .open, .navigate:
+            guard let url = action.url else { return "打开页面" }
+            return "已导航到 \(url)"
+        case .extractContent:
+            return "已提取页面正文"
+        case .clickLink:
+            return "已触发页面元素点击"
+        case .downloadFile:
+            guard let url = action.url else { return "已加入下载任务" }
+            return "已加入下载：\(url)"
+        case .finish:
+            return "浏览器流程结束"
+        }
     }
 
     private func extractPageText(target: String?) {

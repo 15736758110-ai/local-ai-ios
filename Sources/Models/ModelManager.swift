@@ -110,7 +110,8 @@ final class ModelManager: ObservableObject, ModelManaging {
 
     func reply(for request: ModelRequest, completion: @escaping (Result<ModelReply, Error>) -> Void) {
         BackgroundQueue.run { () -> ModelReply in
-            let replyText = "已收到本轮问题：\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。"
+            let composed = request.composedPrompt()
+            let replyText = "已收到本轮问题：\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。\n\n组装后的上下文长度：\(composed.count) 字符。"
             return ModelReply(text: replyText, codeBlocks: [], browserActions: [])
         } completion: { completedResult in
             completion(completedResult)

@@ -54,7 +54,7 @@ final class ChatStore: ObservableObject {
             switch result {
             case .success(let reply):
                 self.finishThinking()
-                self.setAssistantReply(reply.text)
+                self.setAssistantReply(reply)
                 self.browserController?.perform(actions: reply.browserActions)
             case .failure:
                 self.finishThinking()
@@ -71,14 +71,18 @@ final class ChatStore: ObservableObject {
         return pending
     }
 
-    func setAssistantReply(_ text: String) {
+    func setAssistantReply(_ reply: ModelReply) {
         guard let index = messages.lastIndex(where: { $0.role == .assistant }) else {
             return
         }
-        let result = CodeBlockParser.parse(text)
+        let result = CodeBlockParser.parse(reply.text)
         messages[index].content = result.plainText
-        messages[index].codeBlocks = result.blocks
+        messages[index].codeBlocks = reply.codeBlocks.isEmpty ? result.blocks : reply.codeBlocks
         persistMessages()
+    }
+
+    func setAssistantReply(_ text: String) {
+        setAssistantReply(ModelReply(text: text))
     }
 
     func appendToLastAssistant(_ fragment: String) {
