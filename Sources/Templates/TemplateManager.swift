@@ -28,6 +28,11 @@ struct TemplateInfo: Identifiable, Codable {
     var localPathCharacterCount: Int {
         return localPath.count
     }
+
+    // 模板分类字符数；供模板清单元信息占用估算。
+    var categoryCharacterCount: Int {
+        return category.count
+    }
 }
 
 // 模板管理协议：下载、导入、拼装、列表刷新。
@@ -72,7 +77,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
             return []
         }
         let text = (try? String(contentsOfFile: template.localPath, encoding: .utf8)) ?? ""
-        let pattern = "\\{\\{([^}]+)\\}\\}"
+        let pattern = "\\\\{\\\\{([^}]+)\\\\}\\\\}"
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return []
         }
