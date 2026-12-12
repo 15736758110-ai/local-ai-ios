@@ -388,8 +388,11 @@ final class ModelManager: ObservableObject, ModelManaging {
             guard let featureValue = provider.featureValue(for: binding.featureName) else {
                 continue
             }
-            if featureValue.type == .string, let text = featureValue.stringValue, !text.isEmpty {
-                parts.append(text)
+            if featureValue.type == .string {
+                let text = featureValue.stringValue
+                if !text.isEmpty {
+                    parts.append(text)
+                }
             }
         }
         return parts.joined(separator: "\n")

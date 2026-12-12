@@ -51,6 +51,8 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     @Published var lastGeneratedContent: String = ""
     @Published var lastGeneratedFilePath: String = ""
     @Published var lastManifestFilePath: String = ""
+    @Published var lastProjectConfigFilePath: String = ""
+    @Published var lastProjectConfigContent: String = ""
     @Published var generatedFiles: [GeneratedProjectFile] = []
     @Published var generatedValidationIssues: [String] = []
     @Published var generatedProjectCount: Int = 0
@@ -231,11 +233,24 @@ final class TemplateManager: ObservableObject, TemplateManaging {
                 }
                 joinedContent += file.content
             }
-            generatedFiles = files
+            let configContent = projectConfigurationContent(projectName: sanitized)
+            let configFile = GeneratedProjectFile(
+                relativePath: "project.yml",
+                content: configContent,
+                language: "yaml"
+            )
+            var projectFiles = files
+            projectFiles.append(configFile)
+            let configURL = projectFolder.appendingPathComponent("project.yml")
+            try configContent.write(to: configURL, atomically: true, encoding: .utf8)
+
+            generatedFiles = projectFiles
             lastGeneratedProjectName = sanitized
             lastGeneratedContent = joinedContent
             lastGeneratedFilePath = firstFilePath
-            let manifest = GeneratedProjectManifest(projectName: sanitized, files: files)
+            lastProjectConfigContent = configContent
+            lastProjectConfigFilePath = configURL.path
+            let manifest = GeneratedProjectManifest(projectName: sanitized, files: projectFiles)
             let manifestURL = projectFolder.appendingPathComponent("manifest.json")
             let encoder = JSONEncoder()
             encoder.outputFormatting = .prettyPrinted
@@ -259,6 +274,47 @@ final class TemplateManager: ObservableObject, TemplateManaging {
             language: "swift"
         )
         return saveAssembledProject(projectName: projectName, files: [file])
+    }
+
+    // 生成子工程的 XcodeGen 配置骨架；入口文件、资源引用和完整工程文件仍需后续补齐。
+    private func projectConfigurationContent(projectName: String) -> String {
+        let targetName = projectTargetName(from: projectName)
+        let bundleIdentifier = "com.localaiapp." + targetName.lowercased()
+        return """
+        name: "\(targetName)"
+        options:
+          bundleIdPrefix: com.localaiapp
+          deploymentTarget:
+            iOS: "16.0"
+        targets:
+          \(targetName):
+            type: application
+            platform: iOS
+            bundleId: \(bundleIdentifier)
+            sources:
+              - .
+            settings:
+              base:
+                SWIFT_VERSION: "5.0"
+                CODE_SIGNING_ALLOWED: "NO"
+        """
+    }
+
+    // 把工程名整理为配置文件可使用的目标名；非字母数字字符统一替换为连字符。
+    private func projectTargetName(from projectName: String) -> String {
+        let base = projectName.isEmpty ? "LocalApp" : projectName
+        var result = ""
+        for character in base {
+            if character.isLetter || character.isNumber {
+                result.append(character)
+            } else {
+                result.append("-")
+            }
+        }
+        if result.isEmpty {
+            result = "LocalApp"
+        }
+        return result
     }
 
     // 校验生成文件相对路径不包含空目录或上级目录跳转。
@@ -318,6 +374,16 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     // 最近生成清单文件路径字符数；供工程清单排查占用估算。
     var lastManifestFilePathCharacterCount: Int {
         return lastManifestFilePath.count
+    }
+
+    // 最近生成工程配置文件路径字符数；供子工程配置排查占用估算。
+    var lastProjectConfigPathCharacterCount: Int {
+        return lastProjectConfigFilePath.count
+    }
+
+    // 最近生成工程配置内容字符数；供子工程配置规模估算。
+    var lastProjectConfigContentCharacterCount: Int {
+        return lastProjectConfigContent.count
     }
 
     // 本次生成的工程文件数量；供多文件工程清单角标展示。
