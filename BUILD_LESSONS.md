@@ -283,4 +283,13 @@
 - 设置页首项改为“语言”，其次为“外观”“通用”“脚本管理”；新增语言、外观、通用、脚本管理、显示浏览器页面文案键。
 - 初始化阶段不得直接读取 `self.appLanguage`；先用局部常量保存所选语言，再赋值发布属性和静态语言字典，避免“存储属性未初始化前访问 self”编译错误。
 - 本地检查：69 个本地化键在枚举、中英文字典和字符串表之间一致；39 个 Swift 文件括号平衡、类型无重复、未发现 Swift 5.7 简写。
-- 仍未完成本地编译验证：VM 无 Swift/Xcode 工具链；真实编译结果以下一次 macOS Actions 为准。
+- Actions 运行 `49006535603` 继续失败，根因为 `SettingsStore.init` 在全部存储属性初始化前读取 `self.appLanguage`；修复为先使用局部常量 `selectedLanguage`，再赋值发布属性和静态语言字典。
+- 本轮复核：工作流 `macos-15-intel`、XcodeGen 官方二进制、无签名归档、`SWIFT_VERSION=5.0`、Bundle ID 与成功基线一致；两次失败均为源码枚举成员和初始化顺序问题，不是流水线参数漂移。
+
+## 2026-12-13 第一百四十一批：初始化顺序修复与 Core ML 枚举补全，云端出包成功
+
+- Actions 运行 `49006819342`（提交 `1d8e922`）全步骤成功，产物 `LocalAIApp-IPA` 压缩包 281,131 字节，解包后 IPA 281,557 字节。
+- 已校验产物：Bundle ID 为 `com.localaiapp.LocalAIApp`，最低 iOS 16.0，可执行文件为 ARM64 Mach-O；归档与未签名 IPA 打包、上传步骤均成功。
+- 本次编译错误闭环：`MLFeatureType` 删除不存在的 `.bool`，补全 `.state`、`.invalid`；`SettingsStore.init` 改为局部语言常量，避免初始化阶段访问未完成初始化的 `self`。
+- 预防规则：新增 Core ML 分支前先对照 Apple 当前 SDK 枚举文档；类初始化器内赋值发布属性时，先落局部值，再写属性和静态状态，不通过 `self.属性` 回读。
+- 仍未在本机完成 Xcode 编译验证：VM 无 Swift/Xcode 工具链；后续改动仍以 macOS Actions 的 Build and Archive 日志为准。
