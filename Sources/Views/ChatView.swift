@@ -69,7 +69,7 @@ struct ChatView: View {
                             MessageBubble(message: message)
                         }
                     }
-                    .padding()
+                    .padding(.bottom, 100)
                 }
 
                 if !chat.attachments.isEmpty {
@@ -78,13 +78,11 @@ struct ChatView: View {
                     })
                     .padding(.horizontal)
                 }
+
+                inputBar
+                modelStatusRow
             }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    modelStatusRow
-                    inputBar
-                }
-            }
+            .padding(.bottom, 88)
             .background(
                 AppPalette.pageGradient(for: colorScheme)
                     .ignoresSafeArea()
