@@ -5,10 +5,11 @@ import SwiftUI
 struct LocalAIApp: App {
     // 注入到根视图的管理器数量；供启动状态与依赖排查展示。
     static var injectedManagerCount: Int {
-        return 10
+        return 11
     }
 
     @StateObject private var settings = SettingsStore()
+    @StateObject private var remoteModelStore = RemoteModelStore()
     @StateObject private var modelManager = ModelManager()
     @StateObject private var browserController = BrowserController()
     @StateObject private var downloadManager = DownloadManager()
@@ -25,6 +26,7 @@ struct LocalAIApp: App {
             RootTabView(selectedTab: $selectedTab)
                 .id(settings.appLanguage.rawValue)
                 .environmentObject(settings)
+                .environmentObject(remoteModelStore)
                 .environmentObject(modelManager)
                 .environmentObject(browserController)
                 .environmentObject(downloadManager)
@@ -35,6 +37,7 @@ struct LocalAIApp: App {
                 .environmentObject(buildStatusManager)
                 .environmentObject(repositoryChangeManager)
                 .onAppear {
+                    modelManager.remoteStore = remoteModelStore
                     browserController.downloadManager = downloadManager
                     browserController.browserTheme = BrowserTheme(appTheme: settings.theme)
                     browserController.applyBrowserTheme()

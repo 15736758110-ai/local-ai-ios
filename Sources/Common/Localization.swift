@@ -66,6 +66,15 @@ enum LocalizedKey: String {
     case updateUpToDate = "update_up_to_date"
     case githubAcceleration = "github_acceleration"
     case offlineModel = "offline_model"
+    case remoteModel = "remote_model"
+    case remoteModelDesc = "remote_model_desc"
+    case remoteServer = "remote_server"
+    case remoteApiKey = "remote_api_key"
+    case remoteModelName = "remote_model_name"
+    case testConnection = "test_connection"
+    case remoteConnecting = "remote_connecting"
+    case remoteConnected = "remote_connected"
+    case remoteFailed = "remote_failed"
     case memoryStatus = "memory_status"
     case developerMode = "developer_mode"
     case language = "language"
@@ -173,6 +182,15 @@ enum LocalizedKey: String {
         "update_up_to_date": "当前已是最新版本",
         "github_acceleration": "GitHub 加速",
         "offline_model": "离线模型",
+        "remote_model": "局域网模型",
+        "remote_model_desc": "连接 PS4 主机上运行的 OpenAI 兼容本地模型。",
+        "remote_server": "服务地址",
+        "remote_api_key": "访问密钥",
+        "remote_model_name": "模型名称",
+        "test_connection": "测试连接",
+        "remote_connecting": "连接中…",
+        "remote_connected": "连接成功",
+        "remote_failed": "连接失败",
         "memory_status": "临时文本缓存",
         "developer_mode": "开发者模式",
         "language": "语言",
@@ -273,6 +291,15 @@ enum LocalizedKey: String {
         "update_up_to_date": "You are on the latest version.",
         "github_acceleration": "GitHub Acceleration",
         "offline_model": "Offline Model",
+        "remote_model": "LAN Model",
+        "remote_model_desc": "Connect to an OpenAI-compatible local model running on a PS4 console.",
+        "remote_server": "Server Address",
+        "remote_api_key": "API Key",
+        "remote_model_name": "Model Name",
+        "test_connection": "Test Connection",
+        "remote_connecting": "Connecting…",
+        "remote_connected": "Connected",
+        "remote_failed": "Connection Failed",
         "memory_status": "Temporary Text Cache",
         "developer_mode": "Developer Mode",
         "language": "Language",

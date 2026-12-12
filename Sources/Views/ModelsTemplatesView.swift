@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct ModelsTemplatesView: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var modelManager: ModelManager
+    @EnvironmentObject var remoteModelStore: RemoteModelStore
     @EnvironmentObject var templateManager: TemplateManager
     @EnvironmentObject var downloadManager: DownloadManager
     @EnvironmentObject var repositoryChangeManager: RepositoryChangeManager
@@ -133,6 +134,59 @@ struct ModelsTemplatesView: View {
                         ) {}
                     }
                     .listRowBackground(AppPalette.groupedCard)
+                }
+
+                Section(header: AppSectionTitle(text: LocalizedKey.remoteModel.text)) {
+                    Toggle(isOn: $remoteModelStore.enabled) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(LocalizedKey.remoteModel.text)
+                            Text(LocalizedKey.remoteModelDesc.text)
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                        }
+                    }
+                    .listRowBackground(AppPalette.groupedCard)
+
+                    TextField(LocalizedKey.remoteServer.text, text: $remoteModelStore.baseURL)
+                        .keyboardType(.URL)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .listRowBackground(AppPalette.groupedCard)
+
+                    SecureField(LocalizedKey.remoteApiKey.text, text: $remoteModelStore.apiKey)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .listRowBackground(AppPalette.groupedCard)
+
+                    TextField(LocalizedKey.remoteModelName.text, text: $remoteModelStore.modelName)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .listRowBackground(AppPalette.groupedCard)
+
+                    Button {
+                        remoteModelStore.testConnection()
+                    } label: {
+                        Text(remoteModelStore.isTesting ? LocalizedKey.remoteConnecting.text : LocalizedKey.testConnection.text)
+                    }
+                    .disabled(!remoteModelStore.isConfigured || remoteModelStore.isTesting)
+                    .listRowBackground(AppPalette.groupedCard)
+
+                    if remoteModelStore.isTesting {
+                        Text(LocalizedKey.remoteConnecting.text)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
+                    } else if let remoteError = remoteModelStore.lastError, !remoteError.isEmpty {
+                        Text(remoteError)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
+                    } else if !remoteModelStore.lastStatus.isEmpty {
+                        Text(remoteModelStore.lastStatus)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
+                    }
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.importTemplate.text)) {

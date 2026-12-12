@@ -510,3 +510,12 @@
 - 对话输入栏从嵌套在页面内的 `safeAreaInset` 移回主 `VStack` 末尾普通兄弟视图；外层 Dock 已通过根视图 `safeAreaInset` 预留底部安全区，输入栏在 Dock 上方排布。输入按钮补 `contentShape(Rectangle())`，发送按钮在空文本或回复中禁用，避免不可点和重复提交。
 - 预防规则：下载镜像与网页浏览器会话必须分开；底部常驻控件先确认外层 Dock 是否已预留安全区，再决定使用嵌套 `safeAreaInset` 或普通 VStack 兄弟节点；按钮触控区域要显式给 `contentShape`。
 - Actions 结论、运行编号与真实界面复核结果待本次构建完成后回填；VM 无 Swift/Xcode，提交前仅完成源码引用、类型边界和 Swift 5.0 保守写法静态检查。
+
+## 2026-12-13 第一百八十七批：PS4 局域网 OpenAI 兼容模型接入
+
+- 模型/模板页新增局域网模型分区：服务地址、访问密钥、模型名称、启用开关与测试连接；配置持久化到本机 UserDefaults，访问密钥不写入源码、台账或提交信息。
+- `RemoteModelStore` 走 OpenAI 兼容 `chat/completions` 接口，请求头带 `Bearer` 密钥；远程模型启用且配置完整时，`ModelManager.replyStream` 优先调用远程接口，整段回复进入现有代码块与浏览器动作解析路径，失败沿用现有错误提示。
+- `Info.plist` 仅补充 `NSAllowsLocalNetworking` 放行局域网 HTTP，不放开全局任意加载；远程服务必须与手机处于同一 Wi-Fi 网段。
+- 边界：PS4 主机实际模型名称、返回字段和是否支持流式输出需在同一局域网真机复核；当前远程对话为非流式整段返回，未接入历史消息角色数组，也未实现远程请求取消。
+- 预防规则：新增局域网 HTTP 例外必须保持窄范围；新 UI 文案同步补齐 `LocalizedKey`、中文表和英文表；外部接口凭据不能硬编码进仓库。
+- VM 无 Swift/Xcode，提交前仅完成源码引用、本地化键、plist 与 Swift 5.0 保守写法静态检查；真实编译结论以 macOS Actions 的 Build and Archive 日志为准。

@@ -78,6 +78,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     private var loadedModel: MLModel?
     private var llmModelBox: AnyObject?
     private var hasLLMLoaded: Bool = false
+    var remoteStore: RemoteModelStore?
     private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
 
     init() {
@@ -675,6 +676,10 @@ final class ModelManager: ObservableObject, ModelManaging {
         onFragment: @escaping (String) -> Void,
         completion: @escaping (Result<ModelReply, Error>) -> Void
     ) {
+        if let remote = remoteStore, remote.enabled, remote.isConfigured {
+            sendRemoteReply(for: request, onFragment: onFragment, completion: completion)
+            return
+        }
         if #available(iOS 18.0, *) {
             if llmModelBox != nil {
                 generateLLM(for: request, onFragment: onFragment, completion: completion)
@@ -688,6 +693,33 @@ final class ModelManager: ObservableObject, ModelManaging {
                 }
             }
             completion(result)
+        }
+    }
+
+    // PS4 局域网模型：OpenAI 兼容接口返回整段文本；界面按整段追加，失败后保留现有错误提示路径。
+    private func sendRemoteReply(
+        for request: ModelRequest,
+        onFragment: @escaping (String) -> Void,
+        completion: @escaping (Result<ModelReply, Error>) -> Void
+    ) {
+        guard let remote = remoteStore else {
+            completion(.failure(LocalModelError.modelNotLoaded))
+            return
+        }
+        remote.sendChat(prompt: request.composedPrompt()) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self else {
+                    return
+                }
+                switch result {
+                case .success(let text):
+                    onFragment(text)
+                    completion(.success(self.makeReply(from: text)))
+                case .failure(let error):
+                    self.predictionError = error.localizedDescription
+                    completion(.failure(error))
+                }
+            }
         }
     }
 
