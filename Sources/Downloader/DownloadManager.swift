@@ -132,6 +132,10 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
         return url
     }
 
+    func hasLocalFile(id: UUID) -> Bool {
+        return localFileURL(id: id) != nil
+    }
+
     func removeTaskAndFile(id: UUID) {
         guard let record = tasks.first(where: { $0.id == id }) else {
             return

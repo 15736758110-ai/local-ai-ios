@@ -187,6 +187,9 @@ struct ModelsTemplatesView: View {
                 }
             case .completed:
                 if let url = downloadManager.localFileURL(id: task.id) {
+                    Button(LocalizedKey.open.text) {
+                        UIPasteboard.general.url = url
+                    }
                     ShareLink(item: url) {
                         Label(LocalizedKey.share.text, systemImage: "square.and.arrow.up")
                     }

@@ -1,8 +1,6 @@
 import Foundation
 import Combine
 
-// 对话记录状态：消息列表持久化到本机 JSON；维护思考步骤、附件清单与待确认弹窗。
-// 模型推理与流式回答在后续版本接入；当前离线兜底回复只用于骨架演示，不联网、不购买 token。
 final class ChatStore: ObservableObject {
     static let pendingCommandKey = "pending_command"
 
@@ -15,7 +13,6 @@ final class ChatStore: ObservableObject {
     private let messageStore = JsonStore<ChatMessage>(fileName: "chat_messages")
     private let attachmentStore = JsonStore<FileAttachment>(fileName: "chat_attachments")
 
-    // 模型管理器由 App 入口注入；对话状态通过它发起推理请求。
     weak var modelManager: ModelManager?
     weak var browserController: BrowserController?
 
@@ -58,6 +55,7 @@ final class ChatStore: ObservableObject {
             case .success(let reply):
                 self.finishThinking()
                 self.setAssistantReply(reply.text)
+                self.browserController?.perform(actions: reply.browserActions)
             case .failure:
                 self.finishThinking()
                 self.setAssistantReply("本地模型暂不可用，请导入并加载 Core ML 模型后再试。")
@@ -65,7 +63,6 @@ final class ChatStore: ObservableObject {
         }
     }
 
-    // 读取快捷指令 / Siri 唤起时传入的待处理指令；读取后清除队列。
     func consumePendingCommand() -> String? {
         guard let pending = UserDefaults.standard.string(forKey: Self.pendingCommandKey), !pending.isEmpty else {
             return nil
@@ -74,7 +71,6 @@ final class ChatStore: ObservableObject {
         return pending
     }
 
-    // 模型完整回复写入最后一条 assistant 消息，围栏代码段拆成代码卡片。
     func setAssistantReply(_ text: String) {
         guard let index = messages.lastIndex(where: { $0.role == .assistant }) else {
             return
@@ -85,7 +81,6 @@ final class ChatStore: ObservableObject {
         persistMessages()
     }
 
-    // 流式片段追加到最后一条 assistant 消息；每次追加后重新解析代码围栏。
     func appendToLastAssistant(_ fragment: String) {
         guard let index = messages.lastIndex(where: { $0.role == .assistant }) else {
             return
@@ -105,8 +100,6 @@ final class ChatStore: ObservableObject {
         persistAttachments()
     }
 
-    // MARK: 思考步骤编排
-
     private func startThinking(for text: String) {
         thinkingSteps.removeAll()
         isReplying = true
@@ -125,8 +118,6 @@ final class ChatStore: ObservableObject {
         }
         isReplying = false
     }
-
-    // MARK: 附件
 
     func addAttachment(url: URL) {
         let text = TextFileParser.parse(url: url)
@@ -150,7 +141,6 @@ final class ChatStore: ObservableObject {
         persistAttachments()
     }
 
-    // 上下文精简：超长历史只保留最近若干轮，降低模型上下文占用；用完释放临时文本。
     func trimmedHistory(limit: Int = 12) -> [ChatMessage] {
         guard messages.count > limit else {
             return messages
