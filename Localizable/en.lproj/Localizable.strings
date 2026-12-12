@@ -54,3 +54,9 @@
 "attachment" = "Attachment";
 "thinking" = "Thinking";
 "save" = "Save";
+"version_title" = "Version";
+"update_check" = "Check for Updates";
+"update_available" = "A newer version is available in a later release.";
+"update_up_to_date" = "You are on the latest version.";
+"github_acceleration" = "GitHub Acceleration";
+"offline_model" = "Offline Model";

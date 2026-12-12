@@ -2,6 +2,8 @@ import Foundation
 import Combine
 import WebKit
 
+// 浏览器控制器：接收模型下发的 BrowserAction，执行打开 / 浏览 / 提取 / 点击 / 下载。
+// 模型本身不能直接操控浏览器；自动操作由模型下发指令、浏览器模块执行，结果再回喂模型。
 final class BrowserController: ObservableObject {
     @Published var currentURL: URL?
     @Published var pageTitle: String = ""
@@ -15,6 +17,7 @@ final class BrowserController: ObservableObject {
 
     var downloadManager: DownloadManager?
     var lastActionSummary: String = ""
+    var accelerationEnabled: Bool = true
     private var webView: WKWebView?
 
     func attach(webView: WKWebView) {
@@ -31,6 +34,7 @@ final class BrowserController: ObservableObject {
         downloadManager?.enqueue(sourceURL: urlString, fileName: fileName, directory: directory)
     }
 
+    // 地址栏输入导航：补全 https:// 协议后加载；GitHub 地址按加速开关走备用镜像映射。
     func navigate(to raw: String) {
         var candidate = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if candidate.isEmpty {
@@ -42,8 +46,32 @@ final class BrowserController: ObservableObject {
         guard let url = URL(string: candidate) else {
             return
         }
-        currentURL = url
+        currentURL = acceleratedURL(for: url)
         loadURL()
+    }
+
+    // GitHub 加速映射：只在开关开启且原始域名属于 github.com / raw.githubusercontent.com 时替换；
+    // 其余站点保持原始地址。镜像域名后续可按实际可用性调整。
+    private func acceleratedURL(for url: URL) -> URL {
+        guard accelerationEnabled else {
+            return url
+        }
+        guard let host = url.host else {
+            return url
+        }
+        if host == "github.com" {
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            components?.host = "gh-proxy.com"
+            components?.path = "/https://github.com" + url.path
+            return components?.url ?? url
+        }
+        if host == "raw.githubusercontent.com" {
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            components?.host = "gh-proxy.com"
+            components?.path = "/https://raw.githubusercontent.com" + url.path
+            return components?.url ?? url
+        }
+        return url
     }
 
     func goBack() {

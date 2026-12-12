@@ -34,6 +34,9 @@ final class SettingsStore: ObservableObject {
     @Published var backgroundRefreshEnabled: Bool {
         didSet { UserDefaults.standard.set(backgroundRefreshEnabled, forKey: "backgroundRefreshEnabled") }
     }
+    @Published var githubAccelerationEnabled: Bool {
+        didSet { UserDefaults.standard.set(githubAccelerationEnabled, forKey: "githubAccelerationEnabled") }
+    }
 
     init() {
         let languageRaw = UserDefaults.standard.string(forKey: "appLanguage") ?? AppLanguage.zh.rawValue
@@ -50,6 +53,7 @@ final class SettingsStore: ObservableObject {
         notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true
         completionSoundEnabled = UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true
         backgroundRefreshEnabled = UserDefaults.standard.object(forKey: "backgroundRefreshEnabled") as? Bool ?? true
+        githubAccelerationEnabled = UserDefaults.standard.object(forKey: "githubAccelerationEnabled") as? Bool ?? true
     }
 
     var appLocale: Locale {

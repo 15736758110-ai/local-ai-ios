@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+// 设置页：语言、主题、浏览器显示开关、定位、通知、脚本管理、下载目录、版本更新、构建状态。
 struct SettingsView: View {
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var scriptManager: ScriptManager
@@ -77,9 +78,13 @@ struct SettingsView: View {
                     }
                 }
 
-                Section(LocalizedKey.download.text) {
-                    Text("\(LocalizedKey.downloadDirectory.text)：\(settings.defaultDownloadDirectory)")
-                    Text("\(LocalizedKey.versionUpdate.text)：\(appVersion)")
+                Section(LocalizedKey.githubAcceleration.text) {
+                    Toggle(LocalizedKey.githubAcceleration.text, isOn: $settings.githubAccelerationEnabled)
+                }
+
+                Section(LocalizedKey.versionTitle.text) {
+                    Text("\(LocalizedKey.versionTitle.text)：\(appVersion)")
+                    Text(LocalizedKey.updateUpToDate.text)
                 }
 
                 Section(LocalizedKey.buildStatus.text) {

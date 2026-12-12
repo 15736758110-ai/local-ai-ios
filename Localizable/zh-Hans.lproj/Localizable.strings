@@ -54,3 +54,9 @@
 "attachment" = "附件";
 "thinking" = "思考过程";
 "save" = "保存";
+"version_title" = "版本信息";
+"update_check" = "检查版本更新";
+"update_available" = "发现新版本，可在后续版本更新";
+"update_up_to_date" = "当前已是最新版本";
+"github_acceleration" = "GitHub 加速";
+"offline_model" = "离线模型";
