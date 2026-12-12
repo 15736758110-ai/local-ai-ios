@@ -135,15 +135,25 @@ struct ChatView: View {
             Button {
                 switchToTextInput()
             } label: {
-                Image(systemName: "square.grid.3x3")
-                    .frame(width: 40, height: 40)
+                ZStack {
+                    Circle()
+                        .strokeBorder(Color.primary, lineWidth: 1.5)
+                    Image(systemName: "square.grid.3x3")
+                        .font(.subheadline)
+                }
+                .frame(width: 40, height: 40)
             }
 
             Button {
                 showAttachmentImporter = true
             } label: {
-                Image(systemName: "plus")
-                    .frame(width: 40, height: 40)
+                ZStack {
+                    Circle()
+                        .strokeBorder(Color.primary, lineWidth: 1.5)
+                    Image(systemName: "plus")
+                        .font(.headline)
+                }
+                .frame(width: 40, height: 40)
             }
         }
         .padding(.horizontal, 8)
