@@ -92,6 +92,22 @@ final class ModelManager: ObservableObject, ModelManaging {
         refreshModelList()
     }
 
+    // 本机已安装模型数量；供模型分区角标展示。
+    var installedModelCount: Int {
+        return installedModels.count
+    }
+
+    // 已启用模型数量；供模型分区角标展示。
+    var enabledModelCount: Int {
+        var count = 0
+        for model in installedModels {
+            if model.isEnabled {
+                count += 1
+            }
+        }
+        return count
+    }
+
     func refreshModelList() {
         let files = AppDirectories.files(
             in: AppDirectories.models,
@@ -130,7 +146,7 @@ final class ModelManager: ObservableObject, ModelManaging {
                 _ = loaded
                 replyText = "模型已加载；当前骨架尚未接通 prediction 输入输出适配。\n\n当前问题：\(request.prompt)\n\n上下文长度：\(composed.count) 字符。"
             } else {
-                replyText = "已收到本轮问题：\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。\n\n组装后的上下文长度：\(composed.count) 字符。"
+                replyText = "已收到本轮问题：\n\(request.prompt)\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。\n\n组装后的上下文长度：\(composed.count) 字符。"
             }
             return ModelReply(text: replyText, codeBlocks: [], browserActions: [])
         } completion: { completedResult in
