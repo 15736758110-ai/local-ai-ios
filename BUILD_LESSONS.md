@@ -809,3 +809,9 @@
 - 修复：FFN `.mlmodelc` 按文件名排序后全部加载，逐片复用同一个 `MLState` 传递隐藏状态；上下文长度与词表大小从 `config.json` 读取，LM Head 偏移按实际输出分片数和 `vocab_size` 均分计算。
 - 预防规则：ANEMLL 模型分组必须以父目录为准；FFN chunk 数量、LM Head split、上下文和词表不能写死为某一仓库参数；运行时先核对模型 description 的输入输出特征，再进入生成。
 - 未完成边界：双 chunk 状态兼容性、批量 prefill、模型真实 metadata、峰值内存、解码稳定性和多轮 KV 行为仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-14 第二百二十批：FFN 显式绑定 infer 函数
+
+- 核对上游与目标仓库 Core ML metadata：FFN `.mlmodelc` 同时导出 `infer` 与 `prefill` 两个函数；若加载时不显式指定，默认函数可能落到 prefill，逐 token 推理的输入/缓存分支会不匹配。
+- 修复：FFN 分块统一通过 `MLModelConfiguration.functionName = "infer"` 加载；embedding 与 LM Head 无状态函数，保持默认加载。
+- 预防规则：多函数 Core ML 模型必须按用途选择函数名；状态化推理入口用 `infer`，批量上下文填充才使用 `prefill`，不能只依赖模型文件的默认排序。

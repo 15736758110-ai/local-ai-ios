@@ -90,7 +90,9 @@ final class AnemllLocalEngine: @unchecked Sendable {
         }
 
         let embedModel = try MLModel(contentsOf: embedSource)
-        let ffnModels = try ffnURLs.map { try MLModel(contentsOf: $0) }
+        let ffnModels = try ffnURLs.map { url in
+            try MLModel(contentsOf: url, configuration: Self.ffnInferConfiguration())
+        }
         let lmHeadModel = try MLModel(contentsOf: lmHeadSource)
         let tokenizer = try await AutoTokenizer.from(modelFolder: directory)
         let eosTokenIDs = Self.loadEosTokenIDs(in: directory)
@@ -272,6 +274,12 @@ final class AnemllLocalEngine: @unchecked Sendable {
 
     private static func numberShape(_ values: [Int]) -> [NSNumber] {
         return values.map { NSNumber(value: $0) }
+    }
+
+    private static func ffnInferConfiguration() -> MLModelConfiguration {
+        let configuration = MLModelConfiguration()
+        configuration.functionName = "infer"
+        return configuration
     }
 
     private static func loadConfigInt(keys: [String], in directory: URL, fallback: Int) -> Int {
