@@ -415,8 +415,13 @@ struct ModelsTemplatesView: View {
                     .navigationTitle(LocalizedKey.templatePreview.text)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button(LocalizedKey.copy.text) {
-                                UIPasteboard.general.string = previewText
+                            HStack(spacing: 14) {
+                                Button(LocalizedKey.copy.text) {
+                                    UIPasteboard.general.string = previewText
+                                }
+                                ShareLink(item: previewText) {
+                                    Label(LocalizedKey.share.text, systemImage: "square.and.arrow.up")
+                                }
                             }
                         }
                     }
