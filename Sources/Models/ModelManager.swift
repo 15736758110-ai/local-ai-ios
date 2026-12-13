@@ -77,7 +77,13 @@ final class ModelManager: ObservableObject, ModelManaging {
     @Published var predictionError: String?
     @Published var inputFeatureBindings: [MLFeatureBinding] = []
     @Published var outputFeatureBindings: [MLFeatureBinding] = []
+    @Published var modelSourceURL: String = ""
+    @Published var isModelDownloading: Bool = false
+    @Published var modelDownloadProgress: Double = 0
+    @Published var modelDownloadStatus: String = ""
+    @Published var modelDownloadError: String?
 
+    private var modelDownloadTask: Task<Void, Never>?
     private var loadedModel: MLModel?
     private var llmModelBox: AnyObject?
     private var hasLLMLoaded: Bool = false
@@ -199,6 +205,87 @@ final class ModelManager: ObservableObject, ModelManaging {
     func importModel(fileURL: URL) {
         _ = AppDirectories.copyFile(from: fileURL, to: AppDirectories.models)
         refreshModelList()
+    }
+
+    // 从 Hugging Face 仓库地址直接下载模型包、权重和分词器；下载完成后刷新本机模型列表。
+    func downloadModel(from source: String) {
+        guard !isModelDownloading else {
+            return
+        }
+        guard let resolved = ModelSourceImporter.resolve(source) else {
+            modelDownloadStatus = "下载失败"
+            modelDownloadError = ModelSourceError.invalidURL.errorDescription
+            return
+        }
+        modelDownloadTask?.cancel()
+        isModelDownloading = true
+        modelDownloadError = nil
+        modelDownloadProgress = 0
+        modelDownloadStatus = "正在读取模型清单…"
+
+        modelDownloadTask = Task {
+            do {
+                let entries = try await ModelSourceImporter.fetchEntries(resolved: resolved)
+                let selected = entries.filter { ModelSourceImporter.shouldInclude($0.path) }
+                guard !selected.isEmpty else {
+                    throw ModelSourceError.missingModelArtifact
+                }
+                let baseDirectory = AppDirectories.models.appendingPathComponent(ModelSourceImporter.slug(from: resolved))
+                try FileManager.default.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
+                let totalBytes = selected.reduce(Int64(0)) { total, entry in
+                    total + max(0, entry.size ?? 0)
+                }
+                var downloadedBytes: Int64 = 0
+
+                for entry in selected {
+                    if Task.isCancelled {
+                        throw ModelSourceError.downloadFailed
+                    }
+                    let entryName = URL(fileURLWithPath: entry.path).lastPathComponent
+                    await MainActor.run {
+                        self.modelDownloadStatus = "正在下载 \(entryName)"
+                    }
+                    let destination = try await ModelSourceImporter.download(
+                        entry: entry,
+                        resolved: resolved,
+                        baseDirectory: baseDirectory
+                    )
+                    downloadedBytes += max(0, entry.size ?? AppDirectories.fileSize(of: destination))
+                    let progress = totalBytes > 0 ? Double(downloadedBytes) / Double(totalBytes) : 0
+                    await MainActor.run {
+                        self.modelDownloadProgress = min(1, max(0, progress))
+                    }
+                }
+
+                await MainActor.run {
+                    self.refreshModelList()
+                    let missingTokenizer = self.installedModels.contains { !self.modelHasTokenizer(id: $0.id) }
+                    self.modelDownloadStatus = missingTokenizer ? "下载完成，但缺少分词器，暂不能对话" : "下载完成"
+                    self.modelDownloadError = nil
+                    self.isModelDownloading = false
+                }
+            } catch {
+                await MainActor.run {
+                    self.modelDownloadStatus = "下载失败"
+                    self.modelDownloadError = error.localizedDescription
+                    self.isModelDownloading = false
+                }
+            }
+        }
+    }
+
+    func cancelModelDownload() {
+        modelDownloadTask?.cancel()
+        modelDownloadTask = nil
+        isModelDownloading = false
+    }
+
+    private func modelHasTokenizer(id: String) -> Bool {
+        guard let info = installedModels.first(where: { $0.id == id }) else {
+            return false
+        }
+        let modelURL = URL(fileURLWithPath: info.localPath)
+        return tokenizerDirectory(for: modelURL) != nil
     }
 
     // 启用或停用本机模型；停用后界面不允许加载该模型。
@@ -389,28 +476,34 @@ final class ModelManager: ObservableObject, ModelManaging {
     // 兼容 HF 仓库把 tokenizer.json 与 tokenizer_config.json 松散放在模型目录旁边的布局。
     private func tokenizerDirectory(for modelURL: URL) -> URL? {
         let manager = FileManager.default
-        let parent = modelURL.deletingLastPathComponent()
-        let baseName = modelURL.deletingPathExtension().lastPathComponent
-        let candidates = [
-            parent.appendingPathComponent(baseName + "-tokenizer"),
-            parent.appendingPathComponent("tokenizer"),
-            parent,
-            modelURL
-        ]
-        for candidate in candidates {
-            var isDirectory: ObjCBool = false
-            guard manager.fileExists(atPath: candidate.path, isDirectory: &isDirectory) else {
-                continue
+        var current: URL? = modelURL
+        while let candidate = current {
+            let baseName = candidate.deletingPathExtension().lastPathComponent
+            let candidates = [
+                candidate.appendingPathComponent(baseName + "-tokenizer"),
+                candidate.appendingPathComponent("tokenizer"),
+                candidate
+            ]
+            for directory in candidates {
+                var isDirectory: ObjCBool = false
+                guard manager.fileExists(atPath: directory.path, isDirectory: &isDirectory) else {
+                    continue
+                }
+                guard isDirectory.boolValue else {
+                    continue
+                }
+                let tokenizerDataFile = directory.appendingPathComponent("tokenizer.json")
+                let tokenizerConfigFile = directory.appendingPathComponent("tokenizer_config.json")
+                if manager.fileExists(atPath: tokenizerDataFile.path),
+                   manager.fileExists(atPath: tokenizerConfigFile.path) {
+                    return directory
+                }
             }
-            guard isDirectory.boolValue else {
-                continue
+            let parent = candidate.deletingLastPathComponent()
+            if parent.path == candidate.path {
+                break
             }
-            let tokenizerDataFile = candidate.appendingPathComponent("tokenizer.json")
-            let tokenizerConfigFile = candidate.appendingPathComponent("tokenizer_config.json")
-            if manager.fileExists(atPath: tokenizerDataFile.path),
-               manager.fileExists(atPath: tokenizerConfigFile.path) {
-                return candidate
-            }
+            current = parent
         }
         return nil
     }
@@ -432,6 +525,15 @@ final class ModelManager: ObservableObject, ModelManaging {
             }
         }
         return total
+    }
+
+    // 模型包目录本身作为加载入口；包内编译出的 model.mlmodel 不再单独登记，避免同一模型出现两条记录。
+    private func isNestedCoreMLArtifact(_ url: URL) -> Bool {
+        let components = url.path.split(separator: "/").map { String($0) }
+        let insidePackage = components.contains { component in
+            component.hasSuffix(".mlpackage") || component.hasSuffix(".mlmodelc")
+        }
+        return insidePackage && url.pathExtension.lowercased() == "mlmodel"
     }
 
     // 读取模型描述并自动登记特征；字符串输入、字符串/整数/浮点标量输出先标记为可用映射。
@@ -561,7 +663,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     }
 
     func refreshModelList() {
-        let files = AppDirectories.files(
+        let files = AppDirectories.recursiveFiles(
             in: AppDirectories.models,
             extensions: ["mlmodel", "mlmodelc", "mlpackage"]
         )
@@ -569,6 +671,9 @@ final class ModelManager: ObservableObject, ModelManaging {
         var result: [MLModelInfo] = []
 
         for file in files {
+            if isNestedCoreMLArtifact(file) {
+                continue
+            }
             let displayName = file.deletingPathExtension().lastPathComponent
             let existing = persisted.first(where: { $0.fileName == file.lastPathComponent })
             let info = MLModelInfo(

@@ -33,6 +33,12 @@ struct ModelsTemplatesView: View {
         return templateManager.templates.count
     }
 
+    // 模型仓库地址是否可提交下载；下载进行中禁止重复提交。
+    private var canDownloadModel: Bool {
+        let source = modelManager.modelSourceURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !source.isEmpty && !modelManager.isModelDownloading
+    }
+
     // 下载任务数量；供下载分区状态展示。
     private var downloadTaskCount: Int {
         return downloadManager.tasks.count
@@ -126,6 +132,49 @@ struct ModelsTemplatesView: View {
                             .foregroundColor(AppPalette.secondaryText)
                             .listRowBackground(AppPalette.groupedCard)
                     }
+
+                    TextField(LocalizedKey.modelSourcePlaceholder.text, text: $modelManager.modelSourceURL)
+                        .keyboardType(.URL)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .listRowBackground(AppPalette.groupedCard)
+
+                    Button {
+                        modelManager.downloadModel(from: modelManager.modelSourceURL)
+                    } label: {
+                        Text(LocalizedKey.downloadModel.text)
+                    }
+                    .disabled(!canDownloadModel)
+                    .listRowBackground(AppPalette.groupedCard)
+
+                    if modelManager.isModelDownloading {
+                        ProgressView(value: modelManager.modelDownloadProgress)
+                            .listRowBackground(AppPalette.groupedCard)
+                        Text(modelManager.modelDownloadStatus)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
+                        Button(LocalizedKey.cancel.text) {
+                            modelManager.cancelModelDownload()
+                        }
+                        .listRowBackground(AppPalette.groupedCard)
+                    } else if let downloadError = modelManager.modelDownloadError, !downloadError.isEmpty {
+                        Text(downloadError)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
+                    } else if !modelManager.modelDownloadStatus.isEmpty {
+                        Text(modelManager.modelDownloadStatus)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
+                    }
+
+                    Text(LocalizedKey.modelDownloadHint.text)
+                        .font(.caption)
+                        .foregroundColor(AppPalette.secondaryText)
+                        .listRowBackground(AppPalette.groupedCard)
+
                     Button {
                         showModelImporter = true
                     } label: {
@@ -346,7 +395,7 @@ struct ModelsTemplatesView: View {
             .fileImporter(
                 isPresented: $showModelImporter,
                 allowedContentTypes: [.fileURL, .folder],
-                allowsMultipleSelection: false
+                allowsMultipleSelection: true
             ) { result in
                 handleImport(result: result, importer: modelManager.importModel(fileURL:))
             }
@@ -479,7 +528,7 @@ struct ModelsTemplatesView: View {
     private func handleImport(result: Result<[URL], Error>, importer: (URL) -> Void) {
         switch result {
         case .success(let urls):
-            if let url = urls.first {
+            for url in urls {
                 importer(url)
             }
         case .failure:

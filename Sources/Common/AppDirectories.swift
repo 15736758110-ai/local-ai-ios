@@ -113,4 +113,23 @@ enum AppDirectories {
         let lowered = extensions.map { $0.lowercased() }
         return contents.filter { lowered.contains($0.pathExtension.lowercased()) }
     }
+
+    // 递归列出子目录内指定扩展名的文件；Core ML 模型包可能位于仓库目录的嵌套层级。
+    static func recursiveFiles(in folder: URL, extensions: [String]) -> [URL] {
+        let lowered = extensions.map { $0.lowercased() }
+        guard let enumerator = fileManager.enumerator(
+            at: folder,
+            includingPropertiesForKeys: [.fileSizeKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        var result: [URL] = []
+        while let item = enumerator.nextObject() as? URL {
+            if lowered.contains(item.pathExtension.lowercased()) {
+                result.append(item)
+            }
+        }
+        return result.sorted { $0.path < $1.path }
+    }
 }

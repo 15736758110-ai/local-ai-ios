@@ -23,6 +23,10 @@ enum LocalizedKey: String {
     case chatHistory = "chat_history"
     case emptyChatHistory = "empty_chat_history"
     case importModel = "import_model"
+    case modelSourceURL = "model_source_url"
+    case modelSourcePlaceholder = "model_source_placeholder"
+    case downloadModel = "download_model"
+    case modelDownloadHint = "model_download_hint"
     case importScript = "import_script"
     case importTemplate = "import_template"
     case statusPaused = "status_paused"
@@ -144,6 +148,10 @@ enum LocalizedKey: String {
         "chat_history": "历史对话",
         "empty_chat_history": "暂无历史对话",
         "import_model": "导入模型",
+        "model_source_url": "模型仓库地址",
+        "model_source_placeholder": "粘贴 owner/repo 或 Hugging Face 地址",
+        "download_model": "下载到本机",
+        "model_download_hint": "仅支持 Core ML 对话模型；GGUF、ONNX、MLX 和语音识别模型不能用于当前对话。",
         "import_script": "导入脚本",
         "import_template": "导入模板",
         "status_paused": "已暂停",
@@ -258,6 +266,10 @@ enum LocalizedKey: String {
         "chat_history": "Chat History",
         "empty_chat_history": "No chat history",
         "import_model": "Import Model",
+        "model_source_url": "Model Repository",
+        "model_source_placeholder": "Paste owner/repo or a Hugging Face URL",
+        "download_model": "Download to Device",
+        "model_download_hint": "Only Core ML chat models are supported. GGUF, ONNX, MLX and speech models do not work with this chat path.",
         "import_script": "Import Script",
         "import_template": "Import Template",
         "status_paused": "Paused",

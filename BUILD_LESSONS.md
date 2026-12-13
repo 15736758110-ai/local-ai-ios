@@ -692,3 +692,11 @@
 - 模型导入选择器补充 `.folder`，允许选择 `.mlmodelc` 这类编译模型目录；现有目录复制逻辑继续复用 `AppDirectories.copyFile`，不单独写目录拷贝。
 - 模型兼容性核对规则：当前 Swift Transformers `LanguageModel` 包装要求输入特征为 `inputIds`、输出为 `logits`；部分社区 CoreMLPipelines 导出模型使用 `input_ids` 特征名，当前 App 会识别为普通模型，不能仅凭仓库标签是 Core ML 或文件后缀是 `.mlmodelc` 就判定可直接对话。
 - 未完成边界：模型目录在 iPhone 文件选择器中的可达性、松散分词器随目录复制后的真实加载顺序、不同导出模型的聊天模板与内存占用，仍需真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第二百零七批：模型仓库直连下载与多文件导入
+
+- 模型页新增 Hugging Face 仓库地址输入框：支持 `owner/repo`、仓库主页、`/tree/main/...` 和 `/resolve/main/...` 链接；读取 HF tree 清单后只下载 Core ML 模型包内文件、模型本体和分词器/配置文件，权重目录结构保留到本机 `Models/<仓库名>/` 下。
+- 本机模型扫描改为递归遍历，兼容模型包嵌套在仓库子目录；模型包目录作为唯一加载入口，包内编译出的 `model.mlmodel` 不再单独登记，避免同一模型出现两条记录。分词器查找沿模型路径逐级向上回退，覆盖仓库根目录松散放置的 `tokenizer.json` 与 `tokenizer_config.json`。
+- 系统文件选择器改为多选，允许一次选择模型目录和旁边的分词器文件；下载过程展示进度、当前文件、状态与取消入口。下载结束后只提示缺少分词器等结构问题，真正的 `inputIds/logits` 特征兼容性仍需点加载后由 Core ML 描述和 `LanguageModel` 包装判定。
+- 筛选规则继续排除 GGUF、ONNX、MLX、README、许可证文本和隐藏辅助文件；WhisperKit 这类拆分音频编码器、频谱器和解码器的语音识别模型不属于当前纯文本对话链路，即使仓库含 Core ML 后缀也不能直接聊天。
+- 未完成边界：HF 网络可达性、大模型 LFS 断点恢复、目录复制到 App Sandbox 后的加载顺序、模型聊天模板、上下文长度、KV cache、峰值内存和连续问答稳定性仍需 iPhone 真机复核；VM 无 Swift/Xcode，提交前只完成源码引用、本地化键、路径结构、括号平衡与 Swift 5.0 保守写法静态检查，真实编译结论以 macOS Actions 为准。
