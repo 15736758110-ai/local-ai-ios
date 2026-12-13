@@ -32,6 +32,11 @@ struct ChatView: View {
         return chat.messages.count
     }
 
+    // 最后一条消息 ID；滚动监听按 ID 变化触发，避免整个消息数组刷新导致反复滚动。
+    private var lastMessageID: UUID? {
+        return chat.messages.last?.id
+    }
+
     // 当前待发送附件数量；供附件条状态展示。
     private var attachmentCount: Int {
         return chat.attachments.count
@@ -72,6 +77,18 @@ struct ChatView: View {
         return host.isEmpty ? "未配置" : host
     }
 
+    // 流式回复时等待片段进入界面后，再平滑滚到最后一条消息底部；延迟一个渲染周期避免内容高度尚未更新。
+    private func scrollToLastMessage(_ proxy: ScrollViewProxy) {
+        guard let id = lastMessageID else {
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+            withAnimation(.easeOut(duration: 0.22)) {
+                proxy.scrollTo(id, anchor: .bottom)
+            }
+        }
+    }
+
     // 文件选择器只列出解析器可读取的文本与代码类型，避免图片、PDF 等文件在列表中不可选择。
     private var supportedFileContentTypes: [UTType] {
         var types: [UTType] = [.plainText, .json, .xml, .sourceCode, .commaSeparatedText]
@@ -86,37 +103,48 @@ struct ChatView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ScrollView {
-                    if messageCount == 0 {
-                        ChatEmptyState(modelName: currentModelName, address: remoteAddress)
-                            .padding(.top, 44)
-                    } else {
-                        LazyVStack(spacing: 12) {
-                            modelStatusRow
-                            if !chat.thinkingSteps.isEmpty {
-                                ThinkingStepsView(
-                                    expanded: $thinkingExpanded,
-                                    steps: chat.thinkingSteps,
-                                    isRunning: chat.isReplying,
-                                    elapsedSeconds: chat.replyElapsedSeconds(at: replyNow),
-                                    tokenCount: chat.estimatedTokenCount
-                                )
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        if messageCount == 0 {
+                            ChatEmptyState(modelName: currentModelName, address: remoteAddress)
+                                .padding(.top, 44)
+                        } else {
+                            LazyVStack(spacing: 12) {
+                                modelStatusRow
+                                if !chat.thinkingSteps.isEmpty {
+                                    ThinkingStepsView(
+                                        expanded: $thinkingExpanded,
+                                        steps: chat.thinkingSteps,
+                                        isRunning: chat.isReplying,
+                                        elapsedSeconds: chat.replyElapsedSeconds(at: replyNow),
+                                        tokenCount: chat.estimatedTokenCount
+                                    )
+                                }
+                                ForEach(chat.messages) { message in
+                                    let isLastMessage = message.id == chat.messages.last?.id
+                                    let speedText = chat.replyStartedAt == nil ? nil : chat.replySpeed(at: replyNow)
+                                    MessageBubble(
+                                        message: message,
+                                        isStreaming: isLastMessage && chat.isReplying,
+                                        showFooter: isLastMessage && !message.content.isEmpty,
+                                        replySpeed: speedText
+                                    )
+                                }
                             }
-                            ForEach(chat.messages) { message in
-                                let isLastMessage = message.id == chat.messages.last?.id
-                                let speedText = chat.replyStartedAt == nil ? nil : chat.replySpeed(at: replyNow)
-                                MessageBubble(
-                                    message: message,
-                                    isStreaming: isLastMessage && chat.isReplying,
-                                    showFooter: isLastMessage && !message.content.isEmpty,
-                                    replySpeed: speedText
-                                )
-                            }
+                            .padding(.horizontal, 12)
                         }
-                        .padding(.horizontal, 12)
+                    }
+                    .padding(.bottom, 100)
+                    .onAppear {
+                        scrollToLastMessage(proxy)
+                    }
+                    .onChange(of: lastMessageID) { _ in
+                        scrollToLastMessage(proxy)
+                    }
+                    .onChange(of: chat.isReplying) { _ in
+                        scrollToLastMessage(proxy)
                     }
                 }
-                .padding(.bottom, 100)
 
                 if !chat.attachments.isEmpty {
                     AttachmentStrip(attachments: chat.attachments, remove: { id in
@@ -491,7 +519,7 @@ struct TypewriterText: View {
             return
         }
         stopTimer()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
+        let nextTimer = Timer(timeInterval: 0.016, repeats: true) { _ in
             DispatchQueue.main.async {
                 shownCount = min(text.count, shownCount + 2)
                 if shownCount >= text.count {
@@ -499,6 +527,8 @@ struct TypewriterText: View {
                 }
             }
         }
+        RunLoop.main.add(nextTimer, forMode: .common)
+        timer = nextTimer
     }
 
     private func finishImmediately() {
@@ -558,6 +588,32 @@ struct MessageBubble: View {
         }
         ForEach(message.codeBlocks) { block in
             CodeCardView(block: block)
+        }
+        if !message.safeWebSources.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(LocalizedKey.webSources.text)
+                    .font(.caption2)
+                    .foregroundColor(AppPalette.secondaryText)
+                ForEach(message.safeWebSources) { source in
+                    sourceLink(source)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private func sourceLink(_ source: WebSource) -> some View {
+        if let url = URL(string: source.urlString) {
+            Link(destination: url) {
+                Text(source.title.isEmpty ? source.urlString : source.title)
+                    .font(.caption)
+                    .foregroundColor(AppPalette.accent)
+            }
+        } else {
+            Text(source.urlString)
+                .font(.caption)
+                .foregroundColor(AppPalette.secondaryText)
         }
     }
 

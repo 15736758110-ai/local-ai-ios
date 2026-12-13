@@ -42,21 +42,36 @@ final class ChatStore: ObservableObject {
         persistMessages()
 
         startThinking(for: text)
-
         prepareContextForNewRequest()
+
+        let searchAllowed = UserDefaults.standard.bool(forKey: "webSearchEnabled")
+        if searchAllowed && WebSearchPolicy.needsSearch(prompt: text) {
+            WebSearchService.shared.search(query: text) { [weak self] sources in
+                DispatchQueue.main.async {
+                    self?.startModelReply(text: text, webSources: sources)
+                }
+            }
+        } else {
+            startModelReply(text: text, webSources: [])
+        }
+    }
+
+    private func startModelReply(text: String, webSources: [WebSource]) {
         let attachmentTexts = attachments.map { attachment in
             attachment.extractedText
         }
         let browserContext = browserController?.browserSummary() ?? ""
         let downloadContext = browserController?.downloadManager?.statusSummary() ?? ""
         let projectContext = generatedProjectContext()
+        let webContext = webContext(for: webSources)
         let request = ModelRequest(
             prompt: text,
             history: trimmedHistory(),
             attachmentTexts: attachmentTexts,
             browserContext: browserContext,
             downloadContext: downloadContext,
-            projectContext: projectContext
+            projectContext: projectContext,
+            webContext: webContext
         )
 
         guard let manager = modelManager else {
@@ -74,18 +89,29 @@ final class ChatStore: ObservableObject {
                 guard let self = self else { return }
                 switch result {
                 case .success(let reply):
+                    var completedReply = reply
+                    completedReply.webSources = webSources
                     self.finishThinking()
-                    self.setAssistantReply(reply)
-                    self.browserController?.perform(actions: reply.browserActions)
+                    self.setAssistantReply(completedReply)
+                    self.browserController?.perform(actions: completedReply.browserActions)
                 case .failure(let error):
                     self.finishThinking()
-                    let remoteStore = modelManager.remoteStore
+                    let remoteStore = modelManager?.remoteStore
                     let isRemoteActive = remoteStore?.enabled == true && remoteStore?.isConfigured == true
                     let prefix = isRemoteActive ? "远程模型不可用：" : "本地模型不可用："
                     self.setAssistantReply(prefix + error.localizedDescription)
                 }
             }
         )
+    }
+
+    private func webContext(for sources: [WebSource]) -> String {
+        guard !sources.isEmpty else {
+            return ""
+        }
+        return sources.map { source in
+            "标题：\(source.title)\n链接：\(source.urlString)\n摘要：\(source.snippet)"
+        }.joined(separator: "\n---\n")
     }
 
     // 读取快捷指令 / Siri 唤起时传入的待处理指令；读取后清除队列。
@@ -105,6 +131,7 @@ final class ChatStore: ObservableObject {
         let result = CodeBlockParser.parse(reply.text)
         messages[index].content = result.plainText
         messages[index].codeBlocks = reply.codeBlocks.isEmpty ? result.blocks : reply.codeBlocks
+        messages[index].webSources = reply.webSources.isEmpty ? nil : reply.webSources
         persistMessages()
     }
 
@@ -113,17 +140,20 @@ final class ChatStore: ObservableObject {
         setAssistantReply(ModelReply(text: text))
     }
 
-    // 流式片段追加到最后一条 assistant 消息；每次追加后重新解析代码围栏。
+    // 流式片段追加到最后一条 assistant 消息；片段按主线程 FIFO 入队，避免后台回调乱序覆盖文本。
     func appendToLastAssistant(_ fragment: String) {
-        guard let index = messages.lastIndex(where: { $0.role == .assistant }) else {
-            return
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self,
+                  let index = self.messages.lastIndex(where: { $0.role == .assistant }) else {
+                return
+            }
+            self.messages[index].content += fragment
+            self.streamingFragmentCount += 1
+            self.lastStreamingFragment = fragment
+            let result = CodeBlockParser.parse(self.messages[index].content)
+            self.messages[index].codeBlocks = result.blocks
+            self.persistMessages()
         }
-        messages[index].content += fragment
-        streamingFragmentCount += 1
-        lastStreamingFragment = fragment
-        let result = CodeBlockParser.parse(messages[index].content)
-        messages[index].codeBlocks = result.blocks
-        persistMessages()
     }
 
     func clear() {

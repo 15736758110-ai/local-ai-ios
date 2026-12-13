@@ -98,6 +98,7 @@ struct SettingsView: View {
                             .foregroundColor(AppPalette.secondaryText)
                     }
                     settingRow(title: .dailyNews, description: .dailyNewsDesc, icon: "newspaper", isOn: $settings.dailyNewsEnabled)
+                    settingRow(title: .webSearch, description: .webSearchDesc, icon: "magnifyingglass", isOn: $settings.webSearchEnabled)
                     settingRow(title: .notification, description: .notificationDesc, icon: "bell", isOn: $settings.notificationEnabled)
                     settingRow(title: .completionSound, description: .completionSoundDesc, icon: "speaker.wave.2", isOn: $settings.completionSoundEnabled)
                     settingRow(title: .backgroundRefresh, description: .backgroundRefreshDesc, icon: "arrow.clockwise", isOn: $settings.backgroundRefreshEnabled)

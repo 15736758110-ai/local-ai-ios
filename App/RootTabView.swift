@@ -65,6 +65,11 @@ struct RootTabView: View {
                 SettingsView()
             }
         }
+        .onAppear {
+            browserController.onPresentBrowser = {
+                selectedTab = .browser
+            }
+        }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 4) {
                 if selectedTab == .browser {

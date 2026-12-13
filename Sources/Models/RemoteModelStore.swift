@@ -142,7 +142,7 @@ final class RemoteModelStore: ObservableObject {
                         }
                         guard let data = payload.data(using: .utf8),
                               let chunk = try? JSONDecoder().decode(RemoteStreamChunk.self, from: data),
-                              let piece = chunk.delta?.content ?? chunk.message?.content,
+                              let piece = chunk.choices?.first?.delta?.content ?? chunk.choices?.first?.message?.content,
                               !piece.isEmpty else {
                             continue
                         }

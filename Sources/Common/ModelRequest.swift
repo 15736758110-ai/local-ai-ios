@@ -10,9 +10,10 @@ struct ModelRequest: Identifiable {
     var browserContext: String
     var downloadContext: String
     var projectContext: String
+    var webContext: String
     var createdAt: Date
 
-    init(id: UUID = UUID(), prompt: String, history: [ChatMessage], attachmentTexts: [String], browserContext: String, downloadContext: String = "", projectContext: String = "", createdAt: Date = Date()) {
+    init(id: UUID = UUID(), prompt: String, history: [ChatMessage], attachmentTexts: [String], browserContext: String, downloadContext: String = "", projectContext: String = "", webContext: String = "", createdAt: Date = Date()) {
         self.id = id
         self.prompt = prompt
         self.history = history
@@ -20,6 +21,7 @@ struct ModelRequest: Identifiable {
         self.browserContext = browserContext
         self.downloadContext = downloadContext
         self.projectContext = projectContext
+        self.webContext = webContext
         self.createdAt = createdAt
     }
 
@@ -51,6 +53,11 @@ struct ModelRequest: Identifiable {
     // 本机生成工程上下文字符数；供模板代码与模型请求占用估算。
     var projectContextCharacterCount: Int {
         return projectContext.count
+    }
+
+    // 联网检索资料字符数；供 RAG 上下文占用估算。
+    var webContextCharacterCount: Int {
+        return webContext.count
     }
 
     // 附件文本总字符数；供请求上下文占用估算。
@@ -91,6 +98,10 @@ struct ModelRequest: Identifiable {
 
         if !ModelRequest.isBlank(projectContext) {
             parts.append("本机生成工程：\n\(ModelRequest.trimmed(projectContext))")
+        }
+
+        if !ModelRequest.isBlank(webContext) {
+            parts.append("检索到的网页资料（仅供参考；资料不足时要明确说明，不要复制粘贴原文）：\n\(ModelRequest.trimmed(webContext))")
         }
 
         let recentHistory = Array(history.suffix(safeHistoryLimit))

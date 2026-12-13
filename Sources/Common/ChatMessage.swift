@@ -6,6 +6,7 @@ struct ChatMessage: Identifiable, Codable {
     let role: Role
     var content: String
     var codeBlocks: [CodeBlock]
+    var webSources: [WebSource]?
     let createdAt: Date
 
     enum Role: String, Codable {
@@ -14,11 +15,12 @@ struct ChatMessage: Identifiable, Codable {
         case system
     }
 
-    init(id: UUID = UUID(), role: Role, content: String, codeBlocks: [CodeBlock] = [], createdAt: Date = Date()) {
+    init(id: UUID = UUID(), role: Role, content: String, codeBlocks: [CodeBlock] = [], webSources: [WebSource]? = nil, createdAt: Date = Date()) {
         self.id = id
         self.role = role
         self.content = content
         self.codeBlocks = codeBlocks
+        self.webSources = webSources
         self.createdAt = createdAt
     }
 
@@ -30,6 +32,11 @@ struct ChatMessage: Identifiable, Codable {
     // 消息正文字符数；供对话上下文占用估算。
     var contentCharacterCount: Int {
         return content.count
+    }
+
+    // 解码旧消息时 webSources 可能缺失；展示层统一走该计算属性。
+    var safeWebSources: [WebSource] {
+        return webSources ?? []
     }
 }
 

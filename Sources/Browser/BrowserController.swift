@@ -26,6 +26,7 @@ final class BrowserController: ObservableObject {
     private let bookmarkStore = JsonStore<BrowserRecord>(fileName: "browser_bookmarks")
 
     var downloadManager: DownloadManager?
+    var onPresentBrowser: (() -> Void)?
     var lastActionSummary: String = ""
     private var webView: WKWebView?
     private var progressObserver: NSKeyValueObservation?
@@ -50,6 +51,9 @@ final class BrowserController: ObservableObject {
         }
         applyEnabledScripts()
         applyBrowserTheme()
+        if currentURL != nil {
+            loadURL()
+        }
     }
 
     func stopLoading() {
@@ -77,6 +81,7 @@ final class BrowserController: ObservableObject {
         pageError = nil
         currentURL = url
         loadURL()
+        onPresentBrowser?()
     }
 
     // 导航链接必须是 http/https，且不能缺少主机名；空主机地址不进入 WebView。

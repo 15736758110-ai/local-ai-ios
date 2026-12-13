@@ -609,3 +609,14 @@
 - 远程错误拆分为配置不完整、连接失败、响应超时、返回为空和 HTTP 状态错误；`ChatStore` 根据远程模型开关与配置完整性，分别显示“远程模型不可用”或“本地模型不可用”，避免把 PS4 局域网超时误标成手机本地模型故障。
 - 未完成边界：远程请求仍把历史对话拼进单条 user 消息，尚未发送 OpenAI 角色数组；远程请求取消、停止当前回复和回复重生成仍需后续单独接入。
 - 真机复核项：手机与 PS4 同一 Wi-Fi 下的测试连接、模型名是否被接受、首字延迟、SSE 分片顺序、非流式 JSON 回退、HTTP 状态码与返回体。VM 无 Swift/Xcode，提交前仅完成源码引用、空白差异、类型边界与 Swift 5.0 保守写法静态检查，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第一百九十八批：浏览器网址兜底解析、标签切换与 RAG 检索入口
+
+- 浏览器链路根因：模型只返回普通 Markdown 链接，旧 `parseBrowserActions` 只接受 JSON 动作数组，JSON 解码失败后动作数组为空；`BrowserController.perform(actions:)` 空数组直接返回，不导航。修复为在 JSON 动作缺失时，从正文正则提取首个 http/https 地址，去掉尾部标点和 Markdown 括号字符，校验 scheme 与主机后生成 `.open` 浏览器动作。
+- 首次进入浏览器标签时 `WKWebView` 尚未创建，旧控制器只保存 `currentURL`，`attach(webView:)` 后不会恢复加载；修复为 `attach` 时若已有 `currentURL` 立即调用 `loadURL()`。`BrowserController` 增加 `onPresentBrowser` 回调，有效导航后通知根视图切到浏览器标签；`RootTabView.onAppear` 绑定该回调到 `.browser`。
+- RAG 行为与 DeepSeek 描述对齐：普通写作、翻译、概念、代码问题不联网；仅当设置开关允许，且问题命中实时信息、价格、新闻、天气、政策、官网或明确搜索词时，先请求搜索结果摘要，再把标题、链接、摘要作为参考上下文交给模型。检索失败、页面结构变化或返回空结果时回退为纯本地上下文回答，不阻塞对话。
+- 新增 `WebSource`、`ModelRequest.webContext`、`ModelReply.webSources`、`ChatMessage.webSources` 与设置页“联网检索”开关；对话气泡展示参考来源链接。搜索结果 HTML 解析依赖标题锚点与段落摘要正则，不同搜索引擎改版可能影响摘要提取；链接与标题为空时跳过该来源。
+- 预防规则：动作解析必须同时兼容结构化 JSON 与模型自然语言中的网址；控制器持有网页状态时，WebView 新建后要恢复已有 `currentURL`；导航成功后再驱动标签切换。RAG 检索只能作为参考上下文，模型回答不得直接复制网页原文；检索失败必须降级到无资料回答，不能把空资料伪装成联网结果。
+- 流式回话前端：远程 SSE 片段与本地模型快照片段先按主线程 FIFO 追加到最后一条 assistant 消息；`TypewriterText` 在前端排队逐字揭示，Timer 加入 `RunLoop.common` 避免滚动跟踪时暂停；`ScrollViewReader` 按最后一条消息 ID 延迟一个渲染周期平滑滚到底部。网络分片不均匀由前端打字机节奏吸收，不等整段回复生成完再上屏。
+- 上次 Actions 编译错误已按日志修复：`modelManager` 是弱可选，错误分类处必须写 `modelManager?.remoteStore`；SSE 内容只能从 `chunk.choices?.first?.delta?.content` 或 `chunk.choices?.first?.message?.content` 读取，不能直接访问 `chunk.delta` / `chunk.message`。
+- 未完成边界：当前搜索服务先解析公开搜索结果页标题与摘要，尚未接入站内全文抓取、网页分块向量检索或引用打分排序；远程请求历史角色数组、请求取消、停止回复和重生成仍未接入。VM 无 Swift/Xcode，提交前仅完成源码引用、空白差异、类型边界与 Swift 5.0 保守写法静态检查，网址导航、标签切换、搜索摘要、逐字节奏和自动滚动需 iPhone 与联网环境真机复核，真实编译结论以 macOS Actions 为准。

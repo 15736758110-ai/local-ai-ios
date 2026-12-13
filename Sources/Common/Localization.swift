@@ -34,6 +34,9 @@ enum LocalizedKey: String {
     case statusDownloading = "status_downloading"
     case useLocation = "use_location"
     case dailyNews = "daily_news"
+    case webSearch = "web_search"
+    case webSearchDesc = "web_search_desc"
+    case webSources = "web_sources"
     case downloadDirectory = "download_directory"
     case versionUpdate = "version_update"
     case themeLight = "theme_light"
@@ -152,6 +155,9 @@ enum LocalizedKey: String {
         "status_running": "构建中",
         "use_location": "使用定位",
         "daily_news": "每日热点通知",
+        "web_search": "联网检索",
+        "web_search_desc": "普通问题直接由模型回答；仅当问题需要实时信息、价格、新闻、天气，或明确要求搜索时，先检索网页资料再综合回答。",
+        "web_sources": "参考来源",
         "download_directory": "下载目录",
         "version_update": "检查版本更新",
         "theme_light": "白天",
@@ -263,6 +269,9 @@ enum LocalizedKey: String {
         "status_running": "Building",
         "use_location": "Use Location",
         "daily_news": "Daily News Notification",
+        "web_search": "Web Search",
+        "web_search_desc": "Answer ordinary questions directly; retrieve web sources only for real-time information, prices, news, weather, or an explicit search request.",
+        "web_sources": "Sources",
         "download_directory": "Download Directory",
         "version_update": "Check for Updates",
         "theme_light": "Light",

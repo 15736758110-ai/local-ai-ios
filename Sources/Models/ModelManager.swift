@@ -658,7 +658,31 @@ final class ModelManager: ObservableObject, ModelManaging {
                 actions.append(action)
             }
         }
+        if actions.isEmpty, let fallback = fallbackBrowserAction(in: plainText) {
+            actions.append(fallback)
+        }
         return actions
+    }
+
+    // 模型只返回 Markdown 普通链接时，从回复正文提取首个 http/https 地址，转为内置浏览器打开动作。
+    private func fallbackBrowserAction(in text: String) -> BrowserAction? {
+        let pattern = #"https?://[^\s\]\)\"'<>]+"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else {
+            return nil
+        }
+        let wholeRange = NSRange(text.startIndex..., in: text)
+        guard let match = regex.firstMatch(in: text, range: wholeRange),
+              let matchRange = Range(match.range, in: text) else {
+            return nil
+        }
+        var urlString = String(text[matchRange])
+        urlString = urlString.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]}>\"'"))
+        guard let url = URL(string: urlString),
+              let scheme = url.scheme, scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty else {
+            return nil
+        }
+        return BrowserAction(type: .open, url: urlString)
     }
 
     // 浏览器动作 JSON 的轻量解码结构；不要求模型提供 id，动作 ID 由浏览器侧生成。

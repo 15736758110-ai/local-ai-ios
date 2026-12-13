@@ -6,14 +6,16 @@ struct ModelReply: Identifiable {
     var text: String
     var codeBlocks: [CodeBlock]
     var browserActions: [BrowserAction]
+    var webSources: [WebSource]
     var isStreaming: Bool
     var createdAt: Date
 
-    init(id: UUID = UUID(), text: String, codeBlocks: [CodeBlock] = [], browserActions: [BrowserAction] = [], isStreaming: Bool = false, createdAt: Date = Date()) {
+    init(id: UUID = UUID(), text: String, codeBlocks: [CodeBlock] = [], browserActions: [BrowserAction] = [], webSources: [WebSource] = [], isStreaming: Bool = false, createdAt: Date = Date()) {
         self.id = id
         self.text = text
         self.codeBlocks = codeBlocks
         self.browserActions = browserActions
+        self.webSources = webSources
         self.isStreaming = isStreaming
         self.createdAt = createdAt
     }
@@ -26,6 +28,11 @@ struct ModelReply: Identifiable {
     // 回复携带的浏览器动作数量。
     var browserActionCount: Int {
         return browserActions.count
+    }
+
+    // 回复携带的联网来源数量；供引用来源展示与占用估算。
+    var webSourceCount: Int {
+        return webSources.count
     }
 
     // 回复正文字符数；供对话上下文占用估算。
