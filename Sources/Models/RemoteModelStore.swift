@@ -117,13 +117,26 @@ final class RemoteModelStore: ObservableObject {
         onFragment: @escaping (String) -> Void = { _ in },
         completion: @escaping (Result<String, Error>) -> Void
     ) {
+        let message = RemoteChatMessage(role: "user", content: prompt)
+        sendChat(messages: [message], onFragment: onFragment, completion: completion)
+    }
+
+    // OpenAI 兼容消息数组入口：系统上下文与历史对话分别携带，便于远程模型保留多轮语境。
+    func sendChat(
+        messages: [RemoteChatMessage],
+        onFragment: @escaping (String) -> Void = { _ in },
+        completion: @escaping (Result<String, Error>) -> Void
+    ) {
+        guard !messages.isEmpty else {
+            completion(.failure(RemoteModelError.invalidConfiguration))
+            return
+        }
         guard let url = endpointURL else {
             completion(.failure(RemoteModelError.invalidConfiguration))
             return
         }
         let model = modelName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let message = RemoteChatMessage(role: "user", content: prompt)
-        let requestBody = RemoteChatRequest(model: model, messages: [message], stream: true, temperature: 0.2)
+        let requestBody = RemoteChatRequest(model: model, messages: messages, stream: true, temperature: 0.2)
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -259,7 +272,7 @@ private struct RemoteChatRequest: Codable {
     let temperature: Double
 }
 
-private struct RemoteChatMessage: Codable {
+struct RemoteChatMessage: Codable {
     let role: String
     let content: String
 }

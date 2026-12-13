@@ -929,7 +929,8 @@ final class ModelManager: ObservableObject, ModelManaging {
             completion(.failure(LocalModelError.modelNotLoaded))
             return
         }
-        remote.sendChat(prompt: request.composedPrompt(), onFragment: { piece in
+        let messages = remoteMessages(for: request)
+        remote.sendChat(messages: messages, onFragment: { piece in
             DispatchQueue.main.async {
                 onFragment(piece)
             }
@@ -951,6 +952,72 @@ final class ModelManager: ObservableObject, ModelManaging {
                 }
             }
         })
+    }
+
+    // 组装远程 OpenAI 兼容消息：系统消息携带浏览器、下载、工程、检索与附件上下文，历史消息保留多轮对话。
+    private func remoteMessages(for request: ModelRequest) -> [RemoteChatMessage] {
+        var parts: [String] = []
+        let browserContext = Self.remoteTrimmed(request.browserContext)
+        if !browserContext.isEmpty {
+            parts.append("浏览器上下文：\n\(browserContext)")
+        }
+        let downloadContext = Self.remoteTrimmed(request.downloadContext)
+        if !downloadContext.isEmpty {
+            parts.append("下载任务状态：\n\(downloadContext)")
+        }
+        let projectContext = Self.remoteTrimmed(request.projectContext)
+        if !projectContext.isEmpty {
+            parts.append("本机生成工程：\n\(projectContext)")
+        }
+        let webContext = Self.remoteTrimmed(request.webContext)
+        if !webContext.isEmpty {
+            parts.append("检索到的网页资料（仅供参考；资料不足时要明确说明，不要复制粘贴原文）：\n\(webContext)")
+        }
+        let attachments = request.attachmentTexts.map { Self.remoteTrimmed($0) }.filter { !$0.isEmpty }
+        let limitedAttachments = Array(attachments.prefix(3))
+        if !limitedAttachments.isEmpty {
+            parts.append("附件内容：\n" + limitedAttachments.joined(separator: "\n---\n"))
+        }
+        if request.reasoningEnabled {
+            parts.append("回答要求：先在 <think> 标签内写出简短推理，再在标签外给出最终回答。")
+        } else {
+            parts.append("回答要求：直接给出最终回答，不要输出 <think> 思考标签。")
+        }
+
+        var messages: [RemoteChatMessage] = []
+        if !parts.isEmpty {
+            messages.append(RemoteChatMessage(role: "system", content: parts.joined(separator: "\n\n")))
+        }
+        let history = Array(request.history.suffix(12))
+        for message in history {
+            let content = remoteHistoryContent(message)
+            guard !content.isEmpty else {
+                continue
+            }
+            let role: String
+            switch message.role {
+            case .user:
+                role = "user"
+            case .assistant:
+                role = "assistant"
+            case .system:
+                role = "system"
+            }
+            messages.append(RemoteChatMessage(role: role, content: content))
+        }
+        messages.append(RemoteChatMessage(role: "user", content: Self.remoteTrimmed(request.prompt)))
+        return messages
+    }
+
+    private func remoteHistoryContent(_ message: ChatMessage) -> String {
+        if !message.content.isEmpty {
+            return message.content
+        }
+        return message.codeBlocks.map { $0.title }.joined(separator: "、")
+    }
+
+    private static func remoteTrimmed(_ text: String) -> String {
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // Core ML LLM 自回归生成：分词、状态缓存、采样解码由 LanguageModel 内部完成；这里只把累计输出切片成界面片段。
