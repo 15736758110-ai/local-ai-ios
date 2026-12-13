@@ -21,8 +21,8 @@ targets:
         buildPhase: resources
     dependencies:
       - package: SwiftTransformers
-      - framework: AppIntents
         product: Transformers
+      - sdk: AppIntents.framework
     settings:
       base:
         SWIFT_VERSION: "5.0"
