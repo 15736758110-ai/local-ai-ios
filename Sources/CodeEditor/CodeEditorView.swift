@@ -57,12 +57,22 @@ struct CodeEditorView: View {
                     Button(LocalizedKey.save.text) {
                         editor.save()
                     }
+                    if !editor.code.isEmpty {
+                        ShareLink(item: editor.code) {
+                            Label(LocalizedKey.share.text, systemImage: "square.and.arrow.up")
+                        }
+                    }
                 }
 
                 TextEditor(text: $editor.code)
                     .font(.system(.caption, design: .monospaced))
                     .background(AppPalette.secondaryBackground)
 
+                if let saveMessage = editor.saveMessage {
+                    Text(saveMessage)
+                        .font(.caption)
+                        .foregroundColor(editor.saveFailed ? Color.red : Color.green)
+                }
                 Text("\(LocalizedKey.memoryStatus.text)：\(ByteFormat.characters(editor.code.count))")
                     .font(.caption)
                     .foregroundColor(AppPalette.secondaryText)

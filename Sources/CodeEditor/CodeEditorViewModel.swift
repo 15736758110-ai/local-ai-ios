@@ -7,12 +7,16 @@ final class CodeEditorViewModel: ObservableObject {
     @Published var language: String = "swift"
     @Published var fileName: String = "ContentView.swift"
     @Published var localPath: String = ""
+    @Published var saveMessage: String?
+    @Published var saveFailed: Bool = false
 
     func load(code: String, fileName: String, language: String, localPath: String) {
         self.code = code
         self.fileName = fileName.isEmpty ? "ContentView.swift" : fileName
         self.language = language.isEmpty ? "swift" : language
         self.localPath = localPath
+        saveMessage = nil
+        saveFailed = false
     }
 
     func paste(_ text: String) {
@@ -50,17 +54,23 @@ final class CodeEditorViewModel: ObservableObject {
         return localPath.count
     }
 
-    // 把编辑结果写回本机工程文件；保存失败时返回 nil，界面保留当前编辑内容。
+    // 把编辑结果写回本机工程文件；保存失败时返回 nil，界面保留当前编辑内容并显示原因。
     @discardableResult
     func save() -> URL? {
         guard !localPath.isEmpty else {
+            saveFailed = true
+            saveMessage = "尚未配置保存路径"
             return nil
         }
         let destination = URL(fileURLWithPath: localPath)
         do {
             try code.write(to: destination, atomically: true, encoding: .utf8)
+            saveFailed = false
+            saveMessage = "已保存"
             return destination
         } catch {
+            saveFailed = true
+            saveMessage = "保存失败：\(error.localizedDescription)"
             return nil
         }
     }
