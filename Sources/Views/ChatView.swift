@@ -19,6 +19,7 @@ struct ChatView: View {
     @State private var inputText: String = ""
     @State private var showAttachmentImporter: Bool = false
     @State private var showHistory: Bool = false
+    @State private var sharedMessage: ChatMessage?
     // 语音胶囊只聚焦输入框并弹出键盘；系统键盘听写仍需用户手动点麦克风。
     @State private var voiceMode: Bool = false
     @State private var voicePressing: Bool = false
@@ -144,6 +145,7 @@ struct ChatView: View {
                                         replySpeed: speedText,
                                         canRegenerate: message.role == .assistant && message.id == lastAssistantID && !chat.isReplying,
                                         onRegenerate: { chat.regenerateLastReply() },
+                                        onShare: { sharedMessage = message },
                                         onDelete: { id in
                                             chat.deleteMessage(id: id)
                                         }
@@ -219,6 +221,9 @@ struct ChatView: View {
                 }
                 .sheet(isPresented: $showHistory) {
                     ChatHistoryView(chat: chat, isPresented: $showHistory)
+                }
+                .sheet(item: $sharedMessage) { message in
+                    ShareSheet(items: [shareText(for: message)])
                 }
             }
             bottomBar
@@ -440,6 +445,18 @@ struct ChatView: View {
             break
         }
     }
+
+    // 分享消息正文；代码块按 Markdown 围栏拼接到文本末尾，便于直接发送到其他应用。
+    private func shareText(for message: ChatMessage) -> String {
+        var parts: [String] = []
+        if !message.content.isEmpty {
+            parts.append(message.content)
+        }
+        for block in message.codeBlocks {
+            parts.append("```\(block.language)\n\(block.code)\n```")
+        }
+        return parts.joined(separator: "\n\n")
+    }
 }
 
 // 助手小头像：思考胶囊与助手消息共用同一图标和尺寸。
@@ -629,6 +646,7 @@ struct MessageBubble: View {
     let replySpeed: String?
     let canRegenerate: Bool
     let onRegenerate: () -> Void
+    let onShare: () -> Void
     let onDelete: (UUID) -> Void
     @State private var thinkingExpanded: Bool = true
 
@@ -655,6 +673,9 @@ struct MessageBubble: View {
             .contextMenu {
                 Button(LocalizedKey.copy.text) {
                     UIPasteboard.general.string = message.content
+                }
+                Button(LocalizedKey.share.text) {
+                    onShare()
                 }
                 if !isUser {
                     Button(LocalizedKey.retry.text) {
@@ -731,6 +752,13 @@ struct MessageBubble: View {
                 }
                 .accessibilityLabel(LocalizedKey.retry.text)
             }
+            Button {
+                onShare()
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.caption2)
+            }
+            .accessibilityLabel(LocalizedKey.share.text)
             Text(replySpeed)
                 .font(.caption2)
                 .foregroundColor(AppPalette.secondaryText)
