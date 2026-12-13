@@ -69,6 +69,33 @@ final class ChatStore: ObservableObject {
         }
     }
 
+    // 重新生成最后一条助手回复：定位最后一条用户消息，删除其后的旧助手回复，再以同一问题发起新请求。
+    func regenerateLastReply() {
+        guard !isReplying else {
+            return
+        }
+        guard let lastUserIndex = messages.lastIndex(where: { $0.role == .user }) else {
+            return
+        }
+        let prompt = messages[lastUserIndex].content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prompt.isEmpty else {
+            return
+        }
+
+        while let assistantIndex = messages.lastIndex(where: { $0.role == .assistant }),
+              assistantIndex > lastUserIndex {
+            messages.remove(at: assistantIndex)
+        }
+
+        let placeholder = ChatMessage(role: .assistant, content: "")
+        messages.append(placeholder)
+        persistMessages()
+
+        startThinking(for: prompt)
+        prepareContextForNewRequest()
+        startModelReply(text: prompt, webSources: [])
+    }
+
     private func startModelReply(text: String, webSources: [WebSource]) {
         ResourceCoordinator.shared.prepareForGeneration()
         let attachmentTexts = attachments.map { attachment in

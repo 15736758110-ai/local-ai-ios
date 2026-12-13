@@ -133,6 +133,7 @@ struct ChatView: View {
                                         tokenCount: chat.estimatedTokenCount
                                     )
                                 }
+                                let lastAssistantID = chat.messages.last(where: { $0.role == .assistant })?.id
                                 ForEach(chat.messages) { message in
                                     let isLastMessage = message.id == chat.messages.last?.id
                                     let speedText = chat.replyStartedAt == nil ? nil : chat.replySpeed(at: replyNow)
@@ -141,6 +142,8 @@ struct ChatView: View {
                                         isStreaming: isLastMessage && chat.isReplying,
                                         showFooter: isLastMessage && !message.content.isEmpty,
                                         replySpeed: speedText,
+                                        canRegenerate: message.role == .assistant && message.id == lastAssistantID && !chat.isReplying,
+                                        onRegenerate: { chat.regenerateLastReply() },
                                         onDelete: { id in
                                             chat.deleteMessage(id: id)
                                         }
@@ -624,6 +627,8 @@ struct MessageBubble: View {
     let isStreaming: Bool
     let showFooter: Bool
     let replySpeed: String?
+    let canRegenerate: Bool
+    let onRegenerate: () -> Void
     let onDelete: (UUID) -> Void
     @State private var thinkingExpanded: Bool = true
 
@@ -650,6 +655,11 @@ struct MessageBubble: View {
             .contextMenu {
                 Button(LocalizedKey.copy.text) {
                     UIPasteboard.general.string = message.content
+                }
+                if !isUser {
+                    Button(LocalizedKey.retry.text) {
+                        onRegenerate()
+                    }
                 }
                 Button(role: .destructive) {
                     onDelete(message.id)
@@ -711,6 +721,15 @@ struct MessageBubble: View {
             } label: {
                 Image(systemName: "doc.on.doc")
                     .font(.caption2)
+            }
+            if canRegenerate {
+                Button {
+                    onRegenerate()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.caption2)
+                }
+                .accessibilityLabel(LocalizedKey.retry.text)
             }
             Text(replySpeed)
                 .font(.caption2)
