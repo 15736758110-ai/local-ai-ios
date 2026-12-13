@@ -220,6 +220,25 @@ enum ModelSourceImporter {
         return components.contains { $0.hasSuffix(".mlpackage") || $0.hasSuffix(".mlmodelc") }
     }
 
+    static func orderedDownloadEntries(_ entries: [Entry]) -> [Entry] {
+        entries.sorted { downloadRank($0.path) < downloadRank($1.path) }
+    }
+
+    private static func downloadRank(_ path: String) -> Int {
+        let lowerPath = path.lowercased()
+        let lastComponent = path.split(separator: "/").last.map(String.init) ?? path
+        if lowerPath.hasSuffix("weight.bin") {
+            return 0
+        }
+        if lowerPath.hasSuffix("model.mlmodel") || lowerPath.hasSuffix("manifest.json") {
+            return 1
+        }
+        if tokenizerFileNames.contains(lastComponent) {
+            return 2
+        }
+        return 3
+    }
+
     static func download(entry: Entry, resolved: ResolvedSource, baseDirectory: URL) async throws -> URL {
         let destination = baseDirectory.appendingPathComponent(entry.path)
         let parent = destination.deletingLastPathComponent()

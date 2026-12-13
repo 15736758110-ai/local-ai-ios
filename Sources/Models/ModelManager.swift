@@ -226,7 +226,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         modelDownloadTask = Task {
             do {
                 let entries = try await ModelSourceImporter.fetchEntries(resolved: resolved)
-                let selected = entries.filter { ModelSourceImporter.shouldInclude($0) }
+                let selected = ModelSourceImporter.orderedDownloadEntries(entries.filter { ModelSourceImporter.shouldInclude($0) })
                 let hasModelArtifact = selected.contains { ModelSourceImporter.containsModelArtifact($0.path) }
                 guard hasModelArtifact else {
                     throw ModelSourceError.missingModelArtifact
@@ -242,16 +242,23 @@ final class ModelManager: ObservableObject, ModelManaging {
                     if Task.isCancelled {
                         throw ModelSourceError.downloadFailed
                     }
+                    let destination = baseDirectory.appendingPathComponent(entry.path)
+                    if let expectedSize = entry.size,
+                       FileManager.default.fileExists(atPath: destination.path),
+                       AppDirectories.fileSize(of: destination) == expectedSize {
+                        downloadedBytes += expectedSize
+                        continue
+                    }
                     let entryName = URL(fileURLWithPath: entry.path).lastPathComponent
                     await MainActor.run {
                         self.modelDownloadStatus = "正在下载 \(entryName)"
                     }
-                    let destination = try await ModelSourceImporter.download(
+                    let downloadedDestination = try await ModelSourceImporter.download(
                         entry: entry,
                         resolved: resolved,
                         baseDirectory: baseDirectory
                     )
-                    downloadedBytes += max(0, entry.size ?? AppDirectories.fileSize(of: destination))
+                    downloadedBytes += max(0, entry.size ?? AppDirectories.fileSize(of: downloadedDestination))
                     let progress = totalBytes > 0 ? Double(downloadedBytes) / Double(totalBytes) : 0
                     await MainActor.run {
                         self.modelDownloadProgress = min(1, max(0, progress))
