@@ -97,11 +97,15 @@ final class ModelManager: ObservableObject, ModelManaging {
     private var modelDownloadTask: Task<Void, Never>?
     private var loadedModel: MLModel?
     private var llmModelBox: AnyObject?
+    private var anemllEngineBox: AnyObject?
     private var hasLLMLoaded: Bool = false
     private let generationLock = NSLock()
     private var generating = false
     private var replyCancelled = false
     private(set) var budgetProfile = MemoryBudget.current
+    private var anemllEngine: AnemllLocalEngine? {
+        return anemllEngineBox as? AnemllLocalEngine
+    }
     var remoteStore: RemoteModelStore?
     private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
 
@@ -116,10 +120,17 @@ final class ModelManager: ObservableObject, ModelManaging {
             return
         }
         if modelIsUnsupported(info) {
+            guard MemoryBudget.canKeepLocalModel(requiredBytes: info.fileSizeBytes) else {
+                loadError = "当前可用内存不足，暂不加载该模型"
+                predictionError = loadError
+                isLoaded = false
+                return
+            }
             activeModelId = info.id
-            loadError = "ANEMLL 分块模型：embeddings、Transformer 分块和 LM Head 需要配合 KV 缓存单独编排；当前对话链路暂不支持直接加载"
-            predictionError = loadError
+            loadError = nil
+            predictionError = nil
             isLoaded = false
+            loadAnemllModel(info: info)
             return
         }
         guard MemoryBudget.canKeepLocalModel(requiredBytes: info.fileSizeBytes) else {
@@ -169,6 +180,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     func unloadModel() {
         loadedModel = nil
         llmModelBox = nil
+        anemllEngineBox = nil
         hasLLMLoaded = false
         activeModelId = nil
         isLoaded = false
@@ -181,6 +193,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     func releaseModel() {
         loadedModel = nil
         llmModelBox = nil
+        anemllEngineBox = nil
         hasLLMLoaded = false
         isLoaded = false
         loadError = nil
@@ -258,9 +271,6 @@ final class ModelManager: ObservableObject, ModelManaging {
                 let hasModelArtifact = selected.contains { ModelSourceImporter.containsModelArtifact($0.path) }
                 guard hasModelArtifact else {
                     throw ModelSourceError.missingModelArtifact
-                }
-                guard !ModelSourceImporter.isChunkedAnemllModel(paths: selected.map { $0.path }) else {
-                    throw ModelSourceError.unsupportedChunkedModel
                 }
                 let baseDirectory = AppDirectories.models.appendingPathComponent(ModelSourceImporter.slug(from: resolved))
                 try FileManager.default.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
@@ -492,7 +502,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         guard isLoaded else {
             return false
         }
-        return llmModelBox != nil || (mappedInputBindingCount > 0 && mappedOutputBindingCount > 0)
+        return llmModelBox != nil || anemllEngineBox != nil || (mappedInputBindingCount > 0 && mappedOutputBindingCount > 0)
     }
 
     // 根据 Core ML 描述判断是否为带 inputIds/logits 的自回归语言模型，避免把普通图像/分类模型交给 LLM 加载器。
@@ -631,6 +641,41 @@ final class ModelManager: ObservableObject, ModelManaging {
             let isMapped = mappedTypes.contains(featureDescription.type)
             let note = isMapped ? "模型描述自动登记的标量文本输出" : "该输出类型需结合具体模型适配"
             setOutputBinding(featureName: featureName, featureType: featureType, isMapped: isMapped, note: note)
+        }
+    }
+
+    // 加载 ANEMLL 拆分 Core ML 模型；embeddings、FFN 分块和 LM Head 由 AnemllLocalEngine 按顺序编排。
+    private func loadAnemllModel(info: MLModelInfo) {
+        anemllEngineBox = nil
+        llmModelBox = nil
+        loadedModel = nil
+        hasLLMLoaded = false
+        let sourceURL = URL(fileURLWithPath: info.localPath)
+
+        Task.detached { [weak self] in
+            guard let self = self else {
+                return
+            }
+            do {
+                let engine = try await AnemllLocalEngine.load(directory: sourceURL)
+                await MainActor.run {
+                    self.anemllEngineBox = engine
+                    self.llmModelBox = nil
+                    self.loadedModel = nil
+                    self.hasLLMLoaded = false
+                    self.isLoaded = true
+                    self.loadError = nil
+                    self.predictionError = nil
+                }
+            } catch {
+                await MainActor.run {
+                    self.anemllEngineBox = nil
+                    self.loadError = error.localizedDescription
+                    self.predictionError = error.localizedDescription
+                    self.isLoaded = false
+                    self.hasLLMLoaded = false
+                }
+            }
         }
     }
 
@@ -975,8 +1020,15 @@ final class ModelManager: ObservableObject, ModelManaging {
             sendRemoteReply(for: request, onFragment: onFragment, completion: completion)
             return
         }
-        if let active = activeModel, modelIsUnsupported(active) {
-            completion(.failure(LocalModelError.unsupportedBundle))
+        if anemllEngine != nil {
+            guard beginGeneration() else {
+                completion(.failure(LocalModelError.busy))
+                return
+            }
+            generateAnemll(for: request, onFragment: onFragment) { [weak self] result in
+                self?.endGeneration()
+                completion(result)
+            }
             return
         }
         if #available(iOS 18.0, *) {
@@ -1131,6 +1183,45 @@ final class ModelManager: ObservableObject, ModelManaging {
                         return
                     }
                     let fragment = String(snapshot[previous.endIndex...])
+                    DispatchQueue.main.async {
+                        onFragment(fragment)
+                    }
+                }
+                let reply = self.makeReply(from: fullText)
+                DispatchQueue.main.async {
+                    completion(.success(reply))
+                }
+            } catch {
+                await MainActor.run {
+                    self.predictionError = error.localizedDescription
+                }
+                DispatchQueue.main.async {
+                    completion(.failure(error))
+                }
+            }
+        }
+    }
+
+    // ANEMLL 拆分模型逐 token 生成；KV 缓存、张量编组和 LM Head 选片在引擎内部完成。
+    private func generateAnemll(
+        for request: ModelRequest,
+        onFragment: @escaping (String) -> Void,
+        completion: @escaping (Result<ModelReply, Error>) -> Void
+    ) {
+        Task.detached { [weak self] in
+            guard let self = self else {
+                return
+            }
+            guard let engine = self.anemllEngine else {
+                DispatchQueue.main.async {
+                    completion(.failure(LocalModelError.modelNotLoaded))
+                }
+                return
+            }
+            let prompt = request.composedPrompt()
+            do {
+                let maxTokens = min(max(self.budgetProfile.maxNewTokens, 64), 256)
+                let fullText = try engine.generate(prompt: prompt, maxTokens: maxTokens) { fragment in
                     DispatchQueue.main.async {
                         onFragment(fragment)
                     }

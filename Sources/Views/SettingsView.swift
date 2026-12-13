@@ -103,6 +103,19 @@ struct SettingsView: View {
                     settingRow(title: .webSearch, description: .webSearchDesc, icon: "magnifyingglass", isOn: $settings.webSearchEnabled)
                     settingRow(title: .notification, description: .notificationDesc, icon: "bell", isOn: $settings.notificationEnabled)
                     settingRow(title: .completionSound, description: .completionSoundDesc, icon: "speaker.wave.2", isOn: $settings.completionSoundEnabled)
+                    if settings.completionSoundEnabled {
+                        Picker(selection: $settings.completionSoundID) {
+                            ForEach(CompletionSoundOption.all) { option in
+                                Text(option.name).tag(option.id)
+                            }
+                        } label: {
+                            Text(LocalizedKey.completionSound.text)
+                        }
+                        .listRowBackground(AppPalette.groupedCard)
+                        .onChange(of: settings.completionSoundID) { selectedID in
+                            CompletionSoundPlayer.play(option: CompletionSoundOption.option(for: selectedID))
+                        }
+                    }
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.scriptManagement.text)) {

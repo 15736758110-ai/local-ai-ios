@@ -778,3 +778,11 @@
 - 分块模型在模型页显示为“当前暂不支持对话”，加载按钮禁用；本地回复入口直接返回结构化不支持错误，不再落到普通模型骨架占位回复。
 - 完成提示音统一收口到 `CompletionSoundPlayer`；系统 `Bloom`(1021) 替代旧 `Fanfare`(1025)，对话回复与下载完成共用同一开关和播放入口。
 - 边界：本次未实现 embeddings→Transformer 分块→LM Head 的自定义推理编排；该路径需要 MLState、prefill/infer 函数、KV 缓存、分词器和解码顺序，需另立批次并在真机验证内存与稳定性。VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-14 ANEMLL 最小推理编排、提示音选择与思考按钮移位
+
+- 新增 `AnemllLocalEngine`：按 embeddings → FFN chunk（`MLState` 保存 KV 缓存）→ LM Head 的顺序编排；当前只实现逐 token infer 路径，未接批量 prefill、padding、动态 slice 与旋转位置分支。
+- LM Head 为模型内建 argmax：16 个分片先按 `argmax_val` 选最优分片，再加分片偏移得到全局 token ID；EOS 优先读取 `generation_config.json`，缺省回退 Qwen EOS `151643`。
+- 设置页完成提示音改为可选择的内置系统声音列表并即时试听；选择 ID 持久化到 UserDefaults，对话回复与下载完成共用同一播放入口。
+- 深度思考开关从输入框下方独立胶囊行移到导航栏右上角，避免占用底部输入区空间。
+- 预防规则：ANEMLL 多组件模型必须先按 `.mlmodelc` 父目录识别分组；状态化 FFN 预测必须传入同一个 `MLState`；引擎输出长度受内存预算与上下文长度双重限制。批量 prefill、模型真实特征名、峰值内存、解码稳定性和多轮 KV 行为仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

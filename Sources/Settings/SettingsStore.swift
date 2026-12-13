@@ -31,6 +31,9 @@ final class SettingsStore: ObservableObject {
     @Published var completionSoundEnabled: Bool {
         didSet { UserDefaults.standard.set(completionSoundEnabled, forKey: "completionSoundEnabled") }
     }
+    @Published var completionSoundID: Int {
+        didSet { UserDefaults.standard.set(completionSoundID, forKey: CompletionSoundPlayer.soundIDKey) }
+    }
     @Published var backgroundRefreshEnabled: Bool {
         didSet { UserDefaults.standard.set(backgroundRefreshEnabled, forKey: "backgroundRefreshEnabled") }
     }
@@ -73,6 +76,10 @@ final class SettingsStore: ObservableObject {
         defaultDownloadDirectory = SettingsStore.sanitizedDirectory(savedDirectory)
         notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true
         completionSoundEnabled = UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true
+        completionSoundID = UserDefaults.standard.integer(forKey: CompletionSoundPlayer.soundIDKey)
+        if completionSoundID == 0 {
+            completionSoundID = CompletionSoundOption.bloom.id
+        }
         backgroundRefreshEnabled = UserDefaults.standard.object(forKey: "backgroundRefreshEnabled") as? Bool ?? true
         githubAccelerationEnabled = UserDefaults.standard.object(forKey: "githubAccelerationEnabled") as? Bool ?? true
         webSearchEnabled = UserDefaults.standard.object(forKey: "webSearchEnabled") as? Bool ?? true

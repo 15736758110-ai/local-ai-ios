@@ -192,6 +192,19 @@ struct ChatView: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
+                            chat.toggleReasoning()
+                        } label: {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundColor(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
+                                .frame(width: 38, height: 38)
+                                .background(Circle().fill(AppPalette.secondaryBackground))
+                        }
+                        .accessibilityLabel("深度思考开关")
+                        .accessibilityHint(chat.reasoningEnabled ? "思考已开启" : "思考已关闭")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
                             chat.clear()
                         } label: {
                             Image(systemName: "square.and.pencil")
@@ -290,7 +303,6 @@ struct ChatView: View {
                 voiceInputBar
             } else {
                 textInputRow
-                reasoningChipRow
             }
         }
         .padding(.horizontal, 12)
@@ -363,35 +375,6 @@ struct ChatView: View {
         .frame(minHeight: 52)
         .background(AppPalette.secondaryBackground)
         .clipShape(Capsule())
-    }
-
-    private var reasoningChipRow: some View {
-        HStack(spacing: 8) {
-            Button {
-                chat.toggleReasoning()
-            } label: {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
-                        .frame(width: 6, height: 6)
-                    Text("深度思考")
-                        .font(.caption)
-                }
-                .foregroundColor(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 30)
-                .background(chat.reasoningEnabled ? AppPalette.accent.opacity(0.12) : AppPalette.secondaryBackground)
-                .overlay(
-                    Capsule()
-                        .stroke(chat.reasoningEnabled ? AppPalette.accent.opacity(0.35) : Color.clear, lineWidth: 1)
-                )
-                .contentShape(Capsule())
-            }
-            .accessibilityLabel("深度思考开关")
-            .accessibilityHint(chat.reasoningEnabled ? "思考已开启" : "思考已关闭")
-
-            Spacer()
-        }
     }
 
     private var voiceCaption: String {

@@ -89,8 +89,7 @@ struct ModelsTemplatesView: View {
                 Section(header: AppSectionTitle(text: LocalizedKey.tabModels.text)) {
                     ForEach(modelManager.installedModels) { model in
                         let fileExists = FileManager.default.fileExists(atPath: model.localPath)
-                        let unsupported = modelManager.modelIsUnsupported(model)
-                        let loadDisabled = !model.isEnabled || !fileExists || unsupported
+                        let loadDisabled = !model.isEnabled || !fileExists
                         VStack(alignment: .leading, spacing: 8) {
                             AppRowView(
                                 icon: "sparkles",
@@ -456,8 +455,8 @@ struct ModelsTemplatesView: View {
         if !fileExists {
             return "模型文件缺失"
         }
-        if modelManager.modelIsUnsupported(model) {
-            return "ANEMLL 分块模型，当前暂不支持对话"
+        if modelManager.modelIsUnsupported(model) && !modelManager.predictionReady {
+            return "ANEMLL 模型编排加载中"
         }
         if !model.isEnabled {
             return "已停用"
