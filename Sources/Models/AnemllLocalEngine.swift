@@ -27,28 +27,31 @@ final class AnemllLocalEngine: @unchecked Sendable {
     }
 
     private let embedModel: MLModel
-    private let ffnModel: MLModel
+    private let ffnModels: [MLModel]
     private let lmHeadModel: MLModel
     private let tokenizer: Tokenizers.Tokenizer
     private let predictionQueue = DispatchQueue(label: "com.localaiapp.anemll", qos: .userInitiated)
     private var ffnState: MLState?
     private let eosTokenIDs: Set<Int>
-    private let contextLength = 2048
-    private let lmHeadChunkCount = 16
-    private let lmHeadChunkSize = 9496
+    private let contextLength: Int
+    private let vocabSize: Int
 
     private init(
         embedModel: MLModel,
-        ffnModel: MLModel,
+        ffnModels: [MLModel],
         lmHeadModel: MLModel,
         tokenizer: Tokenizers.Tokenizer,
-        eosTokenIDs: Set<Int>
+        eosTokenIDs: Set<Int>,
+        contextLength: Int,
+        vocabSize: Int
     ) {
         self.embedModel = embedModel
-        self.ffnModel = ffnModel
+        self.ffnModels = ffnModels
         self.lmHeadModel = lmHeadModel
         self.tokenizer = tokenizer
         self.eosTokenIDs = eosTokenIDs
+        self.contextLength = contextLength
+        self.vocabSize = vocabSize
     }
 
     static func load(directory: URL) async throws -> AnemllLocalEngine {
@@ -58,7 +61,7 @@ final class AnemllLocalEngine: @unchecked Sendable {
             options: [.skipsHiddenFiles]
         )
         var embedURL: URL?
-        var ffnURL: URL?
+        var ffnURLs: [URL] = []
         var lmHeadURL: URL?
 
         for child in children {
@@ -71,14 +74,15 @@ final class AnemllLocalEngine: @unchecked Sendable {
             } else if name.contains("lm_head") || name.contains("lmhead") || name.hasSuffix("_head.mlmodelc") {
                 lmHeadURL = child
             } else if name.contains("ffn") || name.contains("chunk") || name.contains("transformer") {
-                ffnURL = child
+                ffnURLs.append(child)
             }
         }
 
         guard let embedSource = embedURL else {
             throw EngineError.missingModelComponent("embeddings")
         }
-        guard let ffnSource = ffnURL else {
+        ffnURLs.sort { $0.path < $1.path }
+        guard !ffnURLs.isEmpty else {
             throw EngineError.missingModelComponent("FFN/Transformer")
         }
         guard let lmHeadSource = lmHeadURL else {
@@ -86,17 +90,21 @@ final class AnemllLocalEngine: @unchecked Sendable {
         }
 
         let embedModel = try MLModel(contentsOf: embedSource)
-        let ffnModel = try MLModel(contentsOf: ffnSource)
+        let ffnModels = try ffnURLs.map { try MLModel(contentsOf: $0) }
         let lmHeadModel = try MLModel(contentsOf: lmHeadSource)
         let tokenizer = try await AutoTokenizer.from(modelFolder: directory)
         let eosTokenIDs = Self.loadEosTokenIDs(in: directory)
+        let contextLength = Self.loadConfigInt(keys: ["max_position_embeddings", "n_ctx"], in: directory, fallback: 2048)
+        let vocabSize = Self.loadConfigInt(keys: ["vocab_size"], in: directory, fallback: 151936)
 
         return AnemllLocalEngine(
             embedModel: embedModel,
-            ffnModel: ffnModel,
+            ffnModels: ffnModels,
             lmHeadModel: lmHeadModel,
             tokenizer: tokenizer,
-            eosTokenIDs: eosTokenIDs
+            eosTokenIDs: eosTokenIDs,
+            contextLength: contextLength,
+            vocabSize: vocabSize
         )
     }
 
@@ -117,7 +125,7 @@ final class AnemllLocalEngine: @unchecked Sendable {
             throw EngineError.invalidTokenCount
         }
 
-        ffnState = ffnModel.makeState()
+        ffnState = ffnModels[0].makeState()
         var hiddenStates: MLMultiArray?
 
         for (position, tokenID) in tokens.enumerated() {
@@ -177,6 +185,10 @@ final class AnemllLocalEngine: @unchecked Sendable {
     }
 
     private func runFFN(hiddenStates: MLMultiArray, position: Int) throws -> MLMultiArray {
+        guard let state = ffnState else {
+            throw EngineError.missingModelComponent("FFN KV 缓存状态")
+        }
+
         let positionIDs = try MLMultiArray(shape: Self.numberShape([1]), dataType: .int32)
         positionIDs[0] = NSNumber(value: position)
 
@@ -184,21 +196,22 @@ final class AnemllLocalEngine: @unchecked Sendable {
         currentPosition[0] = NSNumber(value: position)
 
         let causalMask = try makeCausalMask(position: position)
-        let provider = try MLDictionaryFeatureProvider(dictionary: [
-            "hidden_states": hiddenStates,
-            "position_ids": positionIDs,
-            "causal_mask": causalMask,
-            "current_pos": currentPosition
-        ])
+        var currentHidden = hiddenStates
 
-        guard let state = ffnState else {
-            throw EngineError.missingModelComponent("FFN KV 缓存状态")
+        for ffnModel in ffnModels {
+            let provider = try MLDictionaryFeatureProvider(dictionary: [
+                "hidden_states": currentHidden,
+                "position_ids": positionIDs,
+                "causal_mask": causalMask,
+                "current_pos": currentPosition
+            ])
+            let output = try ffnModel.prediction(from: provider, using: state, options: MLPredictionOptions())
+            guard let outputHidden = output.featureValue(for: "output_hidden_states")?.multiArrayValue else {
+                throw EngineError.missingOutputFeature("output_hidden_states")
+            }
+            currentHidden = outputHidden
         }
-        let output = try ffnModel.prediction(from: provider, using: state, options: MLPredictionOptions())
-        guard let outputHidden = output.featureValue(for: "output_hidden_states")?.multiArrayValue else {
-            throw EngineError.missingOutputFeature("output_hidden_states")
-        }
-        return outputHidden
+        return currentHidden
     }
 
     private func predictToken(hiddenStates: MLMultiArray) throws -> Int {
@@ -212,9 +225,15 @@ final class AnemllLocalEngine: @unchecked Sendable {
             throw EngineError.missingOutputFeature("argmax_val")
         }
 
+        let chunkCount = min(idxArray.count, scoreArray.count)
+        guard chunkCount > 0 else {
+            throw EngineError.missingOutputFeature("LM Head argmax 分片")
+        }
+        let layout = lmHeadLayout(chunkCount: chunkCount)
+
         var bestChunk = 0
         var bestScore = -Float.infinity
-        for chunk in 0..<lmHeadChunkCount {
+        for chunk in 0..<chunkCount {
             let score = scoreArray[chunk].floatValue
             if score > bestScore {
                 bestScore = score
@@ -223,7 +242,22 @@ final class AnemllLocalEngine: @unchecked Sendable {
         }
 
         let localTokenID = idxArray[bestChunk].intValue
-        return localTokenID + bestChunk * lmHeadChunkSize
+        return localTokenID + layout.offsets[bestChunk]
+    }
+
+    private func lmHeadLayout(chunkCount: Int) -> (sizes: [Int], offsets: [Int]) {
+        let base = vocabSize / chunkCount
+        let remainder = vocabSize % chunkCount
+        var sizes: [Int] = []
+        var offsets: [Int] = []
+        var runningOffset = 0
+        for index in 0..<chunkCount {
+            let size = max(1, base + (index < remainder ? 1 : 0))
+            sizes.append(size)
+            offsets.append(runningOffset)
+            runningOffset += size
+        }
+        return (sizes, offsets)
     }
 
     private func makeCausalMask(position: Int) throws -> MLMultiArray {
@@ -238,6 +272,25 @@ final class AnemllLocalEngine: @unchecked Sendable {
 
     private static func numberShape(_ values: [Int]) -> [NSNumber] {
         return values.map { NSNumber(value: $0) }
+    }
+
+    private static func loadConfigInt(keys: [String], in directory: URL, fallback: Int) -> Int {
+        let configURL = directory.appendingPathComponent("config.json")
+        guard let data = try? Data(contentsOf: configURL) else {
+            return fallback
+        }
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return fallback
+        }
+        for key in keys {
+            if let number = object[key] as? NSNumber {
+                return number.intValue
+            }
+            if let value = object[key] as? Int {
+                return value
+            }
+        }
+        return fallback
     }
 
     private static func loadEosTokenIDs(in directory: URL) -> Set<Int> {

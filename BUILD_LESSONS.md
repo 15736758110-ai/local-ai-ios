@@ -802,3 +802,10 @@
 - 根因：`init` 中给 `completionSoundID` 赋值后又直接读取该属性；Swift 要求所有存储属性初始化完成前，不能通过 `self` 访问属性，因此触发 “property access before all stored properties are initialized”。
 - 修复：先把 UserDefaults 读取值写入局部变量 `savedSoundID`，补默认值后再赋值给 `completionSoundID`。
 - 预防规则：初始化方法内对默认值回退、条件判断必须使用局部变量，不要在全部属性初始化完成前回读 `self.xxx`。
+
+## 2026-12-14 第二百一十九批：ANEMLL 多分片 FFN 与动态 LM Head 布局适配
+
+- 背景：手机截图为双 FFN chunk 的 LUT6 仓库；首版引擎只保存一个 FFN 模型，循环到第二个分块时会丢失第一层隐藏状态；LM Head 分片数和偏移也按单 chunk 目标仓库硬编码。
+- 修复：FFN `.mlmodelc` 按文件名排序后全部加载，逐片复用同一个 `MLState` 传递隐藏状态；上下文长度与词表大小从 `config.json` 读取，LM Head 偏移按实际输出分片数和 `vocab_size` 均分计算。
+- 预防规则：ANEMLL 模型分组必须以父目录为准；FFN chunk 数量、LM Head split、上下文和词表不能写死为某一仓库参数；运行时先核对模型 description 的输入输出特征，再进入生成。
+- 未完成边界：双 chunk 状态兼容性、批量 prefill、模型真实 metadata、峰值内存、解码稳定性和多轮 KV 行为仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
