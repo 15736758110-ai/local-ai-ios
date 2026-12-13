@@ -573,8 +573,7 @@ struct TypewriterText: View {
         cursorVisible = true
         startCursorTimer()
 
-        let nextTimer = Timer(timeInterval: 0.016, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
+        let nextTimer = Timer(timeInterval: 0.016, repeats: true) { _ in
             DispatchQueue.main.async {
                 let backlog = self.text.count - self.shownCount
                 let step = backlog > 30 ? 6 : backlog > 12 ? 4 : 2
@@ -590,9 +589,9 @@ struct TypewriterText: View {
 
     private func startCursorTimer() {
         guard cursorTimer == nil else { return }
-        let timer = Timer(timeInterval: 0.45, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.45, repeats: true) { _ in
             DispatchQueue.main.async {
-                self?.cursorVisible.toggle()
+                self.cursorVisible.toggle()
             }
         }
         RunLoop.main.add(timer, forMode: .common)
