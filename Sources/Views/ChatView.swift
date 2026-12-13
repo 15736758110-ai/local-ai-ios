@@ -586,7 +586,7 @@ struct MessageBubble: View {
                     footerView(replySpeed: replySpeed)
                 }
             }
-            .padding(isUser ? EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12) : .zero)
+            .padding(isUser ? EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12) : EdgeInsets())
             .background(isUser ? AppPalette.accent : Color.clear)
             .foregroundColor(isUser ? Color.white : AppPalette.primaryText)
             .clipShape(RoundedRectangle(cornerRadius: 18))
