@@ -131,7 +131,7 @@ final class RemoteModelStore: ObservableObject {
                 var rawBody = ""
                 for try await line in asyncBytes.lines {
                     let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if trimmed.isEmpty || trimmed == "[DONE]" {
+                    if trimmed.isEmpty || trimmed == "[DONE]" || trimmed.hasPrefix(":") {
                         continue
                     }
 
