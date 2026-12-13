@@ -21,6 +21,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: SwiftTransformers
+      - framework: AppIntents
         product: Transformers
     settings:
       base:

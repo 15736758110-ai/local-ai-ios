@@ -753,3 +753,12 @@
 - 修复：改为 struct `ReplyCancelled: Error, LocalizedError`，保留本地化描述，调用处参数不变。
 - 预防规则：纯标记型错误或状态类型优先使用 struct；enum 只在需要多个枚举 case 时使用；新增类型后先确认可被无参构造。
 - 未完成边界：本地 LLM 生成接口尚未暴露取消回调；当前停止路径主要覆盖远程 SSE 请求；本地模型与真机交互仍需 iPhone 复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第二百一十五批：AppIntents 框架链接缺失与 HF 清单 API 路由修复
+
+- 失败运行：`49163853293`；失败阶段：Build and Archive，xcodebuild 退出码 65；链接阶段报 AppIntents `AppIntent`、`IntentResult`、`IntentParameter` 等符号未定义。
+- 根因：源码 `import AppIntents` 后，`project.yml` 的 target 依赖只声明了 SwiftTransformers；现有 `OTHER_SWIFT_FLAGS` 又禁用了 AppIntents 自动链接，链接器找不到 AppIntents framework。
+- 修复：在 `project.yml` target `dependencies` 增加 `- framework: AppIntents`；Swift 源码无需改动协议声明。
+- 预防规则：新增系统 framework 的 `import` 时，必须同时在 XcodeGen target dependencies 显式链接该 framework；仅靠 Swift import 或关闭自动链接的编译标志不能替代链接依赖。
+- HF 清单 403 修复：镜像对网页树路由 `/{repo}/tree/main` 返回验证 403，官方 API 路由 `/api/models/{owner}/{repo}/tree/main` 可达；清单与 metadata 请求统一改走 API 路由，并补浏览器 User-Agent 与 JSON Accept 请求头。
+- 未完成边界：LFS 大文件断点续传、私有仓库/Token、真机网络下的 HF 与镜像稳定性、模型特征名、分词器匹配、上下文长度、KV cache 和峰值内存仍需 iPhone 复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

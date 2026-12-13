@@ -62,6 +62,13 @@ enum ModelSourceImporter {
         return URLSession(configuration: configuration)
     }()
 
+    private static func modelRequest(url: URL) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
     private static let tokenizerFileNames: Set<String> = [
         "tokenizer.json",
         "tokenizer_config.json",
@@ -130,17 +137,16 @@ enum ModelSourceImporter {
 
         treeLoop: for endpoint in endpoints {
             branchLoop: for branch in branches {
-                let segments = [resolvedSource.owner, resolvedSource.repo, "tree", branch]
+                let segments = ["api", "models", resolvedSource.owner, resolvedSource.repo, "tree", branch]
                 guard let url = makeURL(endpoint: endpoint, segments: segments, queryItems: [
-                    URLQueryItem(name: "recursive", value: "true"),
-                    URLQueryItem(name: "blobs", value: "true")
+                    URLQueryItem(name: "recursive", value: "true")
                 ]) else {
                     throw ModelSourceError.invalidURL
                 }
 
                 do {
                     let (data, response) = try await retryable {
-                        try await session.data(from: url)
+                        try await session.data(for: modelRequest(url: url))
                     }
                     guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                         let status = (response as? HTTPURLResponse)?.statusCode
@@ -168,13 +174,13 @@ enum ModelSourceImporter {
 
     private static func fetchSiblingEntries(resolved: ResolvedSource, endpoints: [Endpoint]) async -> [Entry] {
         for endpoint in endpoints {
-            let segments = [resolved.owner, resolved.repo]
+            let segments = ["api", "models", resolved.owner, resolved.repo]
             guard let url = makeURL(endpoint: endpoint, segments: segments, queryItems: nil) else {
                 continue
             }
             do {
                 let (data, response) = try await retryable {
-                    try await session.data(from: url)
+                    try await session.data(for: modelRequest(url: url))
                 }
                 guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                     continue
@@ -286,7 +292,7 @@ enum ModelSourceImporter {
 
                 do {
                     let (location, response) = try await retryable {
-                        try await session.download(from: url)
+                        try await session.download(for: modelRequest(url: url))
                     }
                     guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                         let status = (response as? HTTPURLResponse)?.statusCode
