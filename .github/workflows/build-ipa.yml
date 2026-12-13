@@ -1,9 +1,9 @@
 name: build-ipa
 
-# 同一分支重复推送时排队保留旧运行；每个 runner 使用独立工作区，按提交 SHA 构建。
+# 同一分支重复推送时取消旧运行；每个 runner 使用独立工作区，按提交 SHA 构建。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 # Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 无签名归档 -> Payload 手动打包 IPA。
 # 不调用归档导出流程；产物为未签名 IPA。编译产物放入固定 DerivedData，便于后续增量缓存复用。
@@ -48,21 +48,30 @@ jobs:
       - name: Verify Xcode
         run: xcodebuild -version
 
+      - name: Cache XcodeGen
+        uses: actions/cache@v4
+        with:
+          path: .tools/xcodegen
+          key: xcodegen-${{ runner.os }}-${{ hashFiles('.github/workflows/build-ipa.yml') }}
+
       # 不走 Homebrew：macOS Intel 平台自制包已于 2025-08 停止支持，
       # brew 会退化成源码编译，单这一步就要 5 分钟以上。
-      # 改用 XcodeGen 官方 release 的通用二进制（x86_64 + arm64，约 5.8MB）。
+      # 改用 XcodeGen 官方 release 的通用二进制（x86_64 + arm64，约 5.8MB），并缓存到工作区。
       - name: Ensure XcodeGen
         run: |
           set -euo pipefail
-          if command -v xcodegen >/dev/null 2>&1; then
-            xcodegen --version
+          tool_dir=".tools/xcodegen"
+          if [ -x "$tool_dir/bin/xcodegen" ]; then
+            "$tool_dir/bin/xcodegen" --version
+            echo "$tool_dir/bin" >> "$GITHUB_PATH"
             exit 0
           fi
+          mkdir -p .tools
           curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
-          unzip -q /tmp/xcodegen.zip -d /tmp/xg
-          chmod +x /tmp/xg/xcodegen/bin/xcodegen
-          echo "/tmp/xg/xcodegen/bin" >> "$GITHUB_PATH"
-          /tmp/xg/xcodegen/bin/xcodegen --version
+          unzip -q /tmp/xcodegen.zip -d .tools
+          chmod +x "$tool_dir/bin/xcodegen"
+          echo "$tool_dir/bin" >> "$GITHUB_PATH"
+          "$tool_dir/bin/xcodegen" --version
 
       - name: Generate Xcode Project
         run: xcodegen generate
@@ -71,7 +80,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/DerivedData
-          key: derived-${{ runner.os }}-main
+          key: derived-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          restore-keys: |
+            derived-${{ runner.os }}-
 
       - name: Build and Archive
         env:
@@ -87,6 +98,8 @@ jobs:
             -destination generic/platform=iOS \
             -derivedDataPath build/DerivedData \
             -archivePath build/LocalAIApp.xcarchive \
+            -parallelizeTargets YES \
+            -jobs 4 \
             -quiet \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
