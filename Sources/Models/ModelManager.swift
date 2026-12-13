@@ -386,6 +386,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     }
 
     // 查找同模型旁边的本地分词器目录；目录内必须包含 tokenizer.json，避免首次推理再联网回 Hugging Face。
+    // 兼容 HF 仓库把 tokenizer.json 与 tokenizer_config.json 松散放在模型目录旁边的布局。
     private func tokenizerDirectory(for modelURL: URL) -> URL? {
         let manager = FileManager.default
         let parent = modelURL.deletingLastPathComponent()
@@ -393,6 +394,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         let candidates = [
             parent.appendingPathComponent(baseName + "-tokenizer"),
             parent.appendingPathComponent("tokenizer"),
+            parent,
             modelURL
         ]
         for candidate in candidates {

@@ -345,7 +345,7 @@ struct ModelsTemplatesView: View {
             .navigationBarTitleDisplayMode(.inline)
             .fileImporter(
                 isPresented: $showModelImporter,
-                allowedContentTypes: [.fileURL],
+                allowedContentTypes: [.fileURL, .folder],
                 allowsMultipleSelection: false
             ) { result in
                 handleImport(result: result, importer: modelManager.importModel(fileURL:))

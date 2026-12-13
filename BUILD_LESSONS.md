@@ -685,3 +685,10 @@
 - 平滑滚动不能只监听消息 ID：还需监听最后一条助手消息正文字符数，随增量内容持续跟随到底部；滚动触发加短节流，避免每个分片都重复发起动画。用户手动上翻后是否暂停自动跟随，留待后续真机体验优化。
 - SwiftUI View 是值类型结构体，Timer 闭包不能写 `[weak self]`；视图消失时作废定时器即可，避免弱引用非类类型编译错误。
 - 本轮只调整流式节奏、光标、滚动和持久化节流；围栏代码块继续走现有代码卡片，行内加粗、标题等 Markdown 样式仍未单独渲染。VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第二百零六批：Core ML 模型导入目录与分词器布局兼容
+
+- HF 上的 Core ML 仓库常把 `tokenizer.json`、`tokenizer_config.json` 松散放在模型包旁边，而不是放进 `<模型名>-tokenizer` 或 `tokenizer` 子目录；分词器查找候选补充模型父目录，避免标准仓库布局被误判为缺少分词器。
+- 模型导入选择器补充 `.folder`，允许选择 `.mlmodelc` 这类编译模型目录；现有目录复制逻辑继续复用 `AppDirectories.copyFile`，不单独写目录拷贝。
+- 模型兼容性核对规则：当前 Swift Transformers `LanguageModel` 包装要求输入特征为 `inputIds`、输出为 `logits`；部分社区 CoreMLPipelines 导出模型使用 `input_ids` 特征名，当前 App 会识别为普通模型，不能仅凭仓库标签是 Core ML 或文件后缀是 `.mlmodelc` 就判定可直接对话。
+- 未完成边界：模型目录在 iPhone 文件选择器中的可达性、松散分词器随目录复制后的真实加载顺序、不同导出模型的聊天模板与内存占用，仍需真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
