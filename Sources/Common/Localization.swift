@@ -115,6 +115,8 @@ enum LocalizedKey: String {
     case mirrorName = "mirror_name"
     case mirrorURL = "mirror_url"
     case addMirror = "add_mirror"
+    case hfBaseURL = "hf_base_url"
+    case hfBaseURLDesc = "hf_base_url_desc"
     case languageDesc = "language_desc"
     case appearanceDesc = "appearance_desc"
     case browserSettings = "browser_settings"
@@ -244,6 +246,8 @@ enum LocalizedKey: String {
         "mirror_name": "镜像名称",
         "mirror_url": "镜像前缀地址",
         "add_mirror": "新增镜像",
+        "hf_base_url": "模型站自定义地址",
+        "hf_base_url_desc": "填写 Hugging Face 或可用代理的基础地址；留空时依次尝试直连和公共镜像。",
         "language_desc": "切换界面显示语言，设置后保持不变。",
         "appearance_desc": "选择浅色、深色外观，或跟随系统主题。",
         "browser_settings": "浏览器设置",
@@ -366,6 +370,8 @@ enum LocalizedKey: String {
         "mirror_name": "Mirror Name",
         "mirror_url": "Mirror Prefix URL",
         "add_mirror": "Add Mirror",
+        "hf_base_url": "Custom Model Repository Address",
+        "hf_base_url_desc": "Enter a Hugging Face origin or an available proxy base; leave empty to try direct and the public mirror.",
         "language_desc": "Switch the interface language; the choice stays saved.",
         "appearance_desc": "Choose light, dark, or the system appearance.",
         "browser_settings": "Browser Settings",

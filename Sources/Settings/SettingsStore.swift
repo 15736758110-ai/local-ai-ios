@@ -53,6 +53,9 @@ final class SettingsStore: ObservableObject {
             }
         }
     }
+    @Published var hfBaseURL: String {
+        didSet { UserDefaults.standard.set(hfBaseURL, forKey: "hfBaseURL") }
+    }
 
     init() {
         let languageRaw = UserDefaults.standard.string(forKey: "appLanguage") ?? AppLanguage.zh.rawValue
@@ -75,6 +78,7 @@ final class SettingsStore: ObservableObject {
         webSearchEnabled = UserDefaults.standard.object(forKey: "webSearchEnabled") as? Bool ?? true
         developerModeEnabled = UserDefaults.standard.object(forKey: "developerModeEnabled") as? Bool ?? false
         downloadMirrorEnabled = UserDefaults.standard.object(forKey: "downloadMirrorEnabled") as? Bool ?? true
+        hfBaseURL = SettingsStore.sanitizedBaseURL(UserDefaults.standard.string(forKey: "hfBaseURL") ?? "")
 
         let loadedMirrors: [DownloadMirror]
         if let data = UserDefaults.standard.data(forKey: "downloadMirrors"),
@@ -97,6 +101,20 @@ final class SettingsStore: ObservableObject {
             if component.isEmpty || component == "." || component == ".." {
                 return "Downloads"
             }
+        }
+        return trimmed
+    }
+
+    private static func sanitizedBaseURL(_ raw: String) -> String {
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return ""
+        }
+        if !trimmed.contains("://") {
+            trimmed = "https://" + trimmed
+        }
+        while trimmed.hasSuffix("/") {
+            trimmed.removeLast()
         }
         return trimmed
     }

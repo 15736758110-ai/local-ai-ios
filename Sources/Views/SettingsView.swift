@@ -156,6 +156,12 @@ struct SettingsView: View {
                         }
                         .listRowBackground(AppPalette.groupedCard)
                     }
+                    TextField(LocalizedKey.hfBaseURL.text, text: $settings.hfBaseURL)
+                        .keyboardType(.URL)
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .listRowBackground(AppPalette.groupedCard)
+                    descriptionText(.hfBaseURLDesc)
                     Button {
                         settings.addMirror()
                     } label: {

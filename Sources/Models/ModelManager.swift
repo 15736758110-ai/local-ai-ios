@@ -85,6 +85,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     @Published var inputFeatureBindings: [MLFeatureBinding] = []
     @Published var outputFeatureBindings: [MLFeatureBinding] = []
     @Published var modelSourceURL: String = ""
+    var hfBaseURL: String = ""
     @Published var isModelDownloading: Bool = false
     @Published var modelDownloadProgress: Double = 0
     @Published var modelDownloadStatus: String = ""
@@ -242,7 +243,7 @@ final class ModelManager: ObservableObject, ModelManaging {
 
         modelDownloadTask = Task {
             do {
-                let entries = try await ModelSourceImporter.fetchEntries(resolved: resolved)
+                let entries = try await ModelSourceImporter.fetchEntries(resolved: resolved, baseURL: hfBaseURL)
                 let selected = ModelSourceImporter.orderedDownloadEntries(entries.filter { ModelSourceImporter.shouldInclude($0) })
                 let hasModelArtifact = selected.contains { ModelSourceImporter.containsModelArtifact($0.path) }
                 guard hasModelArtifact else {
@@ -273,7 +274,8 @@ final class ModelManager: ObservableObject, ModelManaging {
                     let downloadedDestination = try await ModelSourceImporter.download(
                         entry: entry,
                         resolved: resolved,
-                        baseDirectory: baseDirectory
+                        baseDirectory: baseDirectory,
+                        baseURL: hfBaseURL
                     )
                     downloadedBytes += max(0, entry.size ?? AppDirectories.fileSize(of: downloadedDestination))
                     let progress = totalBytes > 0 ? Double(downloadedBytes) / Double(totalBytes) : 0
