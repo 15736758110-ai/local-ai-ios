@@ -275,15 +275,15 @@ enum ModelSourceImporter {
         }
         branchCandidates.append("main")
         branchCandidates.append("master")
-        var seenBranches = Set<String>()
         var lastError: Error?
 
         downloadLoop: for endpoint in endpoints {
+            var endpointBranches = Set<String>()
             branchLoop: for branch in branchCandidates {
-                if seenBranches.contains(branch) {
+                if endpointBranches.contains(branch) {
                     continue
                 }
-                seenBranches.insert(branch)
+                endpointBranches.insert(branch)
 
                 let fileSegments = entry.path.split(separator: "/").map(String.init)
                 let segments = [resolved.owner, resolved.repo, "resolve", branch] + fileSegments
@@ -325,13 +325,7 @@ enum ModelSourceImporter {
             result.append(Endpoint(scheme: scheme, host: host, pathPrefix: prefix))
         }
 
-        let fallbackHosts: [String]
-        if let host = resolved.host, hubHosts.contains(host) {
-            fallbackHosts = [host] + hubHosts.filter { $0 != host }
-        } else {
-            fallbackHosts = hubHosts
-        }
-        for host in fallbackHosts {
+        for host in hubHosts {
             result.append(Endpoint(scheme: "https", host: host, pathPrefix: ""))
         }
         return result
