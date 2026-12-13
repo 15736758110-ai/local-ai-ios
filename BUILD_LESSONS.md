@@ -700,3 +700,10 @@
 - 系统文件选择器改为多选，允许一次选择模型目录和旁边的分词器文件；下载过程展示进度、当前文件、状态与取消入口。下载结束后只提示缺少分词器等结构问题，真正的 `inputIds/logits` 特征兼容性仍需点加载后由 Core ML 描述和 `LanguageModel` 包装判定。
 - 筛选规则继续排除 GGUF、ONNX、MLX、README、许可证文本和隐藏辅助文件；WhisperKit 这类拆分音频编码器、频谱器和解码器的语音识别模型不属于当前纯文本对话链路，即使仓库含 Core ML 后缀也不能直接聊天。
 - 未完成边界：HF 网络可达性、大模型 LFS 断点恢复、目录复制到 App Sandbox 后的加载顺序、模型聊天模板、上下文长度、KV cache、峰值内存和连续问答稳定性仍需 iPhone 真机复核；VM 无 Swift/Xcode，提交前只完成源码引用、本地化键、路径结构、括号平衡与 Swift 5.0 保守写法静态检查，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第二百零八批：字符串文件名扩展名编译修正
+
+- `String` 本身没有 `pathExtension` 属性；只有 `URL` 或 `NSString` 提供扩展名。从路径组件得到的普通字符串取扩展名时，必须先桥接为 `(name as NSString).pathExtension`，不能直接写 `name.pathExtension`。
+- Actions 首跑根因：`ModelSourceImporter.swift` 在仓库文件名筛选处对普通字符串调用 `pathExtension`，Swift 前端报 `value of type 'String' has no member 'pathExtension'`；其余 URL 变量上的扩展名读取不受影响。
+- 预防规则：新增文件筛选逻辑时先区分变量是 URL、NSString 还是纯 String；Swift 5.0 下不引入新的路径快捷扩展，避免为一处扩展名读取增加全局辅助类型。
+- 未完成边界：本次只修复编译层类型错误；HF 下载、模型加载、分词器匹配、上下文长度、KV cache 和峰值内存仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

@@ -119,7 +119,8 @@ enum ModelSourceImporter {
         if Self.tokenizerFileNames.contains(lastComponent) {
             return true
         }
-        if lastComponent.pathExtension.lowercased() == "mlmodel" {
+        let fileExtension = (lastComponent as NSString).pathExtension.lowercased()
+        if fileExtension == "mlmodel" {
             return true
         }
         let insideCoreMLPackage = components.contains { component in
@@ -129,7 +130,7 @@ enum ModelSourceImporter {
             return false
         }
         let outsidePackageTextTypes: Set<String> = ["md", "txt", "gitattributes"]
-        return !outsidePackageTextTypes.contains(lastComponent.pathExtension.lowercased())
+        return !outsidePackageTextTypes.contains(fileExtension)
     }
 
     static func download(entry: Entry, resolved: ResolvedSource, baseDirectory: URL) async throws -> URL {
