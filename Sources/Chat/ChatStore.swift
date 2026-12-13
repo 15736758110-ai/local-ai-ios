@@ -23,6 +23,9 @@ final class ChatStore: ObservableObject {
     private let attachmentStore = JsonStore<FileAttachment>(fileName: "chat_attachments")
     private let sessionStore = JsonStore<ChatSession>(fileName: "chat_sessions")
 
+    private var streamFlushTimer: Timer?
+    private var streamMessageID: UUID?
+
     // 模型管理器由 App 入口注入；对话状态通过它发起推理请求。
     weak var modelManager: ModelManager?
     weak var browserController: BrowserController?
@@ -146,6 +149,7 @@ final class ChatStore: ObservableObject {
 
     // 模型完整回复写入最后一条 assistant 消息；结构化代码块优先采用模型输出，缺失时再从围栏文本解析。
     func setAssistantReply(_ reply: ModelReply) {
+        invalidateStreamFlushTimer()
         guard let index = messages.lastIndex(where: { $0.role == .assistant }) else {
             return
         }
@@ -163,24 +167,54 @@ final class ChatStore: ObservableObject {
     }
 
     // 流式片段追加到最后一条 assistant 消息；片段按主线程 FIFO 入队，避免后台回调乱序覆盖文本。
+    // 代码块解析与 JSON 落盘做短节流，避免每个 token 都整文解析、整表编码造成主线程卡顿。
     func appendToLastAssistant(_ fragment: String) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self,
                   let index = self.messages.lastIndex(where: { $0.role == .assistant }) else {
                 return
             }
+            let messageID = self.messages[index].id
             let split = ThinkingParser.split(self.messages[index].content + fragment)
             self.messages[index].content = split.body
             self.messages[index].thinking = split.thinking
             self.streamingFragmentCount += 1
             self.lastStreamingFragment = fragment
-            let result = CodeBlockParser.parse(self.messages[index].content)
-            self.messages[index].codeBlocks = result.blocks
-            self.persistMessages()
+            self.scheduleStreamPersist(messageID: messageID)
         }
     }
 
+    private func scheduleStreamPersist(messageID: UUID) {
+        streamMessageID = messageID
+        streamFlushTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.22, repeats: false) { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.flushStreamPersistedMessage()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        streamFlushTimer = timer
+    }
+
+    private func flushStreamPersistedMessage() {
+        guard let messageID = streamMessageID,
+              let index = messages.firstIndex(where: { $0.id == messageID }),
+              messages[index].role == .assistant else {
+            return
+        }
+        let result = CodeBlockParser.parse(messages[index].content)
+        messages[index].codeBlocks = result.blocks
+        persistMessages()
+    }
+
+    private func invalidateStreamFlushTimer() {
+        streamFlushTimer?.invalidate()
+        streamFlushTimer = nil
+        streamMessageID = nil
+    }
+
     func clear() {
+        invalidateStreamFlushTimer()
         archiveCurrentSession()
         messages.removeAll()
         attachments.removeAll()
@@ -196,6 +230,7 @@ final class ChatStore: ObservableObject {
 
     // 切换历史会话：先归档当前未保存会话，再恢复历史消息与附件。
     func loadSession(id: UUID) {
+        invalidateStreamFlushTimer()
         archiveCurrentSession()
         guard let index = sessions.firstIndex(where: { $0.id == id }) else {
             return

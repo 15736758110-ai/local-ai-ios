@@ -25,6 +25,7 @@ struct ChatView: View {
     @State private var thinkingExpanded: Bool = true
     @State private var replyNow: Date = Date()
     @State private var clockTimer: Timer?
+    @State private var lastScrollAt: Date = Date(timeIntervalSince1970: 0)
     @FocusState private var inputFocused: Bool
 
     // 当前对话消息数量；供对话页状态角标展示。
@@ -35,6 +36,14 @@ struct ChatView: View {
     // 最后一条消息 ID；滚动监听按 ID 变化触发，避免整个消息数组刷新导致反复滚动。
     private var lastMessageID: UUID? {
         return chat.messages.last?.id
+    }
+
+    // 最后一条助手消息正文字符数；流式增量变化时持续跟随到底部，避免只在消息创建时滚动一次。
+    private var streamingTextCount: Int {
+        guard let message = chat.messages.last(where: { $0.role == .assistant }) else {
+            return 0
+        }
+        return message.contentCharacterCount
     }
 
     // 当前待发送附件数量；供附件条状态展示。
@@ -82,8 +91,13 @@ struct ChatView: View {
         guard let id = lastMessageID else {
             return
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
-            withAnimation(.easeOut(duration: 0.22)) {
+        let now = Date()
+        guard now.timeIntervalSince(lastScrollAt) > 0.08 else {
+            return
+        }
+        lastScrollAt = now
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            withAnimation(.easeOut(duration: 0.18)) {
                 proxy.scrollTo(id, anchor: .bottom)
             }
         }
@@ -138,6 +152,9 @@ struct ChatView: View {
                         scrollToLastMessage(proxy)
                     }
                     .onChange(of: lastMessageID) { _ in
+                        scrollToLastMessage(proxy)
+                    }
+                    .onChange(of: streamingTextCount) { _ in
                         scrollToLastMessage(proxy)
                     }
                     .onChange(of: chat.isReplying) { _ in
@@ -501,66 +518,102 @@ struct ThinkingStepsView: View {
     }
 }
 
-// 逐字上屏：流式输出按小段时间间隔追加到可见文本；静态消息和结束后的最终文本直接完整显示。
+// 逐字上屏：收到的片段先进入目标文本，显示层按帧补齐前缀；背压大时加快补齐，避免文字大量积压。
+// 流式阶段显示闪烁光标，静态消息和完成后的最终文本直接完整显示；减少动态效果时立即显示全文。
 struct TypewriterText: View {
     let text: String
     let animate: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shownCount: Int = 0
-    @State private var timer: Timer?
+    @State private var displayTimer: Timer?
+    @State private var cursorTimer: Timer?
+    @State private var cursorVisible: Bool = true
 
     var body: some View {
-        Text(String(text.prefix(shownCount)))
-            .onAppear {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(String(text.prefix(shownCount)))
+            if animate {
+                Text("|")
+                    .foregroundColor(AppPalette.accent)
+                    .opacity(cursorVisible ? 1 : 0)
+            }
+        }
+        .onAppear {
+            configureAnimation()
+        }
+        .onChange(of: text) { _ in
+            configureAnimation()
+        }
+        .onChange(of: animate) { newValue in
+            if newValue {
                 configureAnimation()
+            } else {
+                finishImmediately()
             }
-            .onChange(of: text) { _ in
-                configureAnimation()
-            }
-            .onChange(of: animate) { newValue in
-                if newValue {
-                    configureAnimation()
-                } else {
-                    finishImmediately()
-                }
-            }
-            .onDisappear {
-                stopTimer()
-            }
+        }
+        .onDisappear {
+            stopTimers()
+        }
     }
 
     private func configureAnimation() {
-        if !animate {
+        if !animate || reduceMotion {
             finishImmediately()
             return
         }
         if shownCount > text.count {
-            shownCount = 0
+            shownCount = text.count
         }
         guard shownCount < text.count else {
-            stopTimer()
+            stopDisplayTimer()
+            startCursorTimer()
             return
         }
-        stopTimer()
-        let nextTimer = Timer(timeInterval: 0.016, repeats: true) { _ in
+        stopDisplayTimer()
+        cursorVisible = true
+        startCursorTimer()
+
+        let nextTimer = Timer(timeInterval: 0.016, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
             DispatchQueue.main.async {
-                shownCount = min(text.count, shownCount + 2)
-                if shownCount >= text.count {
-                    stopTimer()
+                let backlog = self.text.count - self.shownCount
+                let step = backlog > 30 ? 6 : backlog > 12 ? 4 : 2
+                self.shownCount = min(self.text.count, self.shownCount + step)
+                if self.shownCount >= self.text.count {
+                    self.stopDisplayTimer()
                 }
             }
         }
         RunLoop.main.add(nextTimer, forMode: .common)
-        timer = nextTimer
+        displayTimer = nextTimer
+    }
+
+    private func startCursorTimer() {
+        guard cursorTimer == nil else { return }
+        let timer = Timer(timeInterval: 0.45, repeats: true) { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.cursorVisible.toggle()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        cursorTimer = timer
     }
 
     private func finishImmediately() {
-        stopTimer()
+        stopTimers()
         shownCount = text.count
+        cursorVisible = false
     }
 
-    private func stopTimer() {
-        timer?.invalidate()
-        timer = nil
+    private func stopDisplayTimer() {
+        displayTimer?.invalidate()
+        displayTimer = nil
+    }
+
+    private func stopTimers() {
+        stopDisplayTimer()
+        cursorTimer?.invalidate()
+        cursorTimer = nil
     }
 }
 
