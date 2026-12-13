@@ -745,3 +745,11 @@
 - 设置页临时缓存改为可手动清空，清完后本地状态同步刷新条数和字符数；模型对象不在该缓存清理范围内，仍需模型卸载入口释放。
 - 浏览器首页分类卡片接入固定站点导航，不再是静态占位；站点可达性和移动端排版仍需真机浏览器复核。
 - 未完成边界：单条消息删除后的上下文精简、书签同步、分类站点网络可达性、模型加载和峰值内存仍需 iPhone 复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第二百一十四批：停止生成标记错误类型编译失败
+
+- 失败阶段：Build and Archive，xcodebuild 退出码 65；Swift 诊断 `'ReplyCancelled' cannot be constructed because it has no accessible initializers`。
+- 根因：无 case 的 enum 自动初始化器不可访问，调用处无法执行 `ReplyCancelled()`；停止生成的标记错误类型误用了空枚举。
+- 修复：改为 struct `ReplyCancelled: Error, LocalizedError`，保留本地化描述，调用处参数不变。
+- 预防规则：纯标记型错误或状态类型优先使用 struct；enum 只在需要多个枚举 case 时使用；新增类型后先确认可被无参构造。
+- 未完成边界：本地 LLM 生成接口尚未暴露取消回调；当前停止路径主要覆盖远程 SSE 请求；本地模型与真机交互仍需 iPhone 复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
