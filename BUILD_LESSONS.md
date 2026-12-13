@@ -664,3 +664,12 @@
 - `WebSearchService` 与 `ChatStore` 按预算限制检索页数、摘要长度、网页上下文总量、历史消息数和附件文本长度；旧网页摘要在新一轮请求前释放。
 - 未完成边界：当前本地推理链路是 Core ML `LanguageModel`，其内部 KV cache、上下文窗口和线程数由框架封装；预算档先保存 `contextTokens` 与 `threadCount`，后续接入 llama.cpp / MLX 时再映射到运行参数。远程局域网模型不占用本机模型内存，不纳入本地模型卸载判断。
 - 预防规则：禁止创建第二个常驻 WebView；禁止把完整 HTML 或网页正文留在内存；本地推理不能并发触发；后台和低内存先释放网页内容、文本缓存，再卸载模型；4GB 设备的 Jetsam 表现需真机活动监视器或 Instruments 复核，VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第二百零四批：玻璃悬浮 Dock 与对话输入栏固定避让
+
+- 根视图底部 `safeAreaInset` 不再铺整块 `secondaryBackground`；Dock 和浏览器工具栏改为 `ultraThinMaterial` 半透明玻璃胶囊，背景透出各页面的蓝色渐变。
+- 对话输入栏从普通 VStack 尾部移入 `.safeAreaInset(edge: .bottom)`，确保附件条和输入框固定在主 Dock 上方，不被底部安全区或 Dock 遮挡。
+- 思考控件只保留短“思考”开关胶囊，不显示“难题答得更准、约一分钟”等长状态文案；开启/关闭状态通过圆点、边框和无障碍提示表达。
+- 预防规则：底部常驻栏的深色背景只能覆盖悬浮胶囊本身；不要把整个底部安全区铺满深色背景。页面背景由各页面渐变负责，Dock 玻璃效果只做遮罩，不额外绘制一条通栏底色。
+- Actions 65 编译错误根因：新增 `MemoryBudget.trim(_:limit:)` 调用点漏写 `limit:` 参数标签；`WebSearchService` 的 URLSession 闭包内调用私有方法必须显式写 `self.`。修复时逐处补齐标签，不改预算截断语义。
+- 未完成边界：Material 半透明效果、安全区间距和不同字号下的输入栏高度需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

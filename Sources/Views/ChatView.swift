@@ -145,15 +145,17 @@ struct ChatView: View {
                         scrollToLastMessage(proxy)
                     }
                 }
-
-                if !chat.attachments.isEmpty {
-                    AttachmentStrip(attachments: chat.attachments, remove: { id in
-                        chat.removeAttachment(id: id)
-                    })
-                    .padding(.horizontal)
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    if !chat.attachments.isEmpty {
+                        AttachmentStrip(attachments: chat.attachments, remove: { id in
+                            chat.removeAttachment(id: id)
+                        })
+                        .padding(.horizontal)
+                    }
+                    inputBar
                 }
-
-                inputBar
             }
             .background(
                 AppPalette.pageGradient(for: colorScheme)

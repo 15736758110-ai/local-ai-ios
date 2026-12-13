@@ -425,7 +425,7 @@ final class BrowserController: ObservableObject {
         webView.evaluateJavaScript(script) { [weak self] result, _ in
             guard let rawText = result as? String else { return }
             let compact = MemoryBudget.compactWhitespace(rawText)
-            let limited = MemoryBudget.trim(compact, MemoryBudget.current.pageCharacterLimit)
+            let limited = MemoryBudget.trim(compact, limit: MemoryBudget.current.pageCharacterLimit)
             MemoryManager.shared.releaseTemporaryText(key: "pageText")
             self?.extractedText = limited
             MemoryManager.shared.cacheTemporaryText(key: "pageText", value: limited)

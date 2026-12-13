@@ -125,14 +125,14 @@ final class ChatStore: ObservableObject {
         let profile = MemoryBudget.current
         let budgeted = sources.prefix(profile.searchPageCount).map { source in
             var copy = source
-            copy.title = MemoryBudget.trim(source.title, profile.snippetCharacterLimit)
-            copy.snippet = MemoryBudget.trim(source.snippet, profile.snippetCharacterLimit)
+            copy.title = MemoryBudget.trim(source.title, limit: profile.snippetCharacterLimit)
+            copy.snippet = MemoryBudget.trim(source.snippet, limit: profile.snippetCharacterLimit)
             return copy
         }
         let context = budgeted.map { source in
             "标题：\(source.title)\n链接：\(source.urlString)\n摘要：\(source.snippet)"
         }.joined(separator: "\n---\n")
-        return MemoryBudget.trim(context, profile.webContextCharacterLimit)
+        return MemoryBudget.trim(context, limit: profile.webContextCharacterLimit)
     }
 
     // 读取快捷指令 / Siri 唤起时传入的待处理指令；读取后清除队列。
@@ -313,7 +313,7 @@ final class ChatStore: ObservableObject {
             return
         }
         let rawText = TextFileParser.parse(url: url)
-        let text = MemoryBudget.trim(rawText, 5_000)
+        let text = MemoryBudget.trim(rawText, limit: 5_000)
         var size: Int64 = 0
         if let values = try? url.resourceValues(forKeys: [.fileSizeKey]), let fileSize = values.fileSize {
             size = Int64(fileSize)

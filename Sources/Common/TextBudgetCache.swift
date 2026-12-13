@@ -36,7 +36,7 @@ final class TextBudgetCache {
     }
 
     func store(key: String, text: String) {
-        let limited = MemoryBudget.trim(text, MemoryBudget.current.webContextCharacterLimit)
+        let limited = MemoryBudget.trim(text, limit: MemoryBudget.current.webContextCharacterLimit)
         guard !limited.isEmpty else {
             return
         }

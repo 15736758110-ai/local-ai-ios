@@ -83,7 +83,7 @@ struct RootTabView: View {
                 dock
             }
             .padding(.bottom, 6)
-            .background(AppPalette.secondaryBackground.ignoresSafeArea(edges: .bottom))
+            .background(.clear)
         }
         .sheet(isPresented: $showHistory) {
             BrowserRecordListView(
@@ -160,7 +160,7 @@ struct RootTabView: View {
             }
         }
         .padding(6)
-        .background(AppPalette.secondaryBackground)
+        .background(.ultraThinMaterial)
         .clipShape(Capsule())
         .padding(.horizontal, 16)
     }
@@ -203,7 +203,7 @@ struct RootTabView: View {
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 6)
-        .background(AppPalette.secondaryBackground)
+        .background(.ultraThinMaterial)
         .clipShape(Capsule())
         .padding(.horizontal, 20)
     }

@@ -80,7 +80,7 @@ final class WebSearchService {
                (200...299).contains(http.statusCode) {
                 sources = Self.parse(html: html)
             }
-            let budgetedSources = trimmedSources(sources)
+            let budgetedSources = self.trimmedSources(sources)
             if let encodedData = try? JSONEncoder().encode(budgetedSources),
                let encodedText = String(data: encodedData, encoding: .utf8) {
                 TextBudgetCache.shared.store(key: cacheKey, text: encodedText)
@@ -105,8 +105,8 @@ final class WebSearchService {
             }
             seenURLs.insert(source.urlString)
             var copy = source
-            copy.title = MemoryBudget.trim(source.title, profile.snippetCharacterLimit)
-            copy.snippet = MemoryBudget.trim(source.snippet, profile.snippetCharacterLimit)
+            copy.title = MemoryBudget.trim(source.title, limit: profile.snippetCharacterLimit)
+            copy.snippet = MemoryBudget.trim(source.snippet, limit: profile.snippetCharacterLimit)
             budgeted.append(copy)
         }
         return budgeted
