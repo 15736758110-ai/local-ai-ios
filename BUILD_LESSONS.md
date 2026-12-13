@@ -620,3 +620,10 @@
 - 流式回话前端：远程 SSE 片段与本地模型快照片段先按主线程 FIFO 追加到最后一条 assistant 消息；`TypewriterText` 在前端排队逐字揭示，Timer 加入 `RunLoop.common` 避免滚动跟踪时暂停；`ScrollViewReader` 按最后一条消息 ID 延迟一个渲染周期平滑滚到底部。网络分片不均匀由前端打字机节奏吸收，不等整段回复生成完再上屏。
 - 上次 Actions 编译错误已按日志修复：`modelManager` 是弱可选，错误分类处必须写 `modelManager?.remoteStore`；SSE 内容只能从 `chunk.choices?.first?.delta?.content` 或 `chunk.choices?.first?.message?.content` 读取，不能直接访问 `chunk.delta` / `chunk.message`。
 - 未完成边界：当前搜索服务先解析公开搜索结果页标题与摘要，尚未接入站内全文抓取、网页分块向量检索或引用打分排序；远程请求历史角色数组、请求取消、停止回复和重生成仍未接入。VM 无 Swift/Xcode，提交前仅完成源码引用、空白差异、类型边界与 Swift 5.0 保守写法静态检查，网址导航、标签切换、搜索摘要、逐字节奏和自动滚动需 iPhone 与联网环境真机复核，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第一百九十九批：非对话页深色背景修复
+
+- Actions `49045772125`（提交 `35ad304`）全步骤成功；上一批两处 Swift 编译错误（弱可选未链式解包、SSE 片段字段路径错误）已由该运行验证修复。
+- 非对话页黑底根因：`List`/`Form` 默认内容背景在深色模式下不透明，页面渐变被挡在后面；浏览器空 `WKWebView` 使用不透明系统背景，未加载页面时整片显示黑色。模型页、设置页改为渐变置于 `ZStack` 底层，列表/表单隐藏滚动内容背景并清除自身背景；浏览器 WebView 改为透明背景，无地址时叠加同风格空状态占位层。
+- 预防规则：SwiftUI 列表与表单要透出页面渐变时，渐变必须先放 `ZStack` 底层，再配合 `.scrollContentBackground(.hidden)` 和清除视图背景；`WKWebView` 空页面不能用不透明黑色系统背景，未加载地址时应由 App 自己的空状态占位层覆盖。
+- VM 无 Swift/Xcode，本轮提交前仅完成源码引用、括号平衡、空白差异与 Swift 5.0 保守写法静态检查；各页面渐变、卡片对比度和浏览器空状态仍需 iPhone 真机复核，真实编译结论以 macOS Actions 为准。

@@ -75,7 +75,10 @@ struct ModelsTemplatesView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ZStack {
+                AppPalette.pageGradient(for: colorScheme)
+                    .ignoresSafeArea()
+                List {
                 Section(header: AppSectionTitle(text: LocalizedKey.tabModels.text)) {
                     ForEach(modelManager.installedModels) { model in
                         let fileExists = FileManager.default.fileExists(atPath: model.localPath)
@@ -321,12 +324,10 @@ struct ModelsTemplatesView: View {
                         .listRowBackground(AppPalette.groupedCard)
                     }
                 }
+                }
+                .scrollContentBackground(.hidden)
+                .background(.clear)
             }
-            .scrollContentBackground(.hidden)
-            .background(
-                AppPalette.pageGradient(for: colorScheme)
-                    .ignoresSafeArea()
-            )
             .padding(.bottom, 72)
             .navigationTitle(LocalizedKey.tabModels.text)
             .navigationBarTitleDisplayMode(.inline)

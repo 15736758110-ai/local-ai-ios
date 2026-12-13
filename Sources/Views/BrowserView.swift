@@ -15,18 +15,18 @@ struct BrowserView: UIViewRepresentable {
         configuration.preferences.javaScriptEnabled = true
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
-        webView.backgroundColor = .systemBackground
-        webView.scrollView.backgroundColor = .systemBackground
-        webView.underPageBackgroundColor = .systemBackground
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
+        webView.underPageBackgroundColor = .clear
         webView.isOpaque = false
         controller.attach(webView: webView)
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        uiView.backgroundColor = .systemBackground
-        uiView.scrollView.backgroundColor = .systemBackground
-        uiView.underPageBackgroundColor = .systemBackground
+        uiView.backgroundColor = .clear
+        uiView.scrollView.backgroundColor = .clear
+        uiView.underPageBackgroundColor = .clear
         uiView.isOpaque = false
         controller.applyBrowserTheme()
     }
@@ -132,6 +132,12 @@ struct BrowserContainerView: View {
                 }
 
                 BrowserView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                if controller.currentURL == nil {
+                    BrowserEmptyPlaceholder()
+                        .allowsHitTesting(false)
+                }
             }
             .background(
                 AppPalette.pageGradient(for: colorScheme)
@@ -156,5 +162,25 @@ struct BrowserContainerView: View {
             }
         }
     }
+}
 
+private struct BrowserEmptyPlaceholder: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ZStack {
+            AppPalette.pageGradient(for: colorScheme)
+                .ignoresSafeArea()
+
+            VStack(spacing: 12) {
+                Image(systemName: "leaf.fill")
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundColor(AppPalette.accent)
+                Text(LocalizedKey.addressBar.text)
+                    .font(.subheadline)
+                    .foregroundColor(AppPalette.secondaryText)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
 }

@@ -207,6 +207,7 @@ struct SettingsView: View {
                 }
                 }
                 .scrollContentBackground(.hidden)
+                .background(.clear)
             }
             .navigationTitle(LocalizedKey.tabSettings.text)
             .navigationBarTitleDisplayMode(.inline)
