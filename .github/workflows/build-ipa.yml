@@ -31,19 +31,57 @@ jobs:
         id: version
         run: |
           set -euo pipefail
-          if [ ! -f VERSION ]; then
-            echo "0.0.0" > VERSION
+
+          # 拉取远端 main 的 VERSION：旧提交若携带旧版本号，以远端最新版本为基线，防止补丁号回退。
+          git fetch --no-tags origin main || true
+
+          parse_version() {
+            local raw major minor patch
+            raw=$(tr -d '[:space:]' < "$1")
+            case "$raw" in
+              *.*.*) IFS='.' read -r major minor patch <<< "$raw" ;;
+              *) return 1 ;;
+            esac
+            case "$major$minor$patch" in
+              *[!0-9]*) return 1 ;;
+            esac
+            echo "$major $minor $patch"
+          }
+
+          local_v=""
+          remote_v=""
+          if [ -f VERSION ]; then
+            local_v=$(parse_version VERSION) || { echo "VERSION 文件格式非法，应为 主.次.补丁（如 0.0.36）"; exit 1; }
           fi
-          current=$(tr -d '[:space:]' < VERSION)
-          IFS='.' read -r major minor patch <<< "$current"
-          major=${major:-0}
-          minor=${minor:-0}
-          patch=${patch:-0}
+          if remote_raw=$(git show FETCH_HEAD:VERSION 2>/dev/null); then
+            remote_tmp=$(mktemp)
+            printf '%s' "$remote_raw" > "$remote_tmp"
+            remote_v=$(parse_version "$remote_tmp" || true)
+            rm -f "$remote_tmp"
+          fi
+
+          latest=""
+          for v in "$local_v" "$remote_v"; do
+            [ -z "$v" ] && continue
+            if [ -z "$latest" ]; then
+              latest="$v"
+            else
+              read -r lm ln lp <<< "$latest"
+              read -r vm vn vp <<< "$v"
+              if [ "$vm" -gt "$lm" ] || { [ "$vm" -eq "$lm" ] && { [ "$vn" -gt "$ln" ] || { [ "$vn" -eq "$ln" ] && [ "$vp" -gt "$lp" ]; }; }; }; then
+                latest="$v"
+              fi
+            fi
+          done
+          [ -z "$latest" ] && latest="0 0 0"
+
+          read -r major minor patch <<< "$latest"
           next="$major.$minor.$((patch + 1))"
-          echo "$next" > VERSION
+          printf '%s\n' "$next" > VERSION
           echo "marketing=$next" >> "$GITHUB_OUTPUT"
           echo "build=$((patch + 1))" >> "$GITHUB_OUTPUT"
           echo "version_tag=v$next" >> "$GITHUB_OUTPUT"
+          echo "版本基线: $latest -> $next"
 
       - name: Verify Xcode
         run: xcodebuild -version
