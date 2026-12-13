@@ -79,7 +79,10 @@ final class ChatStore: ObservableObject {
                     self.browserController?.perform(actions: reply.browserActions)
                 case .failure(let error):
                     self.finishThinking()
-                    self.setAssistantReply("本地模型不可用：\(error.localizedDescription)")
+                    let remoteStore = modelManager.remoteStore
+                    let isRemoteActive = remoteStore?.enabled == true && remoteStore?.isConfigured == true
+                    let prefix = isRemoteActive ? "远程模型不可用：" : "本地模型不可用："
+                    self.setAssistantReply(prefix + error.localizedDescription)
                 }
             }
         )

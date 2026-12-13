@@ -22,8 +22,9 @@ final class RemoteModelStore: ObservableObject {
 
     private let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 8
-        configuration.timeoutIntervalForResource = 12
+        // PS4 模型冷启动和首词生成可能慢于云端接口：分片间隔放宽到 30 秒，整体资源上限 60 秒。
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 60
         return URLSession(configuration: configuration)
     }()
 
@@ -91,18 +92,23 @@ final class RemoteModelStore: ObservableObject {
         }
     }
 
-    func sendChat(prompt: String, completion: @escaping (Result<String, Error>) -> Void) {
+    func sendChat(
+        prompt: String,
+        onFragment: @escaping (String) -> Void = { _ in },
+        completion: @escaping (Result<String, Error>) -> Void
+    ) {
         guard let url = endpointURL else {
             completion(.failure(RemoteModelError.invalidConfiguration))
             return
         }
         let model = modelName.trimmingCharacters(in: .whitespacesAndNewlines)
         let message = RemoteChatMessage(role: "user", content: prompt)
-        let requestBody = RemoteChatRequest(model: model, messages: [message], stream: false, temperature: 0.2)
+        let requestBody = RemoteChatRequest(model: model, messages: [message], stream: true, temperature: 0.2)
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         if !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         }
@@ -113,47 +119,97 @@ final class RemoteModelStore: ObservableObject {
             return
         }
 
-        session.dataTask(with: request) { data, response, error in
-            if let error = error {
-                completion(.failure(error))
-                return
-            }
-            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                completion(.failure(RemoteModelError.httpStatus(http.statusCode)))
-                return
-            }
-            guard let data = data else {
-                completion(.failure(RemoteModelError.emptyResponse))
-                return
-            }
+        Task {
             do {
-                let decoded = try JSONDecoder().decode(RemoteChatResponse.self, from: data)
-                guard let content = decoded.choices?.first?.message?.content,
-                      !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    completion(.failure(RemoteModelError.emptyResponse))
+                let (asyncBytes, response) = try await self.session.bytes(for: request)
+                if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                    completion(.failure(RemoteModelError.httpStatus(http.statusCode)))
                     return
                 }
-                completion(.success(content))
+
+                var collected = ""
+                var rawBody = ""
+                for try await line in asyncBytes.lines {
+                    let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if trimmed.isEmpty || trimmed == "[DONE]" {
+                        continue
+                    }
+
+                    if trimmed.hasPrefix("data:") {
+                        let payload = String(trimmed.dropFirst(5)).trimmingCharacters(in: .whitespacesAndNewlines)
+                        if payload.isEmpty || payload == "[DONE]" {
+                            continue
+                        }
+                        guard let data = payload.data(using: .utf8),
+                              let chunk = try? JSONDecoder().decode(RemoteStreamChunk.self, from: data),
+                              let piece = chunk.delta?.content ?? chunk.message?.content,
+                              !piece.isEmpty else {
+                            continue
+                        }
+                        collected += piece
+                        onFragment(piece)
+                    } else {
+                        rawBody += line + "\n"
+                    }
+                }
+
+                if collected.isEmpty {
+                    guard !rawBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                          let data = rawBody.data(using: .utf8),
+                          let decoded = try? JSONDecoder().decode(RemoteChatResponse.self, from: data),
+                          let content = decoded.choices?.first?.message?.content,
+                          !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                        completion(.failure(RemoteModelError.emptyResponse))
+                        return
+                    }
+                    collected = content
+                    onFragment(content)
+                }
+                completion(.success(collected))
             } catch {
-                completion(.failure(error))
+                completion(.failure(self.mapRemoteError(error)))
             }
-        }.resume()
+        }
+    }
+
+    private func mapRemoteError(_ error: Error) -> Error {
+        let nsError = error as NSError
+        guard nsError.domain == NSURLErrorDomain else {
+            return error
+        }
+        switch nsError.code {
+        case NSURLErrorTimedOut:
+            return RemoteModelError.responseTimeout
+        case NSURLErrorCannotFindHost,
+             NSURLErrorCannotConnectToHost,
+             NSURLErrorNetworkConnectionLost,
+             NSURLErrorNotConnectedToInternet:
+            return RemoteModelError.connectionFailed
+        default:
+            return error
+        }
     }
 }
 
 private enum RemoteModelError: Error, LocalizedError {
     case invalidConfiguration
+    case connectionFailed
+    case responseTimeout
     case emptyResponse
     case httpStatus(Int)
 
     var errorDescription: String? {
         switch self {
         case .invalidConfiguration:
-            return "局域网模型配置不完整"
+            return "远程模型配置不完整"
+        case .connectionFailed:
+            return "无法连接远程模型：请确认手机与 PS4 在同一局域网，且模型服务已经启动"
+        case .responseTimeout:
+            return "响应超时：模型在限定时间内未返回内容"
         case .emptyResponse:
-            return "模型返回为空"
+            return "远程模型返回为空"
         case .httpStatus(let statusCode):
-            return "网络请求失败，HTTP 状态码：\(statusCode)"
+            return "远程模型返回错误，HTTP 状态码：\(statusCode)"
         }
     }
 }
@@ -175,6 +231,15 @@ private struct RemoteChatResponse: Codable {
 }
 
 private struct RemoteChoice: Codable {
+    let message: RemoteMessage?
+}
+
+private struct RemoteStreamChunk: Codable {
+    let choices: [RemoteStreamChoice]?
+}
+
+private struct RemoteStreamChoice: Codable {
+    let delta: RemoteMessage?
     let message: RemoteMessage?
 }
 

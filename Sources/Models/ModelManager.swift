@@ -696,7 +696,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         }
     }
 
-    // PS4 局域网模型：OpenAI 兼容接口返回整段文本；界面按整段追加，失败后保留现有错误提示路径。
+    // PS4 局域网模型：优先按 SSE 分片接收；后端忽略流式时，回退为整段 JSON。
     private func sendRemoteReply(
         for request: ModelRequest,
         onFragment: @escaping (String) -> Void,
@@ -706,21 +706,24 @@ final class ModelManager: ObservableObject, ModelManaging {
             completion(.failure(LocalModelError.modelNotLoaded))
             return
         }
-        remote.sendChat(prompt: request.composedPrompt()) { [weak self] result in
+        remote.sendChat(prompt: request.composedPrompt(), onFragment: { piece in
+            DispatchQueue.main.async {
+                onFragment(piece)
+            }
+        }, completion: { [weak self] result in
             DispatchQueue.main.async {
                 guard let self = self else {
                     return
                 }
                 switch result {
                 case .success(let text):
-                    onFragment(text)
                     completion(.success(self.makeReply(from: text)))
                 case .failure(let error):
                     self.predictionError = error.localizedDescription
                     completion(.failure(error))
                 }
             }
-        }
+        })
     }
 
     // Core ML LLM 自回归生成：分词、状态缓存、采样解码由 LanguageModel 内部完成；这里只把累计输出切片成界面片段。
