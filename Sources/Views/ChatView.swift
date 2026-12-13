@@ -101,8 +101,8 @@ struct ChatView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
+        VStack(spacing: 0) {
+            NavigationStack {
                 ScrollViewReader { proxy in
                     ScrollView {
                         if messageCount == 0 {
@@ -145,71 +145,73 @@ struct ChatView: View {
                         scrollToLastMessage(proxy)
                     }
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    if !chat.attachments.isEmpty {
-                        AttachmentStrip(attachments: chat.attachments, remove: { id in
-                            chat.removeAttachment(id: id)
-                        })
-                        .padding(.horizontal)
+                .background(
+                    AppPalette.pageGradient(for: colorScheme)
+                        .ignoresSafeArea()
+                )
+                .navigationTitle(LocalizedKey.tabChat.text)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            showHistory = true
+                        } label: {
+                            Image(systemName: "list.bullet")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 38, height: 38)
+                                .background(Circle().fill(AppPalette.secondaryBackground))
+                        }
                     }
-                    inputBar
-                }
-            }
-            .background(
-                AppPalette.pageGradient(for: colorScheme)
-                    .ignoresSafeArea()
-            )
-            .navigationTitle(LocalizedKey.tabChat.text)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showHistory = true
-                    } label: {
-                        Image(systemName: "list.bullet")
-                            .font(.system(size: 17, weight: .semibold))
-                            .frame(width: 38, height: 38)
-                            .background(Circle().fill(AppPalette.secondaryBackground))
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        chat.clear()
-                    } label: {
-                        Image(systemName: "square.and.pencil")
-                            .font(.system(size: 17, weight: .semibold))
-                            .frame(width: 38, height: 38)
-                            .background(Circle().fill(AppPalette.secondaryBackground))
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            chat.clear()
+                        } label: {
+                            Image(systemName: "square.and.pencil")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 38, height: 38)
+                                .background(Circle().fill(AppPalette.secondaryBackground))
+                        }
                     }
                 }
-            }
-            .onAppear {
-                chat.modelManager = modelManager
-                chat.browserController = browserController
-                chat.templateManager = templateManager
-                clockTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-                    replyNow = Date()
+                .onAppear {
+                    chat.modelManager = modelManager
+                    chat.browserController = browserController
+                    chat.templateManager = templateManager
+                    clockTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+                        replyNow = Date()
+                    }
+                    if let pending = chat.consumePendingCommand() {
+                        chat.send(pending)
+                    }
                 }
-                if let pending = chat.consumePendingCommand() {
-                    chat.send(pending)
+                .onDisappear {
+                    clockTimer?.invalidate()
+                    clockTimer = nil
+                }
+                .fileImporter(
+                    isPresented: $showAttachmentImporter,
+                    allowedContentTypes: supportedFileContentTypes,
+                    allowsMultipleSelection: true
+                ) { result in
+                    handleAttachmentImport(result: result)
+                }
+                .sheet(isPresented: $showHistory) {
+                    ChatHistoryView(chat: chat, isPresented: $showHistory)
                 }
             }
-            .onDisappear {
-                clockTimer?.invalidate()
-                clockTimer = nil
+            bottomBar
+        }
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 8) {
+            if !chat.attachments.isEmpty {
+                AttachmentStrip(attachments: chat.attachments, remove: { id in
+                    chat.removeAttachment(id: id)
+                })
+                .padding(.horizontal)
             }
-            .fileImporter(
-                isPresented: $showAttachmentImporter,
-                allowedContentTypes: supportedFileContentTypes,
-                allowsMultipleSelection: true
-            ) { result in
-                handleAttachmentImport(result: result)
-            }
-            .sheet(isPresented: $showHistory) {
-                ChatHistoryView(chat: chat, isPresented: $showHistory)
-            }
+            inputBar
         }
     }
 

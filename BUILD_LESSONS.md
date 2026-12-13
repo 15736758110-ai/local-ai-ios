@@ -672,4 +672,5 @@
 - 思考控件只保留短“思考”开关胶囊，不显示“难题答得更准、约一分钟”等长状态文案；开启/关闭状态通过圆点、边框和无障碍提示表达。
 - 预防规则：底部常驻栏的深色背景只能覆盖悬浮胶囊本身；不要把整个底部安全区铺满深色背景。页面背景由各页面渐变负责，Dock 玻璃效果只做遮罩，不额外绘制一条通栏底色。
 - Actions 65 编译错误根因：新增 `MemoryBudget.trim(_:limit:)` 调用点漏写 `limit:` 参数标签；`WebSearchService` 的 URLSession 闭包内调用私有方法必须显式写 `self.`。修复时逐处补齐标签，不改预算截断语义。
+- 输入栏被 Dock 遮挡根因：嵌套在 `NavigationStack` 内部的 `safeAreaInset` 没有把输入栏空间让到根视图 Dock 上方；输入栏改为 `NavigationStack` 外部的固定同级 `bottomBar`，由外层 VStack 保留高度。
 - 未完成边界：Material 半透明效果、安全区间距和不同字号下的输入栏高度需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
