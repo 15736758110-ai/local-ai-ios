@@ -122,6 +122,8 @@ enum LocalizedKey: String {
     case changeAdded = "change_added"
     case changeModified = "change_modified"
     case changeDeleted = "change_deleted"
+    case pendingPromptTitle = "pending_prompt_title"
+    case pendingPromptSelection = "pending_prompt_selection"
     case languageDesc = "language_desc"
     case appearanceDesc = "appearance_desc"
     case browserSettings = "browser_settings"
@@ -258,6 +260,8 @@ enum LocalizedKey: String {
         "change_added": "新增",
         "change_modified": "修改",
         "change_deleted": "删除",
+        "pending_prompt_title": "需要确认",
+        "pending_prompt_selection": "请选择一个选项，选择后会作为下一条消息发送。",
         "language_desc": "切换界面显示语言，设置后保持不变。",
         "appearance_desc": "选择浅色、深色外观，或跟随系统主题。",
         "browser_settings": "浏览器设置",
@@ -387,6 +391,8 @@ enum LocalizedKey: String {
         "change_added": "Added",
         "change_modified": "Modified",
         "change_deleted": "Deleted",
+        "pending_prompt_title": "Confirmation Required",
+        "pending_prompt_selection": "Choose an option; it will be sent as the next message.",
         "language_desc": "Switch the interface language; the choice stays saved.",
         "appearance_desc": "Choose light, dark, or the system appearance.",
         "browser_settings": "Browser Settings",

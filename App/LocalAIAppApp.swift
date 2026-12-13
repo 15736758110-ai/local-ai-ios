@@ -47,6 +47,7 @@ struct LocalAIApp: App {
                     downloadManager.mirrorPrefixes = settings.enabledMirrorURLs
                     modelManager.hfBaseURL = settings.hfBaseURL
                     browserController.showBrowserPage = settings.showBrowserPage
+                    downloadManager.defaultDirectory = settings.defaultDownloadDirectory
                     let notificationEnabled = settings.notificationEnabled && settings.dailyNewsEnabled
                     notificationScheduler.requestAuthorization(enabled: notificationEnabled)
                     notificationScheduler.scheduleDailySummary(enabled: notificationEnabled)
@@ -76,6 +77,9 @@ struct LocalAIApp: App {
                 }
                 .onChange(of: settings.showBrowserPage) { visible in
                     browserController.showBrowserPage = visible
+                }
+                .onChange(of: settings.defaultDownloadDirectory) { directory in
+                    downloadManager.defaultDirectory = SettingsStore.sanitizedDirectory(directory)
                 }
                 .environment(\.locale, settings.appLocale)
                 .preferredColorScheme(settings.colorScheme)

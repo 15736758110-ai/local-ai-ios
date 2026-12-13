@@ -129,6 +129,13 @@ struct SettingsView: View {
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.downloadBehavior.text)) {
+                    TextField(LocalizedKey.downloadDirectory.text, text: Binding(
+                        get: { settings.defaultDownloadDirectory },
+                        set: { settings.defaultDownloadDirectory = SettingsStore.sanitizedDirectory($0) }
+                    ))
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                    .listRowBackground(AppPalette.groupedCard)
                     settingRow(title: .downloadMirrorEnabled, description: .downloadMirrorDesc, icon: "arrow.down.circle", isOn: $settings.downloadMirrorEnabled)
                     ForEach(Array(settings.downloadMirrors.enumerated()), id: \.element.id) { index, mirror in
                         VStack(alignment: .leading, spacing: 8) {

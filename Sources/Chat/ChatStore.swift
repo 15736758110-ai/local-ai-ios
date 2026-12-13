@@ -105,6 +105,20 @@ final class ChatStore: ObservableObject {
         finishThinking()
     }
 
+    // 确认弹窗选择：关闭当前弹窗，并把所选选项作为下一条用户消息接续流程。
+    func selectPromptOption(_ option: PromptOption) {
+        guard pendingPrompt != nil else {
+            return
+        }
+        pendingPrompt = nil
+        let value = option.value.isEmpty ? option.label : option.value
+        send(value)
+    }
+
+    func dismissPrompt() {
+        pendingPrompt = nil
+    }
+
     private func startModelReply(text: String, webSources: [WebSource]) {
         ResourceCoordinator.shared.prepareForGeneration()
         let attachmentTexts = attachments.map { attachment in

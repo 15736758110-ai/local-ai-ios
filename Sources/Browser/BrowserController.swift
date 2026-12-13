@@ -89,7 +89,7 @@ final class BrowserController: ObservableObject {
 
     // 浏览器识别到下载链接后转交下载器后台下载。
     func enqueueDownload(urlString: String, fileName: String) {
-        let directory = AppDirectories.downloads.lastPathComponent
+        let directory = downloadManager?.defaultDirectory ?? AppDirectories.downloads.lastPathComponent
         downloadManager?.enqueue(sourceURL: urlString, fileName: fileName, directory: directory)
     }
 

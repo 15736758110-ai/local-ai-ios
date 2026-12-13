@@ -70,7 +70,7 @@ final class SettingsStore: ObservableObject {
         useLocation = UserDefaults.standard.object(forKey: "useLocation") as? Bool ?? true
         dailyNewsEnabled = UserDefaults.standard.object(forKey: "dailyNewsEnabled") as? Bool ?? true
         let savedDirectory = UserDefaults.standard.string(forKey: "downloadDirectory") ?? "Downloads"
-        defaultDownloadDirectory = SettingsStore.safeDirectory(savedDirectory)
+        defaultDownloadDirectory = SettingsStore.sanitizedDirectory(savedDirectory)
         notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true
         completionSoundEnabled = UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true
         backgroundRefreshEnabled = UserDefaults.standard.object(forKey: "backgroundRefreshEnabled") as? Bool ?? true
@@ -90,8 +90,8 @@ final class SettingsStore: ObservableObject {
         downloadMirrors = loadedMirrors
     }
 
-    // 下载目录只保留安全相对路径；非法目录回退到默认 Downloads。初始化器内不能调用实例方法，因此使用静态方法。
-    private static func safeDirectory(_ path: String) -> String {
+    // 下载目录只保留安全相对路径；非法目录回退到默认 Downloads。
+    static func sanitizedDirectory(_ path: String) -> String {
         let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.hasPrefix("/"), !trimmed.contains("\\") else {
             return "Downloads"

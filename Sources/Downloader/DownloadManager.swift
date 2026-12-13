@@ -93,6 +93,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
 
     var mirrorEnabled: Bool = false
     var mirrorPrefixes: [String] = []
+    var defaultDirectory: String = AppDirectories.downloads.lastPathComponent
 
     private static let mirrorHosts: Set<String> = [
         "github.com",

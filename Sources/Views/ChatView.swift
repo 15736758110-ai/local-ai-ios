@@ -225,6 +225,44 @@ struct ChatView: View {
                 .sheet(item: $sharedMessage) { message in
                     ShareSheet(items: [shareText(for: message)])
                 }
+                .sheet(item: $chat.pendingPrompt) { prompt in
+                    NavigationStack {
+                        List {
+                            Section {
+                                Text(prompt.question)
+                                    .foregroundColor(AppPalette.primaryText)
+                            }
+                            Section {
+                                ForEach(prompt.options) { option in
+                                    Button {
+                                        chat.selectPromptOption(option)
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            Text(option.label)
+                                                .foregroundColor(AppPalette.primaryText)
+                                            Spacer()
+                                            if option.isPreferred {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .foregroundColor(.accentColor)
+                                            }
+                                        }
+                                    }
+                                }
+                            } footer: {
+                                Text(LocalizedKey.pendingPromptSelection.text)
+                            }
+                        }
+                        .scrollContentBackground(.hidden)
+                        .navigationTitle(LocalizedKey.pendingPromptTitle.text)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button(LocalizedKey.cancel.text) {
+                                    chat.dismissPrompt()
+                                }
+                            }
+                        }
+                    }
+                }
             }
             bottomBar
         }
