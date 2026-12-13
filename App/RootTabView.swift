@@ -83,6 +83,7 @@ struct RootTabView: View {
                 dock
             }
             .padding(.bottom, 6)
+            .background(AppPalette.secondaryBackground.ignoresSafeArea(edges: .bottom))
         }
         .sheet(isPresented: $showHistory) {
             BrowserRecordListView(

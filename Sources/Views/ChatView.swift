@@ -244,7 +244,8 @@ struct ChatView: View {
         }
         .padding(.horizontal, 12)
         .padding(.top, 2)
-        .padding(.bottom, 6)
+        // 与 RootTabView 中浏览器工具栏、主 Dock 之间的 4pt 间距保持一致。
+        .padding(.bottom, 4)
     }
 
     private var reasoningStatus: some View {
