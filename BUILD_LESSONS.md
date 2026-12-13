@@ -786,3 +786,12 @@
 - 设置页完成提示音改为可选择的内置系统声音列表并即时试听；选择 ID 持久化到 UserDefaults，对话回复与下载完成共用同一播放入口。
 - 深度思考开关从输入框下方独立胶囊行移到导航栏右上角，避免占用底部输入区空间。
 - 预防规则：ANEMLL 多组件模型必须先按 `.mlmodelc` 父目录识别分组；状态化 FFN 预测必须传入同一个 `MLState`；引擎输出长度受内存预算与上下文长度双重限制。批量 prefill、模型真实特征名、峰值内存、解码稳定性和多轮 KV 行为仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-14 第二百一十七批：ANEMLL 引擎首次构建失败修复
+
+- 失败运行：`49173330101`；失败阶段：Build and Archive，xcodebuild 退出码 65。
+- 根因 1：工程 deployment target 为 iOS 16，但 `MLState`、`MLModel.makeState()` 和状态化 `prediction(from:using:options:)` 在当前 SDK 标注为 iOS 18.0+；引擎类与调用处未做可用性标注或 `#available` 检查。
+- 根因 2：`MLMultiArray(shape:)` 要求 `[NSNumber]`，字面量中的 `Int` 不能自动作为数组元素类型转换；上下文长度必须先映射成 `NSNumber`。
+- 修复：`AnemllLocalEngine` 标注 `@available(iOS 18.0, *)`；模型管理器在加载和回复入口用 `if #available(iOS 18.0, *)` 包裹；形状统一走 `numberShape(_:)` 生成 `[NSNumber]`。
+- 预防规则：状态化 Core ML / iOS18 新 API 不能直接放进 iOS16 目标的普通类；新增 API 前先核对 SDK 可用性，调用入口必须有 `#available` 分支；`MLMultiArray.shape` 显式使用 `NSNumber`，不要依赖 Int 字面量自动桥接。
+- 未完成边界：批量 prefill、模型真实特征名、峰值内存、解码稳定性和多轮 KV 行为仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

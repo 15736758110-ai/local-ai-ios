@@ -4,6 +4,7 @@ import Tokenizers
 
 // ANEMLL Core ML 拆分模型的最小推理编排：embeddings → FFN chunk（MLState 保存 KV 缓存）→ LM Head。
 // 当前只实现逐 token infer 路径；批量 prefill 的 padding、动态 slice 与旋转位置分支暂不纳入本工程。
+@available(iOS 18.0, *)
 final class AnemllLocalEngine: @unchecked Sendable {
     private enum EngineError: Error, LocalizedError {
         case missingModelComponent(String)
@@ -164,7 +165,7 @@ final class AnemllLocalEngine: @unchecked Sendable {
     }
 
     private func embed(tokenID: Int) throws -> MLMultiArray {
-        let inputIDs = try MLMultiArray(shape: [1, 1], dataType: .int32)
+        let inputIDs = try MLMultiArray(shape: Self.numberShape([1, 1]), dataType: .int32)
         inputIDs[[0, 0] as [NSNumber]] = NSNumber(value: tokenID)
 
         let provider = try MLDictionaryFeatureProvider(dictionary: ["input_ids": inputIDs])
@@ -176,10 +177,10 @@ final class AnemllLocalEngine: @unchecked Sendable {
     }
 
     private func runFFN(hiddenStates: MLMultiArray, position: Int) throws -> MLMultiArray {
-        let positionIDs = try MLMultiArray(shape: [1], dataType: .int32)
+        let positionIDs = try MLMultiArray(shape: Self.numberShape([1]), dataType: .int32)
         positionIDs[0] = NSNumber(value: position)
 
-        let currentPosition = try MLMultiArray(shape: [1], dataType: .int32)
+        let currentPosition = try MLMultiArray(shape: Self.numberShape([1]), dataType: .int32)
         currentPosition[0] = NSNumber(value: position)
 
         let causalMask = try makeCausalMask(position: position)
@@ -226,13 +227,17 @@ final class AnemllLocalEngine: @unchecked Sendable {
     }
 
     private func makeCausalMask(position: Int) throws -> MLMultiArray {
-        let mask = try MLMultiArray(shape: [1, 1, 1, contextLength], dataType: .float16)
+        let mask = try MLMultiArray(shape: Self.numberShape([1, 1, 1, contextLength]), dataType: .float16)
         let pointer = mask.dataPointer.assumingMemoryBound(to: Float16.self)
         for index in 0..<contextLength {
             let allowed = index <= position
             pointer[index] = allowed ? Float16(0.0) : -Float16.infinity
         }
         return mask
+    }
+
+    private static func numberShape(_ values: [Int]) -> [NSNumber] {
+        return values.map { NSNumber(value: $0) }
     }
 
     private static func loadEosTokenIDs(in directory: URL) -> Set<Int> {

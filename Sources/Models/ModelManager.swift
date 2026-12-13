@@ -103,9 +103,6 @@ final class ModelManager: ObservableObject, ModelManaging {
     private var generating = false
     private var replyCancelled = false
     private(set) var budgetProfile = MemoryBudget.current
-    private var anemllEngine: AnemllLocalEngine? {
-        return anemllEngineBox as? AnemllLocalEngine
-    }
     var remoteStore: RemoteModelStore?
     private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
 
@@ -130,7 +127,13 @@ final class ModelManager: ObservableObject, ModelManaging {
             loadError = nil
             predictionError = nil
             isLoaded = false
-            loadAnemllModel(info: info)
+            if #available(iOS 18.0, *) {
+                loadAnemllModel(info: info)
+            } else {
+                loadError = "当前系统版本不支持 ANEMLL 状态化 Core ML 模型"
+                predictionError = loadError
+                isLoaded = false
+            }
             return
         }
         guard MemoryBudget.canKeepLocalModel(requiredBytes: info.fileSizeBytes) else {
@@ -645,6 +648,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     }
 
     // 加载 ANEMLL 拆分 Core ML 模型；embeddings、FFN 分块和 LM Head 由 AnemllLocalEngine 按顺序编排。
+    @available(iOS 18.0, *)
     private func loadAnemllModel(info: MLModelInfo) {
         anemllEngineBox = nil
         llmModelBox = nil
@@ -1020,7 +1024,7 @@ final class ModelManager: ObservableObject, ModelManaging {
             sendRemoteReply(for: request, onFragment: onFragment, completion: completion)
             return
         }
-        if anemllEngine != nil {
+        if #available(iOS 18.0, *), anemllEngineBox != nil {
             guard beginGeneration() else {
                 completion(.failure(LocalModelError.busy))
                 return
@@ -1203,6 +1207,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     }
 
     // ANEMLL 拆分模型逐 token 生成；KV 缓存、张量编组和 LM Head 选片在引擎内部完成。
+    @available(iOS 18.0, *)
     private func generateAnemll(
         for request: ModelRequest,
         onFragment: @escaping (String) -> Void,
@@ -1212,7 +1217,7 @@ final class ModelManager: ObservableObject, ModelManaging {
             guard let self = self else {
                 return
             }
-            guard let engine = self.anemllEngine else {
+            guard let engine = self.anemllEngineBox as? AnemllLocalEngine else {
                 DispatchQueue.main.async {
                     completion(.failure(LocalModelError.modelNotLoaded))
                 }
