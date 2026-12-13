@@ -8,6 +8,7 @@ enum ModelSourceImporter {
         let owner: String
         let repo: String
         let subpath: String?
+        let host: String?
     }
 
     struct Entry: Decodable {
@@ -15,6 +16,21 @@ enum ModelSourceImporter {
         let path: String
         let size: Int64?
     }
+
+    private struct ModelMetadata: Decodable {
+        let siblings: [Sibling]
+    }
+
+    private struct Sibling: Decodable {
+        let rfilename: String
+    }
+
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 1800
+        return URLSession(configuration: configuration)
+    }()
 
     private static let tokenizerFileNames: Set<String> = [
         "tokenizer.json",
@@ -38,6 +54,13 @@ enum ModelSourceImporter {
     ]
 
     private static let hubHosts: [String] = ["huggingface.co", "hf-mirror.com"]
+
+    private static func orderedHosts(for resolved: ResolvedSource) -> [String] {
+        guard let host = resolved.host, hubHosts.contains(host) else {
+            return hubHosts
+        }
+        return [host] + hubHosts.filter { $0 != host }
+    }
 
     private static let excludedTaskKeywords: Set<String> = [
         "audioencoder",
@@ -66,7 +89,7 @@ enum ModelSourceImporter {
         let owner = components[0]
         let repo = components[1]
         // 深层文件或目录链接只用于识别 owner/repo；清单始终从仓库根目录读取，避免 Manifest.json 或不存在的子目录导致 404。
-        return ResolvedSource(owner: owner, repo: repo, subpath: nil)
+        return ResolvedSource(owner: owner, repo: repo, subpath: nil, host: url.host)
     }
 
     static func slug(from resolved: ResolvedSource) -> String {
@@ -83,8 +106,10 @@ enum ModelSourceImporter {
             }
             path += "/" + encoded
         }
+
+        var treeEntries: [Entry] = []
         var lastError: Error?
-        for host in hubHosts {
+        for host in orderedHosts(for: resolved) {
             var components = URLComponents()
             components.scheme = "https"
             components.host = host
@@ -97,12 +122,13 @@ enum ModelSourceImporter {
                 throw ModelSourceError.invalidURL
             }
             do {
-                let (data, response) = try await URLSession.shared.data(from: url)
+                let (data, response) = try await session.data(from: url)
                 guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                     throw ModelSourceError.repositoryUnavailable
                 }
                 do {
-                    return try JSONDecoder().decode([Entry].self, from: data)
+                    treeEntries = try JSONDecoder().decode([Entry].self, from: data)
+                    break
                 } catch {
                     throw ModelSourceError.invalidManifest
                 }
@@ -110,7 +136,46 @@ enum ModelSourceImporter {
                 lastError = error
             }
         }
-        throw lastError ?? ModelSourceError.repositoryUnavailable
+
+        let siblingEntries = await fetchSiblingEntries(resolved: resolved)
+        var entries = treeEntries
+        let existingPaths = Set(entries.map(\.path))
+        entries.append(contentsOf: siblingEntries.filter { !existingPaths.contains($0.path) })
+
+        guard !entries.isEmpty else {
+            throw lastError ?? ModelSourceError.repositoryUnavailable
+        }
+        return entries
+    }
+
+    private static func fetchSiblingEntries(resolved: ResolvedSource) async -> [Entry] {
+        for host in orderedHosts(for: resolved) {
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = host
+            components.path = "/api/models/\(resolved.owner)/\(resolved.repo)"
+            guard let url = components.url else {
+                continue
+            }
+            do {
+                let (data, response) = try await session.data(from: url)
+                guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                    continue
+                }
+                let metadata = try JSONDecoder().decode(ModelMetadata.self, from: data)
+                return metadata.siblings.map { Entry(type: "file", path: $0.rfilename, size: nil) }
+            } catch {
+                continue
+            }
+        }
+        return []
+    }
+
+    static func shouldInclude(_ entry: Entry) -> Bool {
+        guard entry.type != "directory" else {
+            return false
+        }
+        return shouldInclude(entry.path)
     }
 
     static func shouldInclude(_ path: String) -> Bool {
@@ -148,7 +213,11 @@ enum ModelSourceImporter {
 
     static func containsModelArtifact(_ path: String) -> Bool {
         let extensionName = (path as NSString).pathExtension.lowercased()
-        return path.hasSuffix(".mlpackage") || path.hasSuffix(".mlmodelc") || extensionName == "mlmodel"
+        if path.hasSuffix(".mlpackage") || path.hasSuffix(".mlmodelc") || extensionName == "mlmodel" {
+            return true
+        }
+        let components = path.split(separator: "/", omittingEmptySubsequences: true).map { String($0) }
+        return components.contains { $0.hasSuffix(".mlpackage") || $0.hasSuffix(".mlmodelc") }
     }
 
     static func download(entry: Entry, resolved: ResolvedSource, baseDirectory: URL) async throws -> URL {
@@ -156,7 +225,7 @@ enum ModelSourceImporter {
         let parent = destination.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         var lastError: Error?
-        for host in hubHosts {
+        for host in orderedHosts(for: resolved) {
             var components = URLComponents()
             components.scheme = "https"
             components.host = host
@@ -165,7 +234,7 @@ enum ModelSourceImporter {
                 throw ModelSourceError.invalidURL
             }
             do {
-                let (location, response) = try await URLSession.shared.download(from: url)
+                let (location, response) = try await session.download(from: url)
                 guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                     throw ModelSourceError.downloadFailed
                 }

@@ -715,3 +715,11 @@
 - Whisper 语音识别链路的 `AudioEncoder`、`MelSpectrogram`、Whisper 路径关键字不纳入对话模型下载；这类 ASR 拆分模型即使后缀是 Core ML，也不能交给当前聊天 LLM 加载器。
 - HF 清单与文件下载先直连 `huggingface.co`，失败后回退公共镜像 `hf-mirror.com`；回退只处理公开仓库，私有仓库和需要登录的模型仍需另行处理。
 - 未完成边界：镜像在用户手机网络下的稳定性、LFS 大文件断点恢复、模型特征名 `inputIds/logits`、分词器匹配、上下文长度、KV cache 和峰值内存仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第二百一十批：仓库目录条目跳过与兄弟文件清单合并
+
+- HF tree 接口会返回 `type: directory` 的 `.mlpackage`、`Data` 等目录条目；下载逻辑必须跳过目录条目，只创建本地父目录，不能对目录路径发起 `resolve/main/...` 文件下载请求。
+- 部分仓库的 tree 清单会漏掉根目录分词器文件，但模型元数据 `siblings` 完整；下载清单需合并 tree 与 metadata siblings，避免模型包下载完成后仍缺少 `tokenizer.json` / `tokenizer_config.json`。
+- 模型产物识别不能只看顶层目录后缀；包内文件路径包含 `.mlpackage/` 或 `.mlmodelc/` 段时，也应判定为 Core ML 模型产物，防止目录条目被筛选规则排除后误报缺少模型。
+- 网络会话设置请求超时和长资源超时；按用户粘贴的主机优先尝试，失败后再回退另一公开镜像。私有仓库、需登录模型和镜像 403 仍需真机网络复核。
+- 未完成边界：LFS 大文件断点恢复、模型特征名 `inputIds/logits/attentionMask`、分词器匹配、上下文长度、KV cache 和峰值内存仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

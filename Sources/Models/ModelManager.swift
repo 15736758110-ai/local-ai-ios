@@ -226,7 +226,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         modelDownloadTask = Task {
             do {
                 let entries = try await ModelSourceImporter.fetchEntries(resolved: resolved)
-                let selected = entries.filter { ModelSourceImporter.shouldInclude($0.path) }
+                let selected = entries.filter { ModelSourceImporter.shouldInclude($0) }
                 let hasModelArtifact = selected.contains { ModelSourceImporter.containsModelArtifact($0.path) }
                 guard hasModelArtifact else {
                     throw ModelSourceError.missingModelArtifact
