@@ -109,8 +109,7 @@ struct ChatView: View {
                             ChatEmptyState(modelName: currentModelName, address: remoteAddress)
                                 .padding(.top, 44)
                         } else {
-                            LazyVStack(spacing: 12) {
-                                modelStatusRow
+                            LazyVStack(spacing: 10) {
                                 if !chat.thinkingSteps.isEmpty {
                                     ThinkingStepsView(
                                         expanded: $thinkingExpanded,
@@ -131,10 +130,10 @@ struct ChatView: View {
                                     )
                                 }
                             }
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, 14)
                         }
                     }
-                    .padding(.bottom, 16)
+                    .padding(.bottom, 12)
                     .onAppear {
                         scrollToLastMessage(proxy)
                     }
@@ -215,34 +214,13 @@ struct ChatView: View {
         }
     }
 
-    private var modelStatusRow: some View {
-        HStack(spacing: 6) {
-            Image(systemName: isRemoteModelActive ? "wifi" : "cpu")
-                .font(.caption)
-                .foregroundColor(AppPalette.secondaryText)
-            Text(LocalizedKey.chatModelStatus.text)
-                .font(.caption)
-                .foregroundColor(AppPalette.secondaryText)
-            Text(currentModelName)
-                .font(.caption)
-                .foregroundColor(AppPalette.primaryText)
-                .lineLimit(1)
-            Spacer()
-            if chat.isReplying {
-                ProgressView()
-                    .controlSize(.small)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 2)
-    }
-
     private var inputBar: some View {
         VStack(spacing: 8) {
             if voiceMode {
                 voiceInputBar
             } else {
                 textInputRow
+                reasoningChipRow
             }
         }
         .padding(.horizontal, 12)
@@ -253,29 +231,6 @@ struct ChatView: View {
 
     private var textInputRow: some View {
         HStack(spacing: 10) {
-            Button {
-                chat.toggleReasoning()
-            } label: {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
-                        .frame(width: 6, height: 6)
-                    Text("思考")
-                        .font(.caption)
-                }
-                .foregroundColor(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 32)
-                .background(chat.reasoningEnabled ? AppPalette.accent.opacity(0.12) : Color.clear)
-                .overlay(
-                    Capsule()
-                        .stroke(chat.reasoningEnabled ? AppPalette.accent.opacity(0.35) : Color.clear, lineWidth: 1)
-                )
-                .contentShape(Capsule())
-            }
-            .accessibilityLabel("思考开关")
-            .accessibilityHint(chat.reasoningEnabled ? "思考已开启" : "思考已关闭")
-
             Button {
                 showAttachmentImporter = true
             } label: {
@@ -291,6 +246,9 @@ struct ChatView: View {
                 .submitLabel(.send)
                 .onSubmit {
                     sendMessage()
+                }
+                .onChange(of: inputText) { newValue in
+                    handleInputTextChange(newValue)
                 }
 
             Button {
@@ -318,6 +276,35 @@ struct ChatView: View {
         .frame(minHeight: 52)
         .background(AppPalette.secondaryBackground)
         .clipShape(Capsule())
+    }
+
+    private var reasoningChipRow: some View {
+        HStack(spacing: 8) {
+            Button {
+                chat.toggleReasoning()
+            } label: {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
+                        .frame(width: 6, height: 6)
+                    Text("深度思考")
+                        .font(.caption)
+                }
+                .foregroundColor(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 30)
+                .background(chat.reasoningEnabled ? AppPalette.accent.opacity(0.12) : AppPalette.secondaryBackground)
+                .overlay(
+                    Capsule()
+                        .stroke(chat.reasoningEnabled ? AppPalette.accent.opacity(0.35) : Color.clear, lineWidth: 1)
+                )
+                .contentShape(Capsule())
+            }
+            .accessibilityLabel("深度思考开关")
+            .accessibilityHint(chat.reasoningEnabled ? "思考已开启" : "思考已关闭")
+
+            Spacer()
+        }
     }
 
     private var voiceCaption: String {
@@ -404,6 +391,14 @@ struct ChatView: View {
         inputFocused = true
     }
 
+    private func handleInputTextChange(_ newValue: String) {
+        guard newValue.contains("\n") else {
+            return
+        }
+        inputText = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        sendMessage()
+    }
+
     private func sendMessage() {
         guard !inputText.isEmpty else {
             return
@@ -454,7 +449,7 @@ struct ThinkingStepsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Button {
                 expanded.toggle()
             } label: {
@@ -482,7 +477,7 @@ struct ThinkingStepsView: View {
                     Rectangle()
                         .fill(AppPalette.accent)
                         .frame(width: 3)
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
                         ForEach(steps) { step in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(step.title)
@@ -498,9 +493,9 @@ struct ThinkingStepsView: View {
                         }
                     }
                 }
-                .padding(12)
+                .padding(10)
                 .background(AppPalette.cardBackground)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
             }
         }
     }
@@ -581,21 +576,21 @@ struct MessageBubble: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: 10) {
             if !isUser {
                 AssistantAvatar()
             }
-            VStack(alignment: isUser ? .trailing : .leading, spacing: 8) {
+            VStack(alignment: isUser ? .trailing : .leading, spacing: 6) {
                 messageContentView
                 if showFooter, let replySpeed = replySpeed {
                     footerView(replySpeed: replySpeed)
                 }
             }
-            .padding(isUser ? 12 : 0)
+            .padding(isUser ? EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12) : .zero)
             .background(isUser ? AppPalette.accent : Color.clear)
             .foregroundColor(isUser ? Color.white : AppPalette.primaryText)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .frame(maxWidth: isUser ? 280 : .infinity, alignment: isUser ? .trailing : .leading)
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .frame(maxWidth: isUser ? 300 : .infinity, alignment: isUser ? .trailing : .leading)
             .contextMenu {
                 Button(LocalizedKey.copy.text) {
                     UIPasteboard.general.string = message.content
@@ -669,7 +664,7 @@ private struct ThinkingCardView: View {
     @Binding var expanded: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Button {
                 expanded.toggle()
             } label: {
@@ -689,13 +684,14 @@ private struct ThinkingCardView: View {
             if expanded {
                 Text(text)
                     .font(.caption)
+                    .lineSpacing(3)
                     .foregroundColor(AppPalette.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(12)
+        .padding(10)
         .background(AppPalette.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 }
 

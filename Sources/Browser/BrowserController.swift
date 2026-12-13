@@ -36,6 +36,7 @@ final class BrowserController: ObservableObject {
     private var appliedThemeDark: Bool?
 
     static let sharedProcessPool = WKProcessPool()
+    static let mobileUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
     init() {
         history = historyStore.load()
@@ -69,6 +70,8 @@ final class BrowserController: ObservableObject {
 
     func attach(webView: WKWebView) {
         self.webView = webView
+        webView.customUserAgent = Self.mobileUserAgent
+        webView.configuration.defaultWebpagePreferences.preferredContentMode = .mobile
         translationController.attach(webView: webView)
         progressObserver = webView.observe(\.estimatedProgress, options: [.new]) { observed, _ in
             self.pageProgress = min(max(observed.estimatedProgress, 0), 1)

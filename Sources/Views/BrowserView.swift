@@ -5,6 +5,8 @@ import WebKit
 struct BrowserView: UIViewRepresentable {
     @EnvironmentObject var controller: BrowserController
 
+    private static let mobileUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+
     func makeCoordinator() -> Coordinator {
         Coordinator(controller: controller)
     }
@@ -16,8 +18,11 @@ struct BrowserView: UIViewRepresentable {
         configuration.preferences.javaScriptEnabled = true
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         configuration.suppressesIncrementalRendering = false
+        configuration.defaultWebpagePreferences.preferredContentMode = .mobile
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.userContentController.addUserScript(TranslationUserScript.makeUserScript())
         let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.customUserAgent = Self.mobileUserAgent
         webView.navigationDelegate = context.coordinator
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
@@ -28,8 +33,10 @@ struct BrowserView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
+        uiView.customUserAgent = Self.mobileUserAgent
         uiView.backgroundColor = .clear
         uiView.scrollView.backgroundColor = .clear
+        uiView.scrollView.contentInsetAdjustmentBehavior = .never
         uiView.underPageBackgroundColor = .clear
         uiView.isOpaque = false
         controller.applyBrowserTheme()
@@ -40,6 +47,12 @@ struct BrowserView: UIViewRepresentable {
 
         init(controller: BrowserController) {
             self.controller = controller
+        }
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            controller?.currentURL = webView.url
+            controller?.pageProgress = 0
+            controller?.pageError = nil
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

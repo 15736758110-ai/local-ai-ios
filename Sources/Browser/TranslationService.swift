@@ -30,8 +30,9 @@ struct GoogleTranslationService: TranslationService {
         return try await withCheckedThrowingContinuation { continuation in
             let group = DispatchGroup()
             let resultQueue = DispatchQueue(label: "local-ai-translation-service")
-            var results: [String?] = [String?](repeating: nil, count: texts.count)
+            var results: [String] = texts
             var firstError: Error?
+            var succeeded = false
 
             for index in 0..<texts.count {
                 let original = texts[index]
@@ -59,26 +60,24 @@ struct GoogleTranslationService: TranslationService {
                             }
                             return
                         }
-                        guard let data = data, let translated = Self.parseTranslationResponse(data: data) else {
+                        guard let data = data, let translated = Self.parseTranslationResponse(data: data), !translated.isEmpty else {
                             if firstError == nil {
                                 firstError = TranslationError.emptyResponse
                             }
                             return
                         }
                         results[index] = translated
+                        succeeded = true
                     }
                 }.resume()
             }
 
             group.notify(queue: DispatchQueue.main) {
-                if let error = firstError {
+                if !succeeded, let error = firstError {
                     continuation.resume(throwing: error)
                     return
                 }
-                let translated = results.compactMap { item in
-                    return item
-                }
-                continuation.resume(returning: translated)
+                continuation.resume(returning: results)
             }
         }
     }

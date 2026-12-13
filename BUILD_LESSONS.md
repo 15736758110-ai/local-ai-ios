@@ -674,4 +674,6 @@
 - Actions 65 编译错误根因：新增 `MemoryBudget.trim(_:limit:)` 调用点漏写 `limit:` 参数标签；`WebSearchService` 的 URLSession 闭包内调用私有方法必须显式写 `self.`。修复时逐处补齐标签，不改预算截断语义。
 - 输入栏被 Dock 遮挡根因：嵌套在 `NavigationStack` 内部的 `safeAreaInset` 没有把输入栏空间让到根视图 Dock 上方；输入栏改为 `NavigationStack` 外部的固定同级 `bottomBar`，由外层 VStack 保留高度。
 - CI 提速规则：同一分支新推送取消旧运行，避免排队和重复占用 Mac runner；XcodeGen 二进制与 DerivedData 进缓存并配置 restore key；构建用 `-parallelizeTargets` 开关（不带 `YES` 参数）和有限 job 数。冷 runner 仍需下载并编译 SPM 依赖，缓存只改善后续 warm run，不能消除首次编译开销。
-- 未完成边界：Material 半透明效果、安全区间距和不同字号下的输入栏高度需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+- 浏览器站点形态必须固定为移动端：WKWebView 配置 `preferredContentMode = .mobile`，并在 attach 与 update 时写同一套 iPhone Safari UA；导航开始时同步 URL、进度和错误状态。翻译批量请求单条失败时保留原文占位，不能因一条失败丢弃整批结果。
+- 多行 TextField 的键盘回车可能只插入换行而不触发 `onSubmit`；输入框需监听文本变化，发现换行后裁掉换行符再发送，作为键盘发送兜底。
+- 未完成边界：Material 半透明效果、安全区间距和不同字号下的输入栏高度、浏览器移动站点一致性与翻译网络可达性需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
