@@ -707,3 +707,11 @@
 - Actions 首跑根因：`ModelSourceImporter.swift` 在仓库文件名筛选处对普通字符串调用 `pathExtension`，Swift 前端报 `value of type 'String' has no member 'pathExtension'`；其余 URL 变量上的扩展名读取不受影响。
 - 预防规则：新增文件筛选逻辑时先区分变量是 URL、NSString 还是纯 String；Swift 5.0 下不引入新的路径快捷扩展，避免为一处扩展名读取增加全局辅助类型。
 - 未完成边界：本次只修复编译层类型错误；HF 下载、模型加载、分词器匹配、上下文长度、KV cache 和峰值内存仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第二百零九批：模型仓库深层链接解析与不可用模型拦截
+
+- 粘贴 `resolve/main/.../Manifest.json` 或模型包内文件链接时，地址解析只提取 `owner/repo`，仓库清单固定从根目录读取；不再把文件路径传给 HF tree 接口，避免不存在的 `base/...` 子目录触发 404。
+- 下载前先判断清单里是否真的存在 `.mlpackage`、`.mlmodelc` 或 `.mlmodel`；只有 README、config、分词器等辅助文件时直接报缺少模型产物，不继续下载配置文件。
+- Whisper 语音识别链路的 `AudioEncoder`、`MelSpectrogram`、Whisper 路径关键字不纳入对话模型下载；这类 ASR 拆分模型即使后缀是 Core ML，也不能交给当前聊天 LLM 加载器。
+- HF 清单与文件下载先直连 `huggingface.co`，失败后回退公共镜像 `hf-mirror.com`；回退只处理公开仓库，私有仓库和需要登录的模型仍需另行处理。
+- 未完成边界：镜像在用户手机网络下的稳定性、LFS 大文件断点恢复、模型特征名 `inputIds/logits`、分词器匹配、上下文长度、KV cache 和峰值内存仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

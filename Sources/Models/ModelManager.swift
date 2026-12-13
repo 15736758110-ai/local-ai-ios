@@ -227,7 +227,8 @@ final class ModelManager: ObservableObject, ModelManaging {
             do {
                 let entries = try await ModelSourceImporter.fetchEntries(resolved: resolved)
                 let selected = entries.filter { ModelSourceImporter.shouldInclude($0.path) }
-                guard !selected.isEmpty else {
+                let hasModelArtifact = selected.contains { ModelSourceImporter.containsModelArtifact($0.path) }
+                guard hasModelArtifact else {
                     throw ModelSourceError.missingModelArtifact
                 }
                 let baseDirectory = AppDirectories.models.appendingPathComponent(ModelSourceImporter.slug(from: resolved))

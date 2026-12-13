@@ -37,6 +37,14 @@ enum ModelSourceImporter {
         "model_card.md"
     ]
 
+    private static let hubHosts: [String] = ["huggingface.co", "hf-mirror.com"]
+
+    private static let excludedTaskKeywords: Set<String> = [
+        "audioencoder",
+        "melspectrogram",
+        "whisper"
+    ]
+
     static func resolve(_ source: String) -> ResolvedSource? {
         var raw = source.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else {
@@ -48,7 +56,7 @@ enum ModelSourceImporter {
         guard let url = URL(string: raw), let host = url.host else {
             return nil
         }
-        guard host == "huggingface.co" || host == "hf.co" else {
+        guard host == "huggingface.co" || host == "hf.co" || host == "hf-mirror.com" else {
             return nil
         }
         let components = url.path.split(separator: "/", omittingEmptySubsequences: true).map { String($0) }
@@ -57,15 +65,8 @@ enum ModelSourceImporter {
         }
         let owner = components[0]
         let repo = components[1]
-        var rest = Array(components.dropFirst(2))
-        if rest.first == "tree" || rest.first == "resolve" {
-            rest.removeFirst()
-        }
-        if rest.first == "main" {
-            rest.removeFirst()
-        }
-        let subpath = rest.isEmpty ? nil : rest.joined(separator: "/")
-        return ResolvedSource(owner: owner, repo: repo, subpath: subpath)
+        // 深层文件或目录链接只用于识别 owner/repo；清单始终从仓库根目录读取，避免 Manifest.json 或不存在的子目录导致 404。
+        return ResolvedSource(owner: owner, repo: repo, subpath: nil)
     }
 
     static func slug(from resolved: ResolvedSource) -> String {
@@ -82,26 +83,34 @@ enum ModelSourceImporter {
             }
             path += "/" + encoded
         }
-        var components = URLComponents()
-        components.scheme = "https"
-        components.host = "huggingface.co"
-        components.path = path
-        components.queryItems = [
-            URLQueryItem(name: "recursive", value: "true"),
-            URLQueryItem(name: "blobs", value: "true")
-        ]
-        guard let url = components.url else {
-            throw ModelSourceError.invalidURL
+        var lastError: Error?
+        for host in hubHosts {
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = host
+            components.path = path
+            components.queryItems = [
+                URLQueryItem(name: "recursive", value: "true"),
+                URLQueryItem(name: "blobs", value: "true")
+            ]
+            guard let url = components.url else {
+                throw ModelSourceError.invalidURL
+            }
+            do {
+                let (data, response) = try await URLSession.shared.data(from: url)
+                guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                    throw ModelSourceError.repositoryUnavailable
+                }
+                do {
+                    return try JSONDecoder().decode([Entry].self, from: data)
+                } catch {
+                    throw ModelSourceError.invalidManifest
+                }
+            } catch {
+                lastError = error
+            }
         }
-        let (data, response) = try await URLSession.shared.data(from: url)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            throw ModelSourceError.repositoryUnavailable
-        }
-        do {
-            return try JSONDecoder().decode([Entry].self, from: data)
-        } catch {
-            throw ModelSourceError.invalidManifest
-        }
+        throw lastError ?? ModelSourceError.repositoryUnavailable
     }
 
     static func shouldInclude(_ path: String) -> Bool {
@@ -114,6 +123,10 @@ enum ModelSourceImporter {
         }
         let lowerName = lastComponent.lowercased()
         if Self.excludedFileNames.contains(lowerName) {
+            return false
+        }
+        let lowerPath = path.lowercased()
+        if Self.excludedTaskKeywords.contains(where: { lowerPath.contains($0) }) {
             return false
         }
         if Self.tokenizerFileNames.contains(lastComponent) {
@@ -133,26 +146,39 @@ enum ModelSourceImporter {
         return !outsidePackageTextTypes.contains(fileExtension)
     }
 
+    static func containsModelArtifact(_ path: String) -> Bool {
+        let extensionName = (path as NSString).pathExtension.lowercased()
+        return path.hasSuffix(".mlpackage") || path.hasSuffix(".mlmodelc") || extensionName == "mlmodel"
+    }
+
     static func download(entry: Entry, resolved: ResolvedSource, baseDirectory: URL) async throws -> URL {
-        var components = URLComponents()
-        components.scheme = "https"
-        components.host = "huggingface.co"
-        components.path = "/\(resolved.owner)/\(resolved.repo)/resolve/main/\(entry.path)"
-        guard let url = components.url else {
-            throw ModelSourceError.invalidURL
-        }
-        let (location, response) = try await URLSession.shared.download(from: url)
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-            throw ModelSourceError.downloadFailed
-        }
         let destination = baseDirectory.appendingPathComponent(entry.path)
         let parent = destination.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-        if FileManager.default.fileExists(atPath: destination.path) {
-            try FileManager.default.removeItem(at: destination)
+        var lastError: Error?
+        for host in hubHosts {
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = host
+            components.path = "/\(resolved.owner)/\(resolved.repo)/resolve/main/\(entry.path)"
+            guard let url = components.url else {
+                throw ModelSourceError.invalidURL
+            }
+            do {
+                let (location, response) = try await URLSession.shared.download(from: url)
+                guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                    throw ModelSourceError.downloadFailed
+                }
+                if FileManager.default.fileExists(atPath: destination.path) {
+                    try FileManager.default.removeItem(at: destination)
+                }
+                try FileManager.default.moveItem(at: location, to: destination)
+                return destination
+            } catch {
+                lastError = error
+            }
         }
-        try FileManager.default.moveItem(at: location, to: destination)
-        return destination
+        throw lastError ?? ModelSourceError.downloadFailed
     }
 }
 
@@ -166,13 +192,13 @@ enum ModelSourceError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidURL:
-            return "模型地址无效，请粘贴 Hugging Face 仓库地址或 owner/repo 格式"
+            return "模型地址无效，请粘贴仓库主页或 owner/repo，不要粘贴单个 Manifest.json"
         case .repositoryUnavailable:
             return "无法读取模型仓库：仓库不存在、需要登录，或当前网络无法访问"
         case .invalidManifest:
             return "模型仓库清单格式无效，无法识别可下载文件"
         case .missingModelArtifact:
-            return "未找到 Core ML 模型文件；GGUF、ONNX、MLX 和纯语音识别模型不能用于当前对话链路"
+            return "未找到 Core ML 对话模型；GGUF、ONNX、MLX、MLC 和语音识别模型不能用于当前对话链路"
         case .downloadFailed:
             return "模型文件下载失败，请检查网络后重试"
         }
