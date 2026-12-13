@@ -282,11 +282,15 @@ struct ChatView: View {
             Button {
                 focusInputForDictation()
             } label: {
-                Image(systemName: "mic")
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 38, height: 38)
-                    .contentShape(Rectangle())
+                HStack(spacing: 4) {
+                    Image(systemName: "mic")
+                    Text(LocalizedKey.voice.text)
+                }
+                .font(.system(size: 14, weight: .semibold))
+                .frame(minWidth: 52, minHeight: 38)
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel(LocalizedKey.voice.text)
 
             if chat.isReplying {
                 Button {
