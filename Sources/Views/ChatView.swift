@@ -20,7 +20,7 @@ struct ChatView: View {
     @State private var showAttachmentImporter: Bool = false
     @State private var showHistory: Bool = false
     @State private var sharedMessage: ChatMessage?
-    // 语音胶囊只聚焦输入框并弹出键盘；系统键盘听写仍需用户手动点麦克风。
+    // 语音胶囊：麦克风按钮切换到按住说话栏，识别结果回填输入框后再切回文本输入。
     @State private var voiceMode: Bool = false
     @State private var voicePressing: Bool = false
     @State private var thinkingExpanded: Bool = true
@@ -421,8 +421,8 @@ struct ChatView: View {
     }
 
     private func focusInputForDictation() {
-        voiceMode = false
-        inputFocused = true
+        voiceMode = true
+        inputFocused = false
     }
 
     private func switchToTextInput() {
