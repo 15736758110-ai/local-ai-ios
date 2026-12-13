@@ -62,10 +62,11 @@ enum ModelSourceImporter {
         return URLSession(configuration: configuration)
     }()
 
-    private static func modelRequest(url: URL) -> URLRequest {
+    private static func modelRequest(url: URL, acceptsJSON: Bool = true) -> URLRequest {
         var request = URLRequest(url: url)
         request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let accept = acceptsJSON ? "application/json" : "application/octet-stream"
+        request.setValue(accept, forHTTPHeaderField: "Accept")
         return request
     }
 
@@ -90,7 +91,7 @@ enum ModelSourceImporter {
         "model_card.md"
     ]
 
-    private static let hubHosts: [String] = ["huggingface.co", "hf-mirror.com"]
+    private static let hubHosts: [String] = ["hf-mirror.net", "hf-mirror.com", "huggingface.co"]
 
     private static let excludedTaskKeywords: Set<String> = [
         "audioencoder",
@@ -109,7 +110,7 @@ enum ModelSourceImporter {
         guard let url = URL(string: raw), let host = url.host else {
             return nil
         }
-        guard host == "huggingface.co" || host == "hf.co" || host == "hf-mirror.com" else {
+        guard host == "huggingface.co" || host == "hf.co" || host == "hf-mirror.net" || host == "hf-mirror.com" else {
             return nil
         }
         let components = url.path.split(separator: "/", omittingEmptySubsequences: true).map { String($0) }
@@ -292,7 +293,7 @@ enum ModelSourceImporter {
 
                 do {
                     let (location, response) = try await retryable {
-                        try await session.download(for: modelRequest(url: url))
+                        try await session.download(for: modelRequest(url: url, acceptsJSON: false))
                     }
                     guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                         let status = (response as? HTTPURLResponse)?.statusCode

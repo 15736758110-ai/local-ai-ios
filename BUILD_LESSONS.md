@@ -763,3 +763,11 @@
 - 二次失败：第一次补依赖时把已有 `product: Transformers` 错挂到新 framework 条目下，XcodeGen 生成工程丢失 SwiftTransformers 的产品映射；包依赖的 `product` 必须与 `package` 写在同一个 YAML 条目，系统框架使用 `- sdk: AppIntents.framework`。
 - HF 清单 403 修复：镜像对网页树路由 `/{repo}/tree/main` 返回验证 403，官方 API 路由 `/api/models/{owner}/{repo}/tree/main` 可达；清单与 metadata 请求统一改走 API 路由，并补浏览器 User-Agent 与 JSON Accept 请求头。
 - 未完成边界：LFS 大文件断点续传、私有仓库/Token、真机网络下的 HF 与镜像稳定性、模型特征名、分词器匹配、上下文长度、KV cache 和峰值内存仍需 iPhone 复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-14 第二百一十六批：HF 权重文件镜像回退修复
+
+- 症状：模型仓库清单已读到，下载 `weight.bin` 时手机报 TLS 错误导致安全连接失败；云端实测官方直连与 `hf-mirror.com` 的权重 `resolve` 地址会 302 到海外 Xet/对象存储。
+- 根因：旧回退顺序为直连优先，`hf-mirror.com` 对 Xet 大权重仍可能二次重定向到境外 CDN；手机跟随重定向后在当前网络上完成不了 TLS 握手。
+- 修复：端点回退顺序改为 `hf-mirror.net` → `hf-mirror.com` → `huggingface.co`；权重文件请求使用二进制 Accept，清单与元数据继续使用 JSON Accept。云端实测 `hf-mirror.net` 对该仓库权重返回 200/206，不先跳转到境外对象存储。
+- 预防规则：HF 大文件不能只校验镜像域名可达；必须验证 `resolve/main/<weight>` 的最终响应是否仍 302 到海外 CDN。新增镜像时同时测 API tree、元数据、单个权重 HEAD 与 Range 请求。
+- 未完成边界：当前错误文本只显示初始端点，未显示跟随重定向后的最终主机；大文件断点续传、私有仓库 Token、模型特征匹配、分词器、上下文长度、KV cache、峰值内存与真机链路仍需 iPhone 复核。
