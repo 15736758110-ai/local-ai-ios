@@ -46,6 +46,7 @@ struct LocalAIApp: App {
                     downloadManager.mirrorEnabled = settings.downloadMirrorEnabled
                     downloadManager.mirrorPrefixes = settings.enabledMirrorURLs
                     modelManager.hfBaseURL = settings.hfBaseURL
+                    browserController.showBrowserPage = settings.showBrowserPage
                     let notificationEnabled = settings.notificationEnabled && settings.dailyNewsEnabled
                     notificationScheduler.requestAuthorization(enabled: notificationEnabled)
                     notificationScheduler.scheduleDailySummary(enabled: notificationEnabled)
@@ -73,8 +74,8 @@ struct LocalAIApp: App {
                 .onChange(of: settings.hfBaseURL) { baseURL in
                     modelManager.hfBaseURL = baseURL
                 }
-                .onChange(of: settings.developerModeEnabled) { _ in
-                    // 开发者模式开关只持久化偏好；后续调试入口按此开关显隐。
+                .onChange(of: settings.showBrowserPage) { visible in
+                    browserController.showBrowserPage = visible
                 }
                 .environment(\.locale, settings.appLocale)
                 .preferredColorScheme(settings.colorScheme)

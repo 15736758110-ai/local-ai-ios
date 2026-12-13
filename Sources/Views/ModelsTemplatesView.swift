@@ -22,6 +22,7 @@ struct ModelsTemplatesView: View {
     @State private var editorPath: String = ""
     @State private var mediaAssets: [MediaAsset] = []
     @State private var fileCatalog: [CatalogEntry] = []
+    @State private var showRepositoryChanges: Bool = false
 
     // 已安装模型数量；供模型分区状态展示。
     private var installedModelCount: Int {
@@ -315,6 +316,20 @@ struct ModelsTemplatesView: View {
                     .listRowBackground(AppPalette.groupedCard)
                 }
 
+                Section(header: AppSectionTitle(text: LocalizedKey.repositoryChanges.text)) {
+                    Button {
+                        showRepositoryChanges = true
+                    } label: {
+                        AppRowView(
+                            icon: "folder.badge.gearshape",
+                            title: LocalizedKey.repositoryChanges.text,
+                            subtitle: "\(repositoryChangeManager.recordCount)",
+                            showsChevron: true
+                        ) {}
+                    }
+                    .listRowBackground(AppPalette.groupedCard)
+                }
+
                 Section(header: AppSectionTitle(text: LocalizedKey.download.text)) {
                     ForEach(downloadManager.tasks) { task in
                         VStack(alignment: .leading, spacing: 8) {
@@ -429,6 +444,9 @@ struct ModelsTemplatesView: View {
             }
             .sheet(isPresented: $showEditor) {
                 CodeEditorView(code: editorCode, fileName: editorFileName, language: editorLanguage, localPath: editorPath)
+            }
+            .sheet(isPresented: $showRepositoryChanges) {
+                RepositoryChangesView(manager: repositoryChangeManager)
             }
         }
     }
@@ -620,6 +638,91 @@ struct ModelsTemplatesView: View {
         case .image: return LocalizedKey.media.text
         case .video: return LocalizedKey.media.text
         case .audio: return LocalizedKey.media.text
+        }
+    }
+}
+
+// 模板生成文件的本机改动清单：支持查看、单条删除和清空；真实 GitHub 提交仍待后续接入。
+private struct RepositoryChangesView: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var manager: RepositoryChangeManager
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if manager.records.isEmpty {
+                    Text(LocalizedKey.repositoryChangesEmpty.text)
+                        .font(.subheadline)
+                        .foregroundColor(AppPalette.secondaryText)
+                        .listRowBackground(AppPalette.groupedCard)
+                } else {
+                    ForEach(manager.records) { record in
+                        VStack(alignment: .leading, spacing: 8) {
+                            AppRowView(
+                                icon: changeKindIcon(record.changeKind),
+                                title: record.relativePath,
+                                subtitle: changeKindText(record.changeKind) + " · \(record.contentCharacterCount) 字",
+                                showsChevron: false
+                            ) {}
+                            Text(record.commitMessage.isEmpty ? LocalizedKey.repositoryChangesEmpty.text : record.commitMessage)
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                            Text(Self.dateFormatter.string(from: record.createdAt))
+                                .font(.caption2)
+                                .foregroundColor(AppPalette.secondaryText)
+                        }
+                        .listRowBackground(AppPalette.groupedCard)
+                        .swipeActions {
+                            Button(LocalizedKey.delete.text, role: .destructive) {
+                                manager.removeRecord(id: record.id)
+                            }
+                        }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .navigationTitle(LocalizedKey.repositoryChanges.text)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(LocalizedKey.cancel.text) {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(LocalizedKey.delete.text, role: .destructive) {
+                        manager.clearRecords()
+                    }
+                    .disabled(manager.records.isEmpty)
+                }
+            }
+        }
+    }
+
+    private func changeKindText(_ kind: RepositoryChangeRecord.ChangeKind) -> String {
+        switch kind {
+        case .added:
+            return LocalizedKey.changeAdded.text
+        case .modified:
+            return LocalizedKey.changeModified.text
+        case .deleted:
+            return LocalizedKey.changeDeleted.text
+        }
+    }
+
+    private func changeKindIcon(_ kind: RepositoryChangeRecord.ChangeKind) -> String {
+        switch kind {
+        case .added:
+            return "plus.circle"
+        case .modified:
+            return "pencil.circle"
+        case .deleted:
+            return "trash.circle"
         }
     }
 }

@@ -103,7 +103,6 @@ struct SettingsView: View {
                     settingRow(title: .webSearch, description: .webSearchDesc, icon: "magnifyingglass", isOn: $settings.webSearchEnabled)
                     settingRow(title: .notification, description: .notificationDesc, icon: "bell", isOn: $settings.notificationEnabled)
                     settingRow(title: .completionSound, description: .completionSoundDesc, icon: "speaker.wave.2", isOn: $settings.completionSoundEnabled)
-                    settingRow(title: .backgroundRefresh, description: .backgroundRefreshDesc, icon: "arrow.clockwise", isOn: $settings.backgroundRefreshEnabled)
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.scriptManagement.text)) {
@@ -127,10 +126,6 @@ struct SettingsView: View {
                         showScriptImporter = true
                     }
                     .listRowBackground(AppPalette.groupedCard)
-                }
-
-                Section(header: AppSectionTitle(text: LocalizedKey.githubAcceleration.text)) {
-                    settingRow(title: .githubAcceleration, description: .githubAccelerationDesc, icon: "link", isOn: $settings.githubAccelerationEnabled)
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.downloadBehavior.text)) {
@@ -197,10 +192,6 @@ struct SettingsView: View {
                         .disabled(cacheCount == 0 && cacheCharacterCount == 0)
                     }
                     .listRowBackground(AppPalette.groupedCard)
-                }
-
-                Section(header: AppSectionTitle(text: LocalizedKey.developerMode.text)) {
-                    settingRow(title: .developerMode, description: .developerModeDesc, icon: "hammer", isOn: $settings.developerModeEnabled)
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.buildStatus.text)) {

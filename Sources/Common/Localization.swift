@@ -117,6 +117,11 @@ enum LocalizedKey: String {
     case addMirror = "add_mirror"
     case hfBaseURL = "hf_base_url"
     case hfBaseURLDesc = "hf_base_url_desc"
+    case repositoryChanges = "repository_changes"
+    case repositoryChangesEmpty = "repository_changes_empty"
+    case changeAdded = "change_added"
+    case changeModified = "change_modified"
+    case changeDeleted = "change_deleted"
     case languageDesc = "language_desc"
     case appearanceDesc = "appearance_desc"
     case browserSettings = "browser_settings"
@@ -248,6 +253,11 @@ enum LocalizedKey: String {
         "add_mirror": "新增镜像",
         "hf_base_url": "模型站自定义地址",
         "hf_base_url_desc": "填写 Hugging Face 或可用代理的基础地址；留空时依次尝试直连和公共镜像。",
+        "repository_changes": "仓库改动记录",
+        "repository_changes_empty": "暂无模板生成的待提交改动",
+        "change_added": "新增",
+        "change_modified": "修改",
+        "change_deleted": "删除",
         "language_desc": "切换界面显示语言，设置后保持不变。",
         "appearance_desc": "选择浅色、深色外观，或跟随系统主题。",
         "browser_settings": "浏览器设置",
@@ -372,6 +382,11 @@ enum LocalizedKey: String {
         "add_mirror": "Add Mirror",
         "hf_base_url": "Custom Model Repository Address",
         "hf_base_url_desc": "Enter a Hugging Face origin or an available proxy base; leave empty to try direct and the public mirror.",
+        "repository_changes": "Repository Changes",
+        "repository_changes_empty": "No generated changes are waiting to be committed",
+        "change_added": "Added",
+        "change_modified": "Modified",
+        "change_deleted": "Deleted",
         "language_desc": "Switch the interface language; the choice stays saved.",
         "appearance_desc": "Choose light, dark, or the system appearance.",
         "browser_settings": "Browser Settings",

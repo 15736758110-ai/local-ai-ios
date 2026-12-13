@@ -104,7 +104,13 @@ struct BrowserContainerView: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var controller: BrowserController
     @EnvironmentObject var scriptManager: ScriptManager
+    @EnvironmentObject var settings: SettingsStore
     @State private var address: String = ""
+    @State private var showHistory: Bool = false
+    @State private var showBookmarks: Bool = false
+    @State private var showBrowserScripts: Bool = false
+    @State private var showScriptImporter: Bool = false
+    @State private var showBrowserSettings: Bool = false
 
     // 浏览器工具栏与底部 Dock 的合计预留高度；WKWebView 不跟随 SwiftUI safeAreaInset，必须在框架层腾出空间。
     private let bottomDockReserve: CGFloat = 124
@@ -132,8 +138,12 @@ struct BrowserContainerView: View {
                         BrowserView()
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .padding(.bottom, bottomDockReserve)
+                            .opacity(controller.showBrowserPage ? 1 : 0)
+                            .allowsHitTesting(controller.showBrowserPage)
 
-                        if controller.currentURL == nil {
+                        if !controller.showBrowserPage {
+                            extractedPagePanel
+                        } else if controller.currentURL == nil {
                             VStack(spacing: 0) {
                                 Spacer(minLength: 0)
                                 browserSearchCard
@@ -179,12 +189,79 @@ struct BrowserContainerView: View {
             .onChange(of: scriptManager.scripts.count) { _ in
                 controller.scripts = scriptManager.scripts
             }
+            .sheet(isPresented: $showHistory) {
+                BrowserRecordListView(
+                    controller: controller,
+                    records: controller.history,
+                    titleKey: .browserHistory,
+                    emptyKey: .emptyHistory,
+                    isHistory: true
+                )
+            }
+            .sheet(isPresented: $showBookmarks) {
+                BrowserRecordListView(
+                    controller: controller,
+                    records: controller.bookmarks,
+                    titleKey: .browserBookmarks,
+                    emptyKey: .emptyBookmarks,
+                    isHistory: false
+                )
+            }
+            .sheet(isPresented: $showBrowserScripts) {
+                BrowserScriptsSheet(scriptManager: scriptManager, showImporter: $showScriptImporter)
+            }
+            .fileImporter(
+                isPresented: $showScriptImporter,
+                allowedContentTypes: [.fileURL],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    if let url = urls.first {
+                        scriptManager.importScript(fileURL: url)
+                    }
+                case .failure:
+                    break
+                }
+            }
+            .sheet(isPresented: $showBrowserSettings) {
+                BrowserSettingsSheet(
+                    controller: controller,
+                    scriptManager: scriptManager,
+                    settings: settings,
+                    showHistory: $showHistory,
+                    showScripts: $showBrowserScripts
+                ) {
+                    showBrowserSettings = false
+                }
+            }
         }
     }
 
     private var topAddressBar: some View {
         HStack(spacing: 10) {
-            Button {} label: {
+            Menu {
+                Button {
+                    showHistory = true
+                } label: {
+                    Label(LocalizedKey.browserHistory.text, systemImage: "clock")
+                }
+                Button {
+                    showBookmarks = true
+                } label: {
+                    Label(LocalizedKey.browserBookmarks.text, systemImage: "bookmark")
+                }
+                Button {
+                    showBrowserScripts = true
+                } label: {
+                    Label(LocalizedKey.browserScripts.text, systemImage: "curlybraces")
+                }
+                Button {
+                    showBrowserSettings = true
+                } label: {
+                    Label(LocalizedKey.browserSettings.text, systemImage: "gear")
+                }
+            } label: {
                 Image(systemName: "line.horizontal.3")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundColor(AppPalette.primaryText)
@@ -207,14 +284,44 @@ struct BrowserContainerView: View {
             .background(AppPalette.secondaryBackground.opacity(0.72))
             .clipShape(RoundedRectangle(cornerRadius: 14))
 
-            Button {} label: {
-                Image(systemName: "qrcode.viewfinder")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(AppPalette.primaryText)
-            }
+            // 扫码识别依赖相机权限与 AVFoundation/CodeScanner；当前工程未接入，先保留占位图标位置而不提供空动作。
+            Image(systemName: "qrcode.viewfinder")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundColor(AppPalette.secondaryText)
+                .opacity(0.35)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    private var extractedPagePanel: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(controller.extractedText.isEmpty ? LocalizedKey.repositoryChangesEmpty.text : controller.extractedText)
+                    .font(.body)
+                    .foregroundColor(AppPalette.primaryText)
+                if !controller.extractedLinks.isEmpty {
+                    Text("页面链接")
+                        .font(.headline)
+                        .foregroundColor(AppPalette.primaryText)
+                    ForEach(controller.extractedLinks) { link in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(link.title.isEmpty ? link.href : link.title)
+                                .font(.subheadline)
+                                .foregroundColor(AppPalette.primaryText)
+                            Text(link.href)
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                                .textSelection(.enabled)
+                        }
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .background(AppPalette.secondaryBackground.opacity(0.72))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .padding(16)
     }
 
     private var browserSearchCard: some View {
@@ -284,4 +391,199 @@ private struct BrowserCategory: Identifiable {
         BrowserCategory(icon: "photo", title: "图片", urlString: "https://image.baidu.com"),
         BrowserCategory(icon: "wrench.and.screwdriver", title: "工具", urlString: "https://www.bing.com")
     ]
+}
+
+// 浏览历史与书签清单：点击重新打开，可滑动删除。
+struct BrowserRecordListView: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var controller: BrowserController
+    let records: [BrowserRecord]
+    let titleKey: LocalizedKey
+    let emptyKey: LocalizedKey
+    let isHistory: Bool
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if records.isEmpty {
+                    Text(emptyKey.text)
+                        .font(.subheadline)
+                        .foregroundColor(AppPalette.secondaryText)
+                } else {
+                    ForEach(records) { record in
+                        Button {
+                            controller.openRecord(record)
+                        } label: {
+                            AppRowView(
+                                icon: isHistory ? "clock" : "bookmark",
+                                title: record.title,
+                                subtitle: record.urlString,
+                                showsChevron: true
+                            ) {}
+                        }
+                        .listRowBackground(AppPalette.groupedCard)
+                        .swipeActions {
+                            Button(LocalizedKey.delete.text, role: .destructive) {
+                                if isHistory {
+                                    controller.removeHistory(id: record.id)
+                                } else {
+                                    controller.removeBookmark(id: record.id)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .navigationTitle(titleKey.text)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(LocalizedKey.cancel.text) {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 浏览器脚本清单：复用现有脚本管理器的启停、删除和导入入口。
+struct BrowserScriptsSheet: View {
+    @ObservedObject var scriptManager: ScriptManager
+    @Binding var showImporter: Bool
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if scriptManager.scripts.isEmpty {
+                    Text(LocalizedKey.emptyScripts.text)
+                        .font(.subheadline)
+                        .foregroundColor(AppPalette.secondaryText)
+                } else {
+                    ForEach(scriptManager.scripts) { script in
+                        AppRowView(
+                            icon: "curlybraces",
+                            title: script.name,
+                            subtitle: script.sourcePath,
+                            showsChevron: false
+                        ) {
+                            Toggle("", isOn: Binding(
+                                get: { script.isEnabled },
+                                set: { _ in scriptManager.toggleScript(id: script.id) }
+                            ))
+                            Button(LocalizedKey.delete.text, role: .destructive) {
+                                scriptManager.removeScript(id: script.id)
+                            }
+                        }
+                        .listRowBackground(AppPalette.groupedCard)
+                    }
+                }
+
+                Button(LocalizedKey.importScript.text) {
+                    showImporter = true
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .navigationTitle(LocalizedKey.browserScripts.text)
+        }
+    }
+}
+
+// 浏览器设置：收纳书签、历史、主题、脚本入口，并跳转 App 设置中的下载镜像配置。
+struct BrowserSettingsSheet: View {
+    @ObservedObject var controller: BrowserController
+    @ObservedObject var scriptManager: ScriptManager
+    @ObservedObject var settings: SettingsStore
+    @Binding var showHistory: Bool
+    @Binding var showScripts: Bool
+    let openAppSettings: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private var themeIcon: String {
+        switch controller.browserTheme {
+        case .system:
+            return "circle.lefthalf.fill"
+        case .light:
+            return "sun.max"
+        case .dark:
+            return "moon.fill"
+        }
+    }
+
+    private var themeName: String {
+        switch controller.browserTheme {
+        case .system:
+            return LocalizedKey.appearanceSystem.text
+        case .light:
+            return LocalizedKey.appearanceLight.text
+        case .dark:
+            return LocalizedKey.appearanceDark.text
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button {
+                        controller.toggleBookmark()
+                    } label: {
+                        AppRowView(
+                            icon: controller.isBookmarked ? "bookmark.fill" : "bookmark",
+                            title: LocalizedKey.browserBookmarks.text,
+                            subtitle: "\(controller.bookmarks.count)",
+                            showsChevron: true
+                        ) {}
+                    }
+                    Button {
+                        showHistory = true
+                        dismiss()
+                    } label: {
+                        AppRowView(
+                            icon: "clock",
+                            title: LocalizedKey.browserHistory.text,
+                            subtitle: "\(controller.history.count)",
+                            showsChevron: true
+                        ) {}
+                    }
+                    Button {
+                        showScripts = true
+                        dismiss()
+                    } label: {
+                        AppRowView(
+                            icon: "curlybraces",
+                            title: LocalizedKey.browserScripts.text,
+                            subtitle: "\(scriptManager.scripts.count)",
+                            showsChevron: true
+                        ) {}
+                    }
+                    Button {
+                        controller.cycleBrowserTheme()
+                    } label: {
+                        AppRowView(
+                            icon: themeIcon,
+                            title: LocalizedKey.appearance.text,
+                            subtitle: themeName,
+                            showsChevron: false
+                        ) {}
+                    }
+                }
+
+                Section {
+                    Button {
+                        openAppSettings()
+                    } label: {
+                        AppRowView(
+                            icon: "arrow.down.circle",
+                            title: LocalizedKey.downloadBehavior.text,
+                            subtitle: "\(settings.downloadMirrors.count)",
+                            showsChevron: true
+                        ) {}
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .navigationTitle(LocalizedKey.browserSettings.text)
+        }
+    }
 }
