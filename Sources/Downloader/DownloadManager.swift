@@ -1,6 +1,5 @@
 import Foundation
 import Combine
-import AudioToolbox
 
 // 下载任务状态。
 enum DownloadStatus: String, Codable {
@@ -403,10 +402,7 @@ final class DownloadManager: NSObject, ObservableObject, URLSessionDownloadDeleg
             self.tasks[index].progress = 1
             self.tasks[index].failureReason = ""
             self.persist()
-            let playSound = UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true
-            if playSound {
-                AudioServicesPlaySystemSound(1025)
-            }
+            CompletionSoundPlayer.playIfEnabled()
         }
     }
 

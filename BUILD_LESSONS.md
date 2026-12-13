@@ -771,3 +771,10 @@
 - 修复：分支去重集合改为每个端点独立重置；端点回退顺序改为 `hf-mirror.net` → `hf-mirror.com` → `huggingface.co`；权重文件请求使用二进制 Accept，清单与元数据继续使用 JSON Accept。云端实测 `hf-mirror.net` 对该仓库权重返回 200/206，不先跳转到境外对象存储。
 - 预防规则：HF 大文件不能只校验镜像域名可达；必须验证 `resolve/main/<weight>` 的最终响应是否仍 302 到海外 CDN。新增镜像时同时测 API tree、元数据、单个权重 HEAD 与 Range 请求。
 - 未完成边界：当前错误文本只显示初始端点，未显示跟随重定向后的最终主机；大文件断点续传、私有仓库 Token、模型特征匹配、分词器、上下文长度、KV cache、峰值内存与真机链路仍需 iPhone 复核。
+
+## 2026-12-14 ANEMLL 分块模型识别与完成提示音收口
+
+- ANEMLL 导出包由 embeddings、FFN/Transformer 分块、LM Head 组成，必须配合 MLState/KV 缓存编排；现有 `LanguageModel` 包装只识别单文件 `inputIds/logits` Core ML 对话模型。模型扫描需按仓库父目录合并分块，不能把每个 `.mlmodelc` 登记成独立可聊天模型；下载清单也应先识别同类分块路径并拦截。
+- 分块模型在模型页显示为“当前暂不支持对话”，加载按钮禁用；本地回复入口直接返回结构化不支持错误，不再落到普通模型骨架占位回复。
+- 完成提示音统一收口到 `CompletionSoundPlayer`；系统 `Bloom`(1021) 替代旧 `Fanfare`(1025)，对话回复与下载完成共用同一开关和播放入口。
+- 边界：本次未实现 embeddings→Transformer 分块→LM Head 的自定义推理编排；该路径需要 MLState、prefill/infer 函数、KV 缓存、分词器和解码顺序，需另立批次并在真机验证内存与稳定性。VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

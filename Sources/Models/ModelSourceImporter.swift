@@ -244,6 +244,29 @@ enum ModelSourceImporter {
         return components.contains { $0.hasSuffix(".mlpackage") || $0.hasSuffix(".mlmodelc") }
     }
 
+    // ANEMLL 导出会把一个模型拆成 embeddings、FFN/Transformer 分块和 LM Head；这些分块必须配合 KV 状态单独编排，
+    // 不能按单文件 Core ML 对话模型加载。清单阶段先识别，避免继续下载完整权重后在模型页误显示为多个可加载模型。
+    static func isChunkedAnemllModel(paths: [String]) -> Bool {
+        let compiledNames = paths.compactMap { path -> String? in
+            let components = path.split(separator: "/")
+            guard let component = components.first(where: { $0.hasSuffix(".mlmodelc") }) else {
+                return nil
+            }
+            return String(component).lowercased()
+        }
+        guard compiledNames.count >= 2 else {
+            return false
+        }
+        let hasEmbedding = compiledNames.contains { $0.contains("embedding") || $0.contains("embed") }
+        let hasLMHead = compiledNames.contains {
+            $0.contains("lm_head") || $0.contains("lmhead") || $0.hasSuffix("_head.mlmodelc")
+        }
+        let hasTransformerChunk = compiledNames.contains {
+            $0.contains("ffn") || $0.contains("chunk") || $0.contains("transformer")
+        }
+        return hasLMHead && (hasEmbedding || hasTransformerChunk)
+    }
+
     static func orderedDownloadEntries(_ entries: [Entry]) -> [Entry] {
         entries.sorted { downloadRank($0.path) < downloadRank($1.path) }
     }
@@ -376,6 +399,7 @@ enum ModelSourceError: Error, LocalizedError {
     case repositoryUnavailable
     case invalidManifest
     case missingModelArtifact
+    case unsupportedChunkedModel
     case partialFile
     case downloadFailed
 
@@ -389,6 +413,8 @@ enum ModelSourceError: Error, LocalizedError {
             return "模型仓库清单格式无效，无法识别可下载文件"
         case .missingModelArtifact:
             return "未找到 Core ML 对话模型；GGUF、ONNX、MLX、MLC 和语音识别模型不能用于当前对话链路"
+        case .unsupportedChunkedModel:
+            return "该仓库是 ANEMLL 分块模型（embeddings、Transformer 分块、LM Head），需要专用 KV 缓存编排；当前对话链路暂不支持"
         case .partialFile:
             return "模型文件下载不完整，已清理损坏文件；请在稳定 Wi-Fi 下重试"
         case .downloadFailed:

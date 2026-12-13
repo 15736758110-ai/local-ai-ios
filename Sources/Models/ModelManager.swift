@@ -9,6 +9,7 @@ private enum LocalModelError: Error, LocalizedError {
     case missingTokenizerDirectory
     case modelNotLoaded
     case busy
+    case unsupportedBundle
 
     var errorDescription: String? {
         switch self {
@@ -18,6 +19,8 @@ private enum LocalModelError: Error, LocalizedError {
             return "本地语言模型尚未加载完成"
         case .busy:
             return "本地模型正在生成，请等待本轮回复结束"
+        case .unsupportedBundle:
+            return "该模型为 ANEMLL 分块模型，需要专用 KV 缓存编排，当前对话链路暂不支持"
         }
     }
 }
@@ -110,6 +113,13 @@ final class ModelManager: ObservableObject, ModelManaging {
         // 加载新模型前先卸载旧模型，避免多个模型同时常驻内存。
         unloadModel()
         guard let info = installedModels.first(where: { $0.id == id }) else {
+            return
+        }
+        if modelIsUnsupported(info) {
+            activeModelId = info.id
+            loadError = "ANEMLL 分块模型：embeddings、Transformer 分块和 LM Head 需要配合 KV 缓存单独编排；当前对话链路暂不支持直接加载"
+            predictionError = loadError
+            isLoaded = false
             return
         }
         guard MemoryBudget.canKeepLocalModel(requiredBytes: info.fileSizeBytes) else {
@@ -248,6 +258,9 @@ final class ModelManager: ObservableObject, ModelManaging {
                 let hasModelArtifact = selected.contains { ModelSourceImporter.containsModelArtifact($0.path) }
                 guard hasModelArtifact else {
                     throw ModelSourceError.missingModelArtifact
+                }
+                guard !ModelSourceImporter.isChunkedAnemllModel(paths: selected.map { $0.path }) else {
+                    throw ModelSourceError.unsupportedChunkedModel
                 }
                 let baseDirectory = AppDirectories.models.appendingPathComponent(ModelSourceImporter.slug(from: resolved))
                 try FileManager.default.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
@@ -490,6 +503,44 @@ final class ModelManager: ObservableObject, ModelManaging {
         return hasInputIds && hasLogits
     }
 
+    // ANEMLL 拆包模型的本地目录识别：embeddings、FFN/Transformer 分块和 LM Head 不能作为三个独立聊天模型加载。
+    private func compiledModelDirectories(in directory: URL) -> [URL] {
+        guard let contents = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        return contents.filter { url in
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+                return false
+            }
+            return url.pathExtension.lowercased() == "mlmodelc"
+        }.sorted { $0.path < $1.path }
+    }
+
+    private func isAnemllBundleDirectory(_ directory: URL) -> Bool {
+        let children = compiledModelDirectories(in: directory)
+        guard children.count >= 2 else {
+            return false
+        }
+        let names = children.map { $0.lastPathComponent.lowercased() }
+        let hasEmbedding = names.contains { $0.contains("embedding") || $0.contains("embed") }
+        let hasLMHead = names.contains {
+            $0.contains("lm_head") || $0.contains("lmhead") || $0.hasSuffix("_head.mlmodelc")
+        }
+        let hasTransformerChunk = names.contains {
+            $0.contains("ffn") || $0.contains("chunk") || $0.contains("transformer")
+        }
+        return hasLMHead && (hasEmbedding || hasTransformerChunk)
+    }
+
+    func modelIsUnsupported(_ info: MLModelInfo) -> Bool {
+        return isAnemllBundleDirectory(URL(fileURLWithPath: info.localPath))
+    }
+
     // 编译未编译的 Core ML 源文件；已编译目录直接返回。
     private static func compiledModelURL(for source: URL) throws -> URL {
         let extensionName = source.pathExtension.lowercased()
@@ -693,14 +744,40 @@ final class ModelManager: ObservableObject, ModelManaging {
         let files = AppDirectories.recursiveFiles(
             in: AppDirectories.models,
             extensions: ["mlmodel", "mlmodelc", "mlpackage"]
-        )
+        ).filter { !isNestedCoreMLArtifact($0) }
         let persisted = store.load()
-        var result: [MLModelInfo] = []
+        var groupedBundles: [URL: [URL]] = [:]
+        var standaloneFiles: [URL] = []
 
         for file in files {
-            if isNestedCoreMLArtifact(file) {
-                continue
+            let parent = file.deletingLastPathComponent()
+            if isAnemllBundleDirectory(parent) {
+                groupedBundles[parent, default: []].append(file)
+            } else {
+                standaloneFiles.append(file)
             }
+        }
+
+        var result: [MLModelInfo] = []
+        for directory in groupedBundles.keys.sorted(by: { $0.path < $1.path }) {
+            let children = groupedBundles[directory] ?? []
+            let existing = persisted.first(where: { $0.fileName == directory.lastPathComponent })
+            let size = children.reduce(Int64(0)) { total, file in
+                total + modelByteCount(for: file)
+            }
+            let info = MLModelInfo(
+                id: existing?.id ?? directory.lastPathComponent,
+                name: existing?.name ?? directory.lastPathComponent,
+                version: existing?.version ?? "1.0",
+                fileSizeBytes: size,
+                fileName: directory.lastPathComponent,
+                localPath: directory.path,
+                isEnabled: existing?.isEnabled ?? true
+            )
+            result.append(info)
+        }
+
+        for file in standaloneFiles.sorted(by: { $0.path < $1.path }) {
             let displayName = file.deletingPathExtension().lastPathComponent
             let existing = persisted.first(where: { $0.fileName == file.lastPathComponent })
             let info = MLModelInfo(
@@ -896,6 +973,10 @@ final class ModelManager: ObservableObject, ModelManaging {
         generationLock.unlock()
         if let remote = remoteStore, remote.enabled, remote.isConfigured {
             sendRemoteReply(for: request, onFragment: onFragment, completion: completion)
+            return
+        }
+        if let active = activeModel, modelIsUnsupported(active) {
+            completion(.failure(LocalModelError.unsupportedBundle))
             return
         }
         if #available(iOS 18.0, *) {
