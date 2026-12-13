@@ -98,7 +98,7 @@ jobs:
             -destination generic/platform=iOS \
             -derivedDataPath build/DerivedData \
             -archivePath build/LocalAIApp.xcarchive \
-            -parallelizeTargets YES \
+            -parallelizeTargets \
             -jobs 4 \
             -quiet \
             CODE_SIGNING_ALLOWED=NO \
