@@ -134,7 +134,7 @@ struct ChatView: View {
                             .padding(.horizontal, 12)
                         }
                     }
-                    .padding(.bottom, 100)
+                    .padding(.bottom, 16)
                     .onAppear {
                         scrollToLastMessage(proxy)
                     }
@@ -155,7 +155,6 @@ struct ChatView: View {
 
                 inputBar
             }
-            .padding(.bottom, 72)
             .background(
                 AppPalette.pageGradient(for: colorScheme)
                     .ignoresSafeArea()

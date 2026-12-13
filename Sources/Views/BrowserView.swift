@@ -11,8 +11,10 @@ struct BrowserView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
+        configuration.processPool = BrowserController.sharedProcessPool
         configuration.websiteDataStore = .default()
         configuration.preferences.javaScriptEnabled = true
+        configuration.suppressesIncrementalRendering = false
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.backgroundColor = .clear
@@ -47,6 +49,11 @@ struct BrowserView: UIViewRepresentable {
             controller?.pageError = nil
             controller?.applyBrowserTheme()
             controller?.resetTranslationOnNavigation()
+            if controller?.translationEnabled == true {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak controller] in
+                    controller?.translateCurrentPage()
+                }
+            }
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -89,6 +96,9 @@ struct BrowserContainerView: View {
     @EnvironmentObject var scriptManager: ScriptManager
     @State private var address: String = ""
 
+    // 浏览器工具栏与底部 Dock 的合计预留高度；WKWebView 不跟随 SwiftUI safeAreaInset，必须在框架层腾出空间。
+    private let bottomDockReserve: CGFloat = 124
+
     // 地址栏文字字符数；供浏览器地址输入占用估算。
     private var addressCharacterCount: Int {
         return address.count
@@ -101,48 +111,47 @@ struct BrowserContainerView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    TextField(LocalizedKey.addressBar.text, text: $address)
-                        .textFieldStyle(.plain)
-                        .autocapitalization(.none)
-                        .disableAutocorrection(true)
-                        .onSubmit {
-                            controller.navigate(to: address)
-                        }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(AppPalette.groupedCard)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-                .padding(8)
-
-                ProgressView(value: controller.pageProgress)
-                    .progressViewStyle(.linear)
-                    .frame(height: 2)
-                    .padding(.horizontal, 12)
-                    .opacity(controller.pageProgress >= 1 ? 0 : 1)
-
-                if let pageError = controller.pageError {
-                    Text(pageError)
-                        .font(.footnote)
-                        .foregroundColor(.red)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                }
-
-                BrowserView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                if controller.currentURL == nil {
-                    BrowserEmptyPlaceholder()
-                        .allowsHitTesting(false)
-                }
-            }
-            .background(
+            ZStack {
                 AppPalette.pageGradient(for: colorScheme)
                     .ignoresSafeArea()
-            )
+
+                VStack(spacing: 0) {
+                    topAddressBar
+
+                    ZStack {
+                        BrowserView()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(.bottom, bottomDockReserve)
+
+                        if controller.currentURL == nil {
+                            VStack(spacing: 0) {
+                                Spacer(minLength: 0)
+                                browserSearchCard
+                                browserCategoryRow
+                                    .padding(.top, 28)
+                                Spacer(minLength: 0)
+                            }
+                        } else {
+                            VStack(spacing: 0) {
+                                ProgressView(value: controller.pageProgress)
+                                    .progressViewStyle(.linear)
+                                    .frame(height: 2)
+                                    .padding(.horizontal, 12)
+                                    .opacity(controller.pageProgress >= 1 ? 0 : 1)
+
+                                if let pageError = controller.pageError {
+                                    Text(pageError)
+                                        .font(.footnote)
+                                        .foregroundColor(.red)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                        }
+                    }
+                }
+            }
             .navigationTitle(controller.pageTitle.isEmpty ? LocalizedKey.tabBrowser.text : controller.pageTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -162,25 +171,100 @@ struct BrowserContainerView: View {
             }
         }
     }
+
+    private var topAddressBar: some View {
+        HStack(spacing: 10) {
+            Button {} label: {
+                Image(systemName: "line.horizontal.3")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(AppPalette.primaryText)
+            }
+
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.caption)
+                    .foregroundColor(AppPalette.secondaryText)
+                TextField(LocalizedKey.addressBar.text, text: $address)
+                    .textFieldStyle(.plain)
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                    .onSubmit {
+                        controller.navigate(to: address)
+                    }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(AppPalette.secondaryBackground.opacity(0.72))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+
+            Button {} label: {
+                Image(systemName: "qrcode.viewfinder")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(AppPalette.primaryText)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private var browserSearchCard: some View {
+        HStack(spacing: 10) {
+            TextField("搜索任何内容", text: $address)
+                .textFieldStyle(.plain)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+                .onSubmit {
+                    controller.navigate(to: address)
+                }
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundColor(AppPalette.secondaryText)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 54)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .padding(14)
+        .background(.ultraThinMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .padding(.horizontal, 28)
+    }
+
+    private var browserCategoryRow: some View {
+        HStack(spacing: 10) {
+            ForEach(BrowserCategory.samples) { category in
+                VStack(spacing: 8) {
+                    Image(systemName: category.icon)
+                        .font(.system(size: 20, weight: .semibold))
+                    Text(category.title)
+                        .font(.caption)
+                }
+                .frame(maxWidth: .infinity, minHeight: 72)
+                .background(AppPalette.secondaryBackground.opacity(0.72))
+                .foregroundColor(AppPalette.primaryText)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+            }
+        }
+        .padding(.horizontal, 24)
+    }
 }
 
-private struct BrowserEmptyPlaceholder: View {
-    @Environment(\.colorScheme) private var colorScheme
+private struct BrowserCategory: Identifiable {
+    let id: UUID
+    let icon: String
+    let title: String
 
-    var body: some View {
-        ZStack {
-            AppPalette.pageGradient(for: colorScheme)
-                .ignoresSafeArea()
-
-            VStack(spacing: 12) {
-                Image(systemName: "leaf.fill")
-                    .font(.system(size: 34, weight: .semibold))
-                    .foregroundColor(AppPalette.accent)
-                Text(LocalizedKey.addressBar.text)
-                    .font(.subheadline)
-                    .foregroundColor(AppPalette.secondaryText)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+    init(id: UUID = UUID(), icon: String, title: String) {
+        self.id = id
+        self.icon = icon
+        self.title = title
     }
+
+    static let samples: [BrowserCategory] = [
+        BrowserCategory(icon: "square.grid.2x2", title: "搜索"),
+        BrowserCategory(icon: "flame.fill", title: "热点"),
+        BrowserCategory(icon: "film", title: "视频"),
+        BrowserCategory(icon: "photo", title: "图片"),
+        BrowserCategory(icon: "wrench.and.screwdriver", title: "工具")
+    ]
 }

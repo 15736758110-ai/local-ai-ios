@@ -54,16 +54,21 @@ struct RootTabView: View {
             AppPalette.pageGradient(for: colorScheme)
                 .ignoresSafeArea()
 
-            switch selectedTab {
-            case .chat:
-                ChatView()
-            case .browser:
-                BrowserContainerView()
-            case .models:
-                ModelsTemplatesView()
-            case .settings:
-                SettingsView()
-            }
+            ChatView()
+                .opacity(selectedTab == .chat ? 1 : 0)
+                .allowsHitTesting(selectedTab == .chat)
+
+            BrowserContainerView()
+                .opacity(selectedTab == .browser ? 1 : 0)
+                .allowsHitTesting(selectedTab == .browser)
+
+            ModelsTemplatesView()
+                .opacity(selectedTab == .models ? 1 : 0)
+                .allowsHitTesting(selectedTab == .models)
+
+            SettingsView()
+                .opacity(selectedTab == .settings ? 1 : 0)
+                .allowsHitTesting(selectedTab == .settings)
         }
         .onAppear {
             browserController.onPresentBrowser = {

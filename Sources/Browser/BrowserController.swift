@@ -14,6 +14,7 @@ final class BrowserController: ObservableObject {
     @Published var scripts: [ScriptInfo] = []
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
+    @Published var translationEnabled: Bool = false
     @Published var isTranslated: Bool = false
     @Published var isTranslating: Bool = false
     @Published var history: [BrowserRecord] = []
@@ -39,9 +40,21 @@ final class BrowserController: ObservableObject {
         return URLSession(configuration: configuration)
     }()
 
+    static let sharedProcessPool = WKProcessPool()
+
     init() {
         history = historyStore.load()
         bookmarks = bookmarkStore.load()
+        Self.configureSharedNetworkCache()
+    }
+
+    // WebKit 自身负责网页缓存；这里同时放大共享 URLCache，复用可缓存的网络资源与 DNS/连接预热结果。
+    private static func configureSharedNetworkCache() {
+        URLCache.shared = URLCache(
+            memoryCapacity: 8 * 1024 * 1024,
+            diskCapacity: 32 * 1024 * 1024,
+            directory: nil
+        )
     }
 
     func attach(webView: WKWebView) {
@@ -66,22 +79,33 @@ final class BrowserController: ObservableObject {
         downloadManager?.enqueue(sourceURL: urlString, fileName: fileName, directory: directory)
     }
 
-    // 地址栏输入导航：补全 https:// 协议后直连原始站点。下载镜像只作用于文件下载，不改动网页会话。
+    // 地址栏输入导航：网址直连；普通关键词转为搜索地址。下载镜像只作用于文件下载，不改动网页会话。
     func navigate(to raw: String) {
-        var candidate = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if candidate.isEmpty {
-            return
-        }
-        if !candidate.contains("://") {
-            candidate = "https://" + candidate
-        }
-        guard isValidHTTPURL(candidate), let url = URL(string: candidate) else {
+        guard let url = makeNavigableURL(raw) else {
             return
         }
         pageError = nil
         currentURL = url
         loadURL()
         onPresentBrowser?()
+    }
+
+    private func makeNavigableURL(_ raw: String) -> URL? {
+        let candidate = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if candidate.isEmpty {
+            return nil
+        }
+        if candidate.contains("://") {
+            return isValidHTTPURL(candidate) ? URL(string: candidate) : nil
+        }
+        if !candidate.contains(" "), candidate.contains(".") {
+            let directURL = "https://" + candidate
+            return isValidHTTPURL(directURL) ? URL(string: directURL) : nil
+        }
+        guard let encoded = candidate.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            return nil
+        }
+        return URL(string: "https://www.bing.com/search?q=" + encoded)
     }
 
     // 导航链接必须是 http/https，且不能缺少主机名；空主机地址不进入 WebView。
@@ -233,7 +257,7 @@ final class BrowserController: ObservableObject {
         navigate(to: record.urlString)
     }
 
-    // 新页面加载完成后复位翻译状态；旧页面的译文映射和请求序号不能套用到新 DOM。
+    // 新页面加载完成后复位单页译文；翻译开关状态保留，便于链接跳转后的新页面继续自动翻译。
     func resetTranslationOnNavigation() {
         translationRequestID += 1
         translationMap.removeAll()
@@ -296,7 +320,8 @@ final class BrowserController: ObservableObject {
         translationMap.removeAll()
         pageProgress = 0
         guard let webView = webView, let url = currentURL else { return }
-        let request = URLRequest(url: url)
+        var request = URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 20)
+        request.httpShouldUsePipelining = true
         webView.load(request)
     }
 
@@ -545,13 +570,12 @@ final class BrowserController: ObservableObject {
         return total
     }
 
-    // 翻译按钮：遍历页面全部文本节点、链接文字、按钮文字与输入框提示；关闭时恢复原文。
+    // 翻译开关：开启后不仅翻译当前页，链接跳转到新页面也会在加载完成后自动继续翻译；关闭时恢复原文。
     func toggleTranslation() {
         guard let webView = webView, !isTranslating else { return }
-        translationRequestID += 1
-        let requestID = translationRequestID
 
-        if isTranslated {
+        if translationEnabled {
+            translationEnabled = false
             isTranslated = false
             let restoreScript = """
             (function() {
@@ -579,6 +603,21 @@ final class BrowserController: ObservableObject {
             webView.evaluateJavaScript(restoreScript, completionHandler: nil)
             return
         }
+
+        translationEnabled = true
+        startTranslation()
+    }
+
+    // 导航完成后由控制器调用；开关仍开启时，对新 DOM 重新收集文本并翻译。
+    func translateCurrentPage() {
+        guard translationEnabled else { return }
+        startTranslation()
+    }
+
+    private func startTranslation() {
+        guard let webView = webView else { return }
+        translationRequestID += 1
+        let requestID = translationRequestID
 
         isTranslating = true
         let collectScript = """
