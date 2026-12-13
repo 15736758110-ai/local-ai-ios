@@ -29,6 +29,10 @@ enum LocalizedKey: String {
     case modelDownloadHint = "model_download_hint"
     case importScript = "import_script"
     case importTemplate = "import_template"
+    case copyURL = "copy_url"
+    case deleteMessage = "delete_message"
+    case clearHistory = "clear_history"
+    case clearCache = "clear_cache"
     case statusPaused = "status_paused"
     case statusCompleted = "status_completed"
     case statusFailed = "status_failed"
@@ -154,6 +158,10 @@ enum LocalizedKey: String {
         "model_download_hint": "仅支持 Core ML 对话模型；粘贴仓库主页即可。GGUF、ONNX、MLX、MLC 和语音识别模型不能用于当前对话。",
         "import_script": "导入脚本",
         "import_template": "导入模板",
+        "copy_url": "复制网址",
+        "delete_message": "删除消息",
+        "clear_history": "清空历史",
+        "clear_cache": "清空临时缓存",
         "status_paused": "已暂停",
         "status_completed": "已完成",
         "status_failed": "下载失败",
@@ -272,6 +280,10 @@ enum LocalizedKey: String {
         "model_download_hint": "Only Core ML chat models are supported; paste the repository homepage. GGUF, ONNX, MLX, MLC and speech models do not work with this chat path.",
         "import_script": "Import Script",
         "import_template": "Import Template",
+        "copy_url": "Copy URL",
+        "delete_message": "Delete Message",
+        "clear_history": "Clear History",
+        "clear_cache": "Clear Temporary Cache",
         "status_paused": "Paused",
         "status_completed": "Completed",
         "status_failed": "Failed",

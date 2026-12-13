@@ -13,6 +13,8 @@ struct SettingsView: View {
     @State private var showScriptPreview: Bool = false
     @State private var scriptPreviewText: String = ""
     @State private var showBuildRecords: Bool = false
+    @State private var cacheCount = 0
+    @State private var cacheCharacterCount = 0
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
@@ -177,10 +179,17 @@ struct SettingsView: View {
                     .listRowBackground(AppPalette.groupedCard)
                     AppRowView(
                         icon: "archivebox",
-                        title: LocalizedKey.memoryStatus.text,
-                        subtitle: "\(MemoryManager.shared.cachedTextCount) 条 · \(MemoryManager.shared.cachedTextCharacterCount) 字符",
+                        title: LocalizedKey.clearCache.text,
+                        subtitle: "\(cacheCount) 条 · \(cacheCharacterCount) 字符",
                         showsChevron: false
-                    ) {}
+                    ) {
+                        Button(LocalizedKey.clear.text) {
+                            _ = MemoryManager.shared.clearTemporaryCache()
+                            cacheCount = MemoryManager.shared.cachedTextCount
+                            cacheCharacterCount = MemoryManager.shared.cachedTextCharacterCount
+                        }
+                        .disabled(cacheCount == 0 && cacheCharacterCount == 0)
+                    }
                     .listRowBackground(AppPalette.groupedCard)
                 }
 
@@ -245,6 +254,8 @@ struct SettingsView: View {
                 BuildRecordsView()
             }
             .onAppear {
+                cacheCount = MemoryManager.shared.cachedTextCount
+                cacheCharacterCount = MemoryManager.shared.cachedTextCharacterCount
                 if settings.useLocation {
                     locationManager.requestLocation()
                 }

@@ -243,16 +243,21 @@ struct BrowserContainerView: View {
     private var browserCategoryRow: some View {
         HStack(spacing: 10) {
             ForEach(BrowserCategory.samples) { category in
-                VStack(spacing: 8) {
-                    Image(systemName: category.icon)
-                        .font(.system(size: 20, weight: .semibold))
-                    Text(category.title)
-                        .font(.caption)
+                Button {
+                    controller.navigate(to: category.urlString)
+                } label: {
+                    VStack(spacing: 8) {
+                        Image(systemName: category.icon)
+                            .font(.system(size: 20, weight: .semibold))
+                        Text(category.title)
+                            .font(.caption)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 72)
+                    .background(AppPalette.secondaryBackground.opacity(0.72))
+                    .foregroundColor(AppPalette.primaryText)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
                 }
-                .frame(maxWidth: .infinity, minHeight: 72)
-                .background(AppPalette.secondaryBackground.opacity(0.72))
-                .foregroundColor(AppPalette.primaryText)
-                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 24)
@@ -263,18 +268,20 @@ private struct BrowserCategory: Identifiable {
     let id: UUID
     let icon: String
     let title: String
+    let urlString: String
 
-    init(id: UUID = UUID(), icon: String, title: String) {
+    init(id: UUID = UUID(), icon: String, title: String, urlString: String) {
         self.id = id
         self.icon = icon
         self.title = title
+        self.urlString = urlString
     }
 
     static let samples: [BrowserCategory] = [
-        BrowserCategory(icon: "square.grid.2x2", title: "搜索"),
-        BrowserCategory(icon: "flame.fill", title: "热点"),
-        BrowserCategory(icon: "film", title: "视频"),
-        BrowserCategory(icon: "photo", title: "图片"),
-        BrowserCategory(icon: "wrench.and.screwdriver", title: "工具")
+        BrowserCategory(icon: "square.grid.2x2", title: "搜索", urlString: "https://www.bing.com"),
+        BrowserCategory(icon: "flame.fill", title: "热点", urlString: "https://news.baidu.com"),
+        BrowserCategory(icon: "film", title: "视频", urlString: "https://www.bilibili.com"),
+        BrowserCategory(icon: "photo", title: "图片", urlString: "https://image.baidu.com"),
+        BrowserCategory(icon: "wrench.and.screwdriver", title: "工具", urlString: "https://www.bing.com")
     ]
 }

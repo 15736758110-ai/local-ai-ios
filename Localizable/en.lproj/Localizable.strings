@@ -20,6 +20,10 @@
 "import_model" = "Import Model";
 "import_script" = "Import Script";
 "import_template" = "Import Template";
+"copy_url" = "Copy URL";
+"delete_message" = "Delete Message";
+"clear_history" = "Clear History";
+"clear_cache" = "Clear Temporary Cache";
 "status_paused" = "Paused";
 "status_completed" = "Completed";
 "status_failed" = "Failed";

@@ -228,6 +228,23 @@ final class ChatStore: ObservableObject {
         persistAttachments()
     }
 
+    // 单条消息删除；回复进行中不允许改动消息列表，避免迟到的流式片段写入错位消息。
+    func deleteMessage(id: UUID) {
+        guard !isReplying else {
+            return
+        }
+        messages.removeAll { item in
+            return item.id == id
+        }
+        persistMessages()
+    }
+
+    // 清空已归档历史会话；当前正在显示的消息仍由新对话入口单独清理。
+    func clearSessions() {
+        sessions.removeAll()
+        persistSessions()
+    }
+
     // 切换历史会话：先归档当前未保存会话，再恢复历史消息与附件。
     func loadSession(id: UUID) {
         invalidateStreamFlushTimer()

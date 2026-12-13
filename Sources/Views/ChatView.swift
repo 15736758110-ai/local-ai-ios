@@ -140,7 +140,10 @@ struct ChatView: View {
                                         message: message,
                                         isStreaming: isLastMessage && chat.isReplying,
                                         showFooter: isLastMessage && !message.content.isEmpty,
-                                        replySpeed: speedText
+                                        replySpeed: speedText,
+                                        onDelete: { id in
+                                            chat.deleteMessage(id: id)
+                                        }
                                     )
                                 }
                             }
@@ -621,6 +624,7 @@ struct MessageBubble: View {
     let isStreaming: Bool
     let showFooter: Bool
     let replySpeed: String?
+    let onDelete: (UUID) -> Void
     @State private var thinkingExpanded: Bool = true
 
     private var isUser: Bool {
@@ -646,6 +650,11 @@ struct MessageBubble: View {
             .contextMenu {
                 Button(LocalizedKey.copy.text) {
                     UIPasteboard.general.string = message.content
+                }
+                Button(role: .destructive) {
+                    onDelete(message.id)
+                } label: {
+                    Label(LocalizedKey.deleteMessage.text, systemImage: "trash")
                 }
             }
             if isUser {
@@ -884,6 +893,14 @@ private struct ChatHistoryView: View {
             .scrollContentBackground(.hidden)
             .navigationTitle(LocalizedKey.chatHistory.text)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(role: .destructive) {
+                        chat.clearSessions()
+                    } label: {
+                        Text(LocalizedKey.clearHistory.text)
+                    }
+                    .disabled(chat.sessions.isEmpty)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(LocalizedKey.cancel.text) {
                         isPresented = false

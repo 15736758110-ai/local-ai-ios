@@ -20,6 +20,10 @@
 "import_model" = "导入模型";
 "import_script" = "导入脚本";
 "import_template" = "导入模板";
+"copy_url" = "复制网址";
+"delete_message" = "删除消息";
+"clear_history" = "清空历史";
+"clear_cache" = "清空临时缓存";
 "status_paused" = "已暂停";
 "status_completed" = "已完成";
 "status_failed" = "下载失败";

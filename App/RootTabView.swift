@@ -178,6 +178,26 @@ struct RootTabView: View {
             }
 
             Button {
+                browserController.toggleBookmark()
+            } label: {
+                Image(systemName: browserController.isBookmarked ? "bookmark.fill" : "bookmark")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .disabled(browserController.currentURL == nil)
+
+            Button {
+                if let url = browserController.currentURL {
+                    UIPasteboard.general.url = url
+                }
+            } label: {
+                Image(systemName: "doc.on.doc")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .disabled(browserController.currentURL == nil)
+
+            Button {
                 browserController.toggleTranslation()
             } label: {
                 Group {
