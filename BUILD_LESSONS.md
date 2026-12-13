@@ -795,3 +795,10 @@
 - 修复：`AnemllLocalEngine` 标注 `@available(iOS 18.0, *)`；模型管理器在加载和回复入口用 `if #available(iOS 18.0, *)` 包裹；形状统一走 `numberShape(_:)` 生成 `[NSNumber]`。
 - 预防规则：状态化 Core ML / iOS18 新 API 不能直接放进 iOS16 目标的普通类；新增 API 前先核对 SDK 可用性，调用入口必须有 `#available` 分支；`MLMultiArray.shape` 显式使用 `NSNumber`，不要依赖 Int 字面量自动桥接。
 - 未完成边界：批量 prefill、模型真实特征名、峰值内存、解码稳定性和多轮 KV 行为仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-14 第二百一十八批：SettingsStore 初始化顺序修复
+
+- 失败运行：`49173984735`；失败阶段：Build and Archive，退出码 65。
+- 根因：`init` 中给 `completionSoundID` 赋值后又直接读取该属性；Swift 要求所有存储属性初始化完成前，不能通过 `self` 访问属性，因此触发 “property access before all stored properties are initialized”。
+- 修复：先把 UserDefaults 读取值写入局部变量 `savedSoundID`，补默认值后再赋值给 `completionSoundID`。
+- 预防规则：初始化方法内对默认值回退、条件判断必须使用局部变量，不要在全部属性初始化完成前回读 `self.xxx`。
