@@ -288,17 +288,30 @@ struct ChatView: View {
                     .contentShape(Rectangle())
             }
 
-            Button {
-                sendMessage()
-            } label: {
-                Image(systemName: "paperplane.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(inputText.isEmpty ? AppPalette.secondaryText : AppPalette.accent)
-                    .frame(width: 38, height: 38)
-                    .contentShape(Rectangle())
+            if chat.isReplying {
+                Button {
+                    chat.stopReply()
+                } label: {
+                    Image(systemName: "stop.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(AppPalette.danger)
+                        .frame(width: 38, height: 38)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("停止生成")
+            } else {
+                Button {
+                    sendMessage()
+                } label: {
+                    Image(systemName: "paperplane.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(inputText.isEmpty ? AppPalette.secondaryText : AppPalette.accent)
+                        .frame(width: 38, height: 38)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(LocalizedKey.send.text)
+                .disabled(inputText.isEmpty)
             }
-            .accessibilityLabel(LocalizedKey.send.text)
-            .disabled(inputText.isEmpty)
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 52)

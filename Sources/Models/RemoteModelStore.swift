@@ -28,6 +28,8 @@ final class RemoteModelStore: ObservableObject {
         return URLSession(configuration: configuration)
     }()
 
+    private var currentTask: Task<Void, Never>?
+
     init() {
         enabled = UserDefaults.standard.object(forKey: "remoteModelEnabled") as? Bool ?? false
         baseURL = UserDefaults.standard.string(forKey: "remoteModelBaseURL") ?? "http://192.168.11.4:8080"
@@ -104,6 +106,12 @@ final class RemoteModelStore: ObservableObject {
         }
     }
 
+    // 中止当前远程请求；供对话页“停止生成”调用，未发起请求时为空操作。
+    func cancelRequest() {
+        currentTask?.cancel()
+        currentTask = nil
+    }
+
     func sendChat(
         prompt: String,
         onFragment: @escaping (String) -> Void = { _ in },
@@ -131,7 +139,10 @@ final class RemoteModelStore: ObservableObject {
             return
         }
 
-        Task {
+        currentTask = Task {
+            defer {
+                self.currentTask = nil
+            }
             do {
                 let (asyncBytes, response) = try await self.session.bytes(for: request)
                 if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {

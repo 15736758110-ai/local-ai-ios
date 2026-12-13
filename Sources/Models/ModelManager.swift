@@ -22,6 +22,13 @@ private enum LocalModelError: Error, LocalizedError {
     }
 }
 
+// 用户主动停止本轮生成；界面保留已收到的片段，不把它当作普通报错覆盖。
+enum ReplyCancelled: Error, LocalizedError {
+    var errorDescription: String? {
+        return "已取消生成"
+    }
+}
+
 // Core ML 模型描述（本机已安装模型文件）。
 struct MLModelInfo: Identifiable, Codable {
     let id: String
@@ -89,6 +96,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     private var hasLLMLoaded: Bool = false
     private let generationLock = NSLock()
     private var generating = false
+    private var replyCancelled = false
     private(set) var budgetProfile = MemoryBudget.current
     var remoteStore: RemoteModelStore?
     private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
@@ -196,6 +204,15 @@ final class ModelManager: ObservableObject, ModelManaging {
         generationLock.lock()
         generating = false
         generationLock.unlock()
+    }
+
+    // 停止本轮回复：释放生成占用并取消远程请求；本地 LLM 路径在其生成接口支持取消前不强制中断。
+    func cancelReply() {
+        generationLock.lock()
+        generating = false
+        replyCancelled = true
+        generationLock.unlock()
+        remoteStore?.cancelRequest()
     }
 
     func switchModel(id: String) {
@@ -872,6 +889,9 @@ final class ModelManager: ObservableObject, ModelManaging {
         onFragment: @escaping (String) -> Void,
         completion: @escaping (Result<ModelReply, Error>) -> Void
     ) {
+        generationLock.lock()
+        replyCancelled = false
+        generationLock.unlock()
         if let remote = remoteStore, remote.enabled, remote.isConfigured {
             sendRemoteReply(for: request, onFragment: onFragment, completion: completion)
             return
@@ -922,8 +942,12 @@ final class ModelManager: ObservableObject, ModelManaging {
                 case .success(let text):
                     completion(.success(self.makeReply(from: text)))
                 case .failure(let error):
-                    self.predictionError = error.localizedDescription
-                    completion(.failure(error))
+                    if error is CancellationError {
+                        completion(.failure(ReplyCancelled()))
+                    } else {
+                        self.predictionError = error.localizedDescription
+                        completion(.failure(error))
+                    }
                 }
             }
         })

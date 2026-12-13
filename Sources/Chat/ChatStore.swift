@@ -96,6 +96,15 @@ final class ChatStore: ObservableObject {
         startModelReply(text: prompt, webSources: [])
     }
 
+    // 停止本轮生成：通知模型管理器取消远程请求；已收到的回复片段保留在消息里。
+    func stopReply() {
+        guard isReplying else {
+            return
+        }
+        modelManager?.cancelReply()
+        finishThinking()
+    }
+
     private func startModelReply(text: String, webSources: [WebSource]) {
         ResourceCoordinator.shared.prepareForGeneration()
         let attachmentTexts = attachments.map { attachment in
@@ -138,6 +147,10 @@ final class ChatStore: ObservableObject {
                     self.setAssistantReply(completedReply)
                     self.browserController?.perform(actions: completedReply.browserActions)
                 case .failure(let error):
+                    if error is ReplyCancelled {
+                        self.finishThinking()
+                        return
+                    }
                     self.finishThinking()
                     let remoteStore = modelManager?.remoteStore
                     let isRemoteActive = remoteStore?.enabled == true && remoteStore?.isConfigured == true
