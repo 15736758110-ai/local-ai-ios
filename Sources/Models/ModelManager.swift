@@ -614,9 +614,10 @@ final class ModelManager: ObservableObject, ModelManaging {
 
     // 把模型输出文本解析为结构化回复；拆分正文、代码块，并从 JSON 动作块恢复浏览器指令。
     private func makeReply(from outputText: String) -> ModelReply {
-        let result = CodeBlockParser.parse(outputText)
+        let split = ThinkingParser.split(outputText)
+        let result = CodeBlockParser.parse(split.body)
         let actions = parseBrowserActions(plainText: result.plainText, blocks: result.blocks)
-        return ModelReply(text: result.plainText, codeBlocks: result.blocks, browserActions: actions)
+        return ModelReply(text: result.plainText, codeBlocks: result.blocks, browserActions: actions, thinking: split.thinking)
     }
 
     // 解析模型输出中的 JSON 浏览器动作；字段缺失或类型不合法时跳过，不让动作解析影响正文展示。

@@ -11,9 +11,10 @@ struct ModelRequest: Identifiable {
     var downloadContext: String
     var projectContext: String
     var webContext: String
+    var reasoningEnabled: Bool
     var createdAt: Date
 
-    init(id: UUID = UUID(), prompt: String, history: [ChatMessage], attachmentTexts: [String], browserContext: String, downloadContext: String = "", projectContext: String = "", webContext: String = "", createdAt: Date = Date()) {
+    init(id: UUID = UUID(), prompt: String, history: [ChatMessage], attachmentTexts: [String], browserContext: String, downloadContext: String = "", projectContext: String = "", webContext: String = "", reasoningEnabled: Bool = true, createdAt: Date = Date()) {
         self.id = id
         self.prompt = prompt
         self.history = history
@@ -22,6 +23,7 @@ struct ModelRequest: Identifiable {
         self.downloadContext = downloadContext
         self.projectContext = projectContext
         self.webContext = webContext
+        self.reasoningEnabled = reasoningEnabled
         self.createdAt = createdAt
     }
 
@@ -132,6 +134,12 @@ struct ModelRequest: Identifiable {
                 attachmentLines.append(preview)
             }
             parts.append("附件内容：\n" + attachmentLines.joined(separator: "\n---\n"))
+        }
+
+        if reasoningEnabled {
+            parts.append("回答要求：先在 <think> 标签内写出简短推理，再在标签外给出最终回答。")
+        } else {
+            parts.append("回答要求：直接给出最终回答，不要输出 <think> 思考标签。")
         }
 
         parts.append("当前问题：\n" + prompt)

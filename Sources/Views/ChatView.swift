@@ -235,6 +235,7 @@ struct ChatView: View {
 
     private var inputBar: some View {
         VStack(spacing: 8) {
+            reasoningStatus
             if voiceMode {
                 voiceInputBar
             } else {
@@ -246,8 +247,47 @@ struct ChatView: View {
         .padding(.bottom, 6)
     }
 
+    private var reasoningStatus: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
+                .frame(width: 7, height: 7)
+            Text(chat.reasoningEnabled ? "思考已开启：难题答得更准，但要约 1 分钟" : "思考已关闭：立即回答")
+                .font(.caption)
+                .foregroundColor(AppPalette.secondaryText)
+                .lineLimit(1)
+            Spacer()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(AppPalette.cardBackground)
+        .clipShape(Capsule())
+    }
+
     private var textInputRow: some View {
         HStack(spacing: 10) {
+            Button {
+                chat.toggleReasoning()
+            } label: {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
+                        .frame(width: 7, height: 7)
+                    Text("思考")
+                        .font(.subheadline)
+                }
+                .foregroundColor(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 38)
+                .background(chat.reasoningEnabled ? AppPalette.accent.opacity(0.12) : Color.clear)
+                .overlay(
+                    Capsule()
+                        .stroke(chat.reasoningEnabled ? AppPalette.accent.opacity(0.35) : Color.clear, lineWidth: 1)
+                )
+                .contentShape(Capsule())
+            }
+            .accessibilityLabel("思考开关")
+
             Button {
                 showAttachmentImporter = true
             } label: {
@@ -546,6 +586,7 @@ struct MessageBubble: View {
     let isStreaming: Bool
     let showFooter: Bool
     let replySpeed: String?
+    @State private var thinkingExpanded: Bool = true
 
     private var isUser: Bool {
         return message.role == .user
@@ -580,7 +621,10 @@ struct MessageBubble: View {
 
     @ViewBuilder
     private var messageContentView: some View {
-        if message.content.isEmpty && message.codeBlocks.isEmpty {
+        if let thinking = message.safeThinking {
+            ThinkingCardView(text: thinking, expanded: $thinkingExpanded)
+        }
+        if message.content.isEmpty && message.codeBlocks.isEmpty && message.safeThinking == nil {
             ProgressView()
         } else {
             TypewriterText(text: message.content, animate: isStreaming)
@@ -629,6 +673,41 @@ struct MessageBubble: View {
                 .foregroundColor(AppPalette.secondaryText)
             Spacer()
         }
+    }
+}
+
+private struct ThinkingCardView: View {
+    let text: String
+    @Binding var expanded: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                expanded.toggle()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "leaf.fill")
+                        .font(.caption)
+                    Text(LocalizedKey.thinking.text)
+                        .font(.caption)
+                    Spacer()
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.caption)
+                }
+                .foregroundColor(AppPalette.secondaryText)
+                .contentShape(Rectangle())
+            }
+
+            if expanded {
+                Text(text)
+                    .font(.caption)
+                    .foregroundColor(AppPalette.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(12)
+        .background(AppPalette.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
     }
 }
 

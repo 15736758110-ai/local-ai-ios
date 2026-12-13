@@ -5,7 +5,9 @@ import Combine
 // 模型推理与流式回答在后续版本接入；当前离线兜底回复只用于骨架演示，不联网、不购买 token。
 final class ChatStore: ObservableObject {
     static let pendingCommandKey = "pending_command"
+    private static let reasoningEnabledKey = "reasoning_enabled"
 
+    @Published var reasoningEnabled: Bool
     @Published var messages: [ChatMessage] = []
     @Published var thinkingSteps: [ThinkingStep] = []
     @Published var attachments: [FileAttachment] = []
@@ -27,9 +29,15 @@ final class ChatStore: ObservableObject {
     weak var templateManager: TemplateManager?
 
     init() {
+        reasoningEnabled = UserDefaults.standard.object(forKey: Self.reasoningEnabledKey) as? Bool ?? true
         messages = messageStore.load()
         attachments = attachmentStore.load()
         sessions = sessionStore.load()
+    }
+
+    func toggleReasoning() {
+        reasoningEnabled.toggle()
+        UserDefaults.standard.set(reasoningEnabled, forKey: Self.reasoningEnabledKey)
     }
 
     func send(_ text: String) {
@@ -71,7 +79,8 @@ final class ChatStore: ObservableObject {
             browserContext: browserContext,
             downloadContext: downloadContext,
             projectContext: projectContext,
-            webContext: webContext
+            webContext: webContext,
+            reasoningEnabled: reasoningEnabled
         )
 
         guard let manager = modelManager else {
@@ -132,6 +141,7 @@ final class ChatStore: ObservableObject {
         messages[index].content = result.plainText
         messages[index].codeBlocks = reply.codeBlocks.isEmpty ? result.blocks : reply.codeBlocks
         messages[index].webSources = reply.webSources.isEmpty ? nil : reply.webSources
+        messages[index].thinking = reply.thinking
         persistMessages()
     }
 
@@ -147,7 +157,9 @@ final class ChatStore: ObservableObject {
                   let index = self.messages.lastIndex(where: { $0.role == .assistant }) else {
                 return
             }
-            self.messages[index].content += fragment
+            let split = ThinkingParser.split(self.messages[index].content + fragment)
+            self.messages[index].content = split.body
+            self.messages[index].thinking = split.thinking
             self.streamingFragmentCount += 1
             self.lastStreamingFragment = fragment
             let result = CodeBlockParser.parse(self.messages[index].content)
@@ -238,6 +250,10 @@ final class ChatStore: ObservableObject {
         lastStreamingFragment = ""
         replyStartedAt = Date()
         replyFinishedAt = nil
+
+        guard reasoningEnabled else {
+            return
+        }
 
         let analyze = ThinkingStep(title: "分析需求", detail: text, status: .running)
         let plan = ThinkingStep(title: "规划执行步骤", detail: "判断是否需要浏览网页、调用模板或生成代码。", status: .pending)

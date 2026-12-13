@@ -7,6 +7,7 @@ struct ChatMessage: Identifiable, Codable {
     var content: String
     var codeBlocks: [CodeBlock]
     var webSources: [WebSource]?
+    var thinking: String?
     let createdAt: Date
 
     enum Role: String, Codable {
@@ -15,12 +16,13 @@ struct ChatMessage: Identifiable, Codable {
         case system
     }
 
-    init(id: UUID = UUID(), role: Role, content: String, codeBlocks: [CodeBlock] = [], webSources: [WebSource]? = nil, createdAt: Date = Date()) {
+    init(id: UUID = UUID(), role: Role, content: String, codeBlocks: [CodeBlock] = [], webSources: [WebSource]? = nil, thinking: String? = nil, createdAt: Date = Date()) {
         self.id = id
         self.role = role
         self.content = content
         self.codeBlocks = codeBlocks
         self.webSources = webSources
+        self.thinking = thinking
         self.createdAt = createdAt
     }
 
@@ -37,6 +39,14 @@ struct ChatMessage: Identifiable, Codable {
     // 解码旧消息时 webSources 可能缺失；展示层统一走该计算属性。
     var safeWebSources: [WebSource] {
         return webSources ?? []
+    }
+
+    // 解码旧消息时 thinking 可能缺失；展示层统一走该计算属性。
+    var safeThinking: String? {
+        guard let thinking = thinking, !thinking.isEmpty else {
+            return nil
+        }
+        return thinking
     }
 }
 

@@ -128,6 +128,7 @@ final class RemoteModelStore: ObservableObject {
                 }
 
                 var collected = ""
+                var reasoningCollected = ""
                 var rawBody = ""
                 for try await line in asyncBytes.lines {
                     let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -141,9 +142,14 @@ final class RemoteModelStore: ObservableObject {
                             continue
                         }
                         guard let data = payload.data(using: .utf8),
-                              let chunk = try? JSONDecoder().decode(RemoteStreamChunk.self, from: data),
-                              let piece = chunk.choices?.first?.delta?.content ?? chunk.choices?.first?.message?.content,
-                              !piece.isEmpty else {
+                              let chunk = try? JSONDecoder().decode(RemoteStreamChunk.self, from: data) else {
+                            continue
+                        }
+                        let remoteMessage = chunk.choices?.first?.delta ?? chunk.choices?.first?.message
+                        if let reasoning = remoteMessage?.reasoningContent, !reasoning.isEmpty {
+                            reasoningCollected += reasoning
+                        }
+                        guard let piece = remoteMessage?.content, !piece.isEmpty else {
                             continue
                         }
                         collected += piece
@@ -157,15 +163,24 @@ final class RemoteModelStore: ObservableObject {
                     guard !rawBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                           let data = rawBody.data(using: .utf8),
                           let decoded = try? JSONDecoder().decode(RemoteChatResponse.self, from: data),
-                          let content = decoded.choices?.first?.message?.content,
+                          let message = decoded.choices?.first?.message,
+                          let content = message.content,
                           !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                         completion(.failure(RemoteModelError.emptyResponse))
                         return
                     }
+                    if let reasoning = message.reasoningContent, !reasoning.isEmpty {
+                        reasoningCollected += reasoning
+                    }
                     collected = content
                     onFragment(content)
                 }
-                completion(.success(collected))
+
+                var finalCollected = collected
+                if !reasoningCollected.isEmpty {
+                    finalCollected = "<think>\(reasoningCollected)\n</think>\n" + finalCollected
+                }
+                completion(.success(finalCollected))
             } catch {
                 completion(.failure(self.mapRemoteError(error)))
             }
@@ -245,4 +260,10 @@ private struct RemoteStreamChoice: Codable {
 
 private struct RemoteMessage: Codable {
     let content: String?
+    let reasoningContent: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case content
+        case reasoningContent = "reasoning_content"
+    }
 }
