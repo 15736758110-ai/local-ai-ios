@@ -22,9 +22,9 @@ final class RemoteModelStore: ObservableObject {
 
     private let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
-        // PS4 模型冷启动和首词生成可能慢于云端接口：分片间隔放宽到 30 秒，整体资源上限 60 秒。
+        // PS4 模型冷启动和首词生成可能慢于云端接口：单次请求等待放宽到 30 秒；长回复整体资源上限放宽到 30 分钟。
         configuration.timeoutIntervalForRequest = 30
-        configuration.timeoutIntervalForResource = 60
+        configuration.timeoutIntervalForResource = 1800
         return URLSession(configuration: configuration)
     }()
 

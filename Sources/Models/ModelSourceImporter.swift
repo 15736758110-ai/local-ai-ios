@@ -255,18 +255,32 @@ enum ModelSourceImporter {
             do {
                 let (location, response) = try await session.download(from: url)
                 guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-                    throw ModelSourceError.downloadFailed
+                    throw DownloadHTTPError(host: host, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
                 }
                 if FileManager.default.fileExists(atPath: destination.path) {
                     try FileManager.default.removeItem(at: destination)
                 }
                 try FileManager.default.moveItem(at: location, to: destination)
+                if let expectedSize = entry.size,
+                   AppDirectories.fileSize(of: destination) != expectedSize {
+                    try FileManager.default.removeItem(at: destination)
+                    throw ModelSourceError.partialFile
+                }
                 return destination
             } catch {
                 lastError = error
             }
         }
         throw lastError ?? ModelSourceError.downloadFailed
+    }
+
+    private struct DownloadHTTPError: Error, LocalizedError {
+        let host: String
+        let status: Int
+
+        var errorDescription: String? {
+            return "模型文件下载失败：\(host) 返回 HTTP \(status)"
+        }
     }
 }
 
@@ -275,6 +289,7 @@ enum ModelSourceError: Error, LocalizedError {
     case repositoryUnavailable
     case invalidManifest
     case missingModelArtifact
+    case partialFile
     case downloadFailed
 
     var errorDescription: String? {
@@ -287,6 +302,8 @@ enum ModelSourceError: Error, LocalizedError {
             return "模型仓库清单格式无效，无法识别可下载文件"
         case .missingModelArtifact:
             return "未找到 Core ML 对话模型；GGUF、ONNX、MLX、MLC 和语音识别模型不能用于当前对话链路"
+        case .partialFile:
+            return "模型文件下载不完整，已清理损坏文件；请在稳定 Wi-Fi 下重试"
         case .downloadFailed:
             return "模型文件下载失败，请检查网络后重试"
         }
