@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AudioToolbox
 import UniformTypeIdentifiers
 
 // 对话页：DeepSeek / 豆包风格单列聊天气泡；底部输入框 + 语音按钮 + 附件按钮 + 发送按钮。
@@ -167,6 +168,13 @@ struct ChatView: View {
                     }
                     .onChange(of: chat.isReplying) { _ in
                         scrollToLastMessage(proxy)
+                    }
+                    .onChange(of: chat.replyFinishedAt) { newValue in
+                        guard newValue != nil else { return }
+                        let playSound = UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true
+                        if playSound {
+                            AudioServicesPlaySystemSound(1025)
+                        }
                     }
                 }
                 .background(

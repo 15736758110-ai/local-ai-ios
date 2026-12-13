@@ -354,7 +354,22 @@ struct BuildRecordsView: View {
                 }
             }
             .navigationTitle(LocalizedKey.buildStatus.text)
+            .onAppear {
+                buildStatusManager.refreshRuns()
+            }
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        buildStatusManager.refreshRuns()
+                    } label: {
+                        if buildStatusManager.isRefreshing {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                    }
+                    .disabled(buildStatusManager.isRefreshing)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(LocalizedKey.clear.text) {
                         buildStatusManager.clearRecords()
