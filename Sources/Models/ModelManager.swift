@@ -822,6 +822,7 @@ final class ModelManager: ObservableObject, ModelManaging {
                     type: actionType,
                     url: item.url,
                     extractTarget: target,
+                    payload: item.payload ?? item.text,
                     shouldDownload: item.shouldDownload ?? false
                 )
                 actions.append(action)
@@ -860,6 +861,8 @@ final class ModelManager: ObservableObject, ModelManaging {
         let url: String?
         let target: String?
         let selector: String?
+        let payload: String?
+        let text: String?
         let shouldDownload: Bool?
     }
 

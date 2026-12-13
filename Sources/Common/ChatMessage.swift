@@ -116,6 +116,7 @@ struct BrowserAction: Identifiable, Codable {
     let type: ActionType
     var url: String?
     var extractTarget: String?
+    var payload: String?
     var shouldDownload: Bool
 
     enum ActionType: String, Codable {
@@ -126,13 +127,18 @@ struct BrowserAction: Identifiable, Codable {
         case downloadFile
         case finish
         case submitForm
+        case fillForm
+        case scroll
+        case wait
+        case goBack
     }
 
-    init(id: UUID = UUID(), type: ActionType, url: String? = nil, extractTarget: String? = nil, shouldDownload: Bool = false) {
+    init(id: UUID = UUID(), type: ActionType, url: String? = nil, extractTarget: String? = nil, payload: String? = nil, shouldDownload: Bool = false) {
         self.id = id
         self.type = type
         self.url = url
         self.extractTarget = extractTarget
+        self.payload = payload
         self.shouldDownload = shouldDownload
     }
 
@@ -144,5 +150,10 @@ struct BrowserAction: Identifiable, Codable {
     // 动作目标选择器字符数；无目标返回 0；供浏览器动作上下文占用估算。
     var extractTargetCharacterCount: Int {
         return extractTarget?.count ?? 0
+    }
+
+    // 动作附带参数字符数（填写文本、滚动方向、等待秒数等）；无参数返回 0。
+    var payloadCharacterCount: Int {
+        return payload?.count ?? 0
     }
 }

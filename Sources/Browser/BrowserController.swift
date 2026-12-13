@@ -318,6 +318,19 @@ final class BrowserController: ObservableObject {
                     self?.updateRecord(for: action, success: success)
                 }
             }
+        case .fillForm:
+            if let selector = action.extractTarget, let text = action.payload {
+                evaluateFill(selector: selector, text: text) { [weak self] success in
+                    self?.updateRecord(for: action, success: success)
+                }
+            }
+        case .scroll:
+            evaluateScroll(selector: action.extractTarget, direction: action.payload)
+        case .wait:
+            // 等待动作不阻塞主线程；仅记录等待意图，页面是否加载完成由 WebKit 导航状态跟踪。
+            break
+        case .goBack:
+            goBack()
         case .downloadFile:
             // 识别下载链接后转交 DownloadManager 后台加速下载；文件名取链接末尾路径。
             if let url = action.url {
@@ -383,7 +396,13 @@ final class BrowserController: ObservableObject {
             return isValidHTTPURL(action.url)
         case .clickLink, .submitForm:
             return !(action.extractTarget ?? "").isEmpty
-        case .extractContent, .finish:
+        case .fillForm:
+            return !(action.extractTarget ?? "").isEmpty && !(action.payload ?? "").isEmpty
+        case .scroll:
+            return true
+        case .wait:
+            return waitSeconds(action.payload) != nil
+        case .extractContent, .finish, .goBack:
             return true
         }
     }
@@ -393,8 +412,10 @@ final class BrowserController: ObservableObject {
             switch action.type {
             case .open, .navigate, .downloadFile:
                 return "动作缺少目标链接，未生成有效浏览器记录"
-            case .clickLink, .submitForm:
-                return "动作缺少页面选择器，未生成有效浏览器记录"
+            case .clickLink, .submitForm, .fillForm:
+                return "动作缺少页面选择器或填写内容，未生成有效浏览器记录"
+            case .scroll, .wait, .goBack:
+                return actionSummary(action)
             case .extractContent, .finish:
                 return actionSummary(action)
             }
@@ -413,6 +434,15 @@ final class BrowserController: ObservableObject {
             return "已触发页面元素点击"
         case .submitForm:
             return "已提交页面表单"
+        case .fillForm:
+            return "已填写表单输入框"
+        case .scroll:
+            return "已滚动页面"
+        case .wait:
+            let seconds = waitSeconds(action.payload) ?? 0
+            return "已请求等待 \(Int(seconds.rounded())) 秒后继续"
+        case .goBack:
+            return "已返回上一页"
         case .downloadFile:
             guard let url = action.url else { return "已加入下载任务" }
             return "已加入下载：\(url)"
@@ -643,6 +673,91 @@ final class BrowserController: ObservableObject {
         webView.evaluateJavaScript(script) { result, _ in
             completion(result as? Bool ?? false)
         }
+    }
+
+    // 填写输入框：设置 value 后派发 input/change 事件，确保页面框架能感知到内容变化。
+    private func evaluateFill(selector: String, text: String, completion: @escaping (Bool) -> Void) {
+        guard let webView = webView else {
+            completion(false)
+            return
+        }
+        let selectorLiteral = javaScriptString(selector)
+        let textLiteral = javaScriptString(text)
+        let script = """
+        (function() {
+            var element = document.querySelector(\(selectorLiteral));
+            if (!element) { return false; }
+            var tag = (element.tagName || '').toLowerCase();
+            var writable = tag === 'input' || tag === 'textarea' || element.isContentEditable;
+            if (!writable) { return false; }
+            var proto = tag === 'textarea' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+            var descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
+            if (descriptor && descriptor.set) {
+                descriptor.set.call(element, \(textLiteral));
+            } else {
+                element.value = \(textLiteral);
+            }
+            element.dispatchEvent(new Event('input', { bubbles: true }));
+            element.dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
+        })();
+        """
+        webView.evaluateJavaScript(script) { result, _ in
+            completion(result as? Bool ?? false)
+        }
+    }
+
+    // 滚动页面：带选择器时滚动到对应元素，否则按方向滚动窗口；方向缺省向下 400 像素。
+    private func evaluateScroll(selector: String?, direction: String?) {
+        guard let webView = webView else { return }
+        let selectorLiteral: String
+        if let selector = selector, !selector.isEmpty {
+            selectorLiteral = javaScriptString(selector)
+        } else {
+            selectorLiteral = "null"
+        }
+        let dir = (direction ?? "down").lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let scrollCall: String
+        switch dir {
+        case "top":
+            scrollCall = "window.scrollTo(0, 0);"
+        case "bottom":
+            scrollCall = "window.scrollTo(0, document.body.scrollHeight);"
+        case "up":
+            scrollCall = "window.scrollBy(0, -400);"
+        default:
+            if let amount = Int(dir) {
+                scrollCall = "window.scrollBy(0, \(amount));"
+            } else {
+                scrollCall = "window.scrollBy(0, 400);"
+            }
+        }
+        let script = """
+        (function() {
+            var sel = \(selectorLiteral);
+            if (sel) {
+                var element = document.querySelector(sel);
+                if (element) {
+                    element.scrollIntoView({ behavior: 'auto', block: 'center' });
+                    return true;
+                }
+            }
+            \(scrollCall)
+            return true;
+        })();
+        """
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    // 等待动作参数解析：空参数按 0 秒处理；非法数字标记动作无效，避免模型下发不可识别的等待时长。
+    private func waitSeconds(_ raw: String?) -> Double? {
+        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return 0
+        }
+        guard let value = Double(raw), value >= 0 else {
+            return nil
+        }
+        return value
     }
 
     // 元素操作完成后回写最新匹配记录：未找到元素时标记无效并说明操作未生效。
