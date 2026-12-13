@@ -54,17 +54,20 @@ final class ChatStore: ObservableObject {
 
         let searchAllowed = UserDefaults.standard.bool(forKey: "webSearchEnabled")
         if searchAllowed && WebSearchPolicy.needsSearch(prompt: text) {
+            ResourceCoordinator.shared.prepareForSearch()
             WebSearchService.shared.search(query: text) { [weak self] sources in
                 DispatchQueue.main.async {
                     self?.startModelReply(text: text, webSources: sources)
                 }
             }
         } else {
+            ResourceCoordinator.shared.prepareForGeneration()
             startModelReply(text: text, webSources: [])
         }
     }
 
     private func startModelReply(text: String, webSources: [WebSource]) {
+        ResourceCoordinator.shared.prepareForGeneration()
         let attachmentTexts = attachments.map { attachment in
             attachment.extractedText
         }
@@ -74,7 +77,7 @@ final class ChatStore: ObservableObject {
         let webContext = webContext(for: webSources)
         let request = ModelRequest(
             prompt: text,
-            history: trimmedHistory(),
+            history: trimmedHistory(limit: MemoryBudget.current.historyMessageLimit),
             attachmentTexts: attachmentTexts,
             browserContext: browserContext,
             downloadContext: downloadContext,
@@ -96,6 +99,7 @@ final class ChatStore: ObservableObject {
             },
             completion: { [weak self] result in
                 guard let self = self else { return }
+                ResourceCoordinator.shared.prepareForGeneration()
                 switch result {
                 case .success(let reply):
                     var completedReply = reply
@@ -118,9 +122,17 @@ final class ChatStore: ObservableObject {
         guard !sources.isEmpty else {
             return ""
         }
-        return sources.map { source in
+        let profile = MemoryBudget.current
+        let budgeted = sources.prefix(profile.searchPageCount).map { source in
+            var copy = source
+            copy.title = MemoryBudget.trim(source.title, profile.snippetCharacterLimit)
+            copy.snippet = MemoryBudget.trim(source.snippet, profile.snippetCharacterLimit)
+            return copy
+        }
+        let context = budgeted.map { source in
             "标题：\(source.title)\n链接：\(source.urlString)\n摘要：\(source.snippet)"
         }.joined(separator: "\n---\n")
+        return MemoryBudget.trim(context, profile.webContextCharacterLimit)
     }
 
     // 读取快捷指令 / Siri 唤起时传入的待处理指令；读取后清除队列。
@@ -300,7 +312,8 @@ final class ChatStore: ObservableObject {
         guard !attachments.contains(where: { $0.localPath == url.path }) else {
             return
         }
-        let text = TextFileParser.parse(url: url)
+        let rawText = TextFileParser.parse(url: url)
+        let text = MemoryBudget.trim(rawText, 5_000)
         var size: Int64 = 0
         if let values = try? url.resourceValues(forKeys: [.fileSizeKey]), let fileSize = values.fileSize {
             size = Int64(fileSize)

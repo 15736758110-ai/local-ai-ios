@@ -156,6 +156,18 @@ struct ModelsTemplatesView: View {
                         .disableAutocorrection(true)
                         .listRowBackground(AppPalette.groupedCard)
 
+                    if let compatibleURL = remoteModelStore.compatibleBaseURL {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("OpenAI 兼容接口")
+                                .font(.subheadline)
+                            Text(compatibleURL)
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                                .textSelection(.enabled)
+                        }
+                        .listRowBackground(AppPalette.groupedCard)
+                    }
+
                     SecureField(LocalizedKey.remoteApiKey.text, text: $remoteModelStore.apiKey)
                         .autocapitalization(.none)
                         .disableAutocorrection(true)

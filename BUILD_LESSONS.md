@@ -653,3 +653,14 @@
 - 根视图 `safeAreaInset` 底部容器补统一 `secondaryBackground` 背景并忽略底部安全区；模型页、设置页列表/表单自身继续隐藏滚动背景，避免 Dock 两侧露出透明底层或深色页面空白。
 - 预防规则：底部常驻栏的容器背景要先于页面列表/表单处理；工具栏与 Dock 的间距应使用同一数值，不要在对话页单独保留另一份魔法间距。
 - VM 无 Swift/Xcode，本轮提交前仅完成源码引用、空白差异与 Swift 5.0 保守写法静态检查；Dock 两侧背景、输入框间距和浅色/深色模式需 iPhone 真机复核，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-13 第二百零三批：低内存预算、模型串行释放与 WebView 复用清空
+
+- 新增 `MemoryBudgetProfile` / `MemoryBudget`：按物理内存分低端、中端、高档，固定模型体积上限、上下文 token、WebView 数量、缓存字节上限、检索页数、摘要字符、网页正文字符、历史消息数、输出 token 和线程预算；模型加载前用 `os_proc_available_memory()` 判断可用内存余量。
+- 新增 `TextBudgetCache`：检索摘要走磁盘 JSON + TTL，内存只保留少量 LRU 条目；只缓存截断后的标题、链接和摘要，不缓存完整 HTML、outerHTML 或网页正文。
+- 新增 `ResourceCoordinator`：检索阶段释放空闲本地模型并清空 WebView 页面；生成阶段再次清空网页 DOM 和少量文本缓存；低内存与后台卸载本地模型，回前台按原选择按需重载。
+- `ModelManager` 本地模型保持单实例；推理入口加串行锁，重复请求返回忙碌错误；`releaseModel()` 保留模型选择，`reloadIfNeeded()` 在下一轮或回前台时重载；输出长度按预算上限收敛。
+- `BrowserController` / `BrowserView` 复用单个 WebView，使用非持久化数据存储，媒体播放需用户手势；导航前停止旧加载，抽取正文后截断去重并清空页面大对象；网络缓存压低到 2MB 内存、8MB 磁盘。
+- `WebSearchService` 与 `ChatStore` 按预算限制检索页数、摘要长度、网页上下文总量、历史消息数和附件文本长度；旧网页摘要在新一轮请求前释放。
+- 未完成边界：当前本地推理链路是 Core ML `LanguageModel`，其内部 KV cache、上下文窗口和线程数由框架封装；预算档先保存 `contextTokens` 与 `threadCount`，后续接入 llama.cpp / MLX 时再映射到运行参数。远程局域网模型不占用本机模型内存，不纳入本地模型卸载判断。
+- 预防规则：禁止创建第二个常驻 WebView；禁止把完整 HTML 或网页正文留在内存；本地推理不能并发触发；后台和低内存先释放网页内容、文本缓存，再卸载模型；4GB 设备的 Jetsam 表现需真机活动监视器或 Instruments 复核，VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

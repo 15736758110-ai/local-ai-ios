@@ -12,9 +12,11 @@ struct BrowserView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.processPool = BrowserController.sharedProcessPool
-        configuration.websiteDataStore = .default()
+        configuration.websiteDataStore = .nonPersistent()
         configuration.preferences.javaScriptEnabled = true
+        configuration.mediaTypesRequiringUserActionForPlayback = .all
         configuration.suppressesIncrementalRendering = false
+        configuration.userContentController.addUserScript(TranslationUserScript.makeUserScript())
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.backgroundColor = .clear
@@ -48,12 +50,7 @@ struct BrowserView: UIViewRepresentable {
             controller?.pageProgress = 1
             controller?.pageError = nil
             controller?.applyBrowserTheme()
-            controller?.resetTranslationOnNavigation()
-            if controller?.translationEnabled == true {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak controller] in
-                    controller?.translateCurrentPage()
-                }
-            }
+            controller?.onPageFinished()
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

@@ -37,6 +37,8 @@ struct LocalAIApp: App {
                 .environmentObject(buildStatusManager)
                 .environmentObject(repositoryChangeManager)
                 .onAppear {
+                    ResourceCoordinator.shared.modelManager = modelManager
+                    ResourceCoordinator.shared.browserController = browserController
                     modelManager.remoteStore = remoteModelStore
                     browserController.downloadManager = downloadManager
                     browserController.browserTheme = BrowserTheme(appTheme: settings.theme)

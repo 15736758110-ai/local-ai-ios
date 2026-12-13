@@ -8,6 +8,7 @@ import Tokenizers
 private enum LocalModelError: Error, LocalizedError {
     case missingTokenizerDirectory
     case modelNotLoaded
+    case busy
 
     var errorDescription: String? {
         switch self {
@@ -15,6 +16,8 @@ private enum LocalModelError: Error, LocalizedError {
             return "缺少与模型同目录的本地分词器文件夹（需包含 tokenizer.json 与 tokenizer_config.json）"
         case .modelNotLoaded:
             return "本地语言模型尚未加载完成"
+        case .busy:
+            return "本地模型正在生成，请等待本轮回复结束"
         }
     }
 }
@@ -78,6 +81,9 @@ final class ModelManager: ObservableObject, ModelManaging {
     private var loadedModel: MLModel?
     private var llmModelBox: AnyObject?
     private var hasLLMLoaded: Bool = false
+    private let generationLock = NSLock()
+    private var generating = false
+    private(set) var budgetProfile = MemoryBudget.current
     var remoteStore: RemoteModelStore?
     private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
 
@@ -89,6 +95,12 @@ final class ModelManager: ObservableObject, ModelManaging {
         // 加载新模型前先卸载旧模型，避免多个模型同时常驻内存。
         unloadModel()
         guard let info = installedModels.first(where: { $0.id == id }) else {
+            return
+        }
+        guard MemoryBudget.canKeepLocalModel(requiredBytes: info.fileSizeBytes) else {
+            loadError = "当前可用内存不足，暂不加载该模型"
+            predictionError = loadError
+            isLoaded = false
             return
         }
         activeModelId = info.id
@@ -137,6 +149,47 @@ final class ModelManager: ObservableObject, ModelManaging {
         isLoaded = false
         loadError = nil
         predictionError = nil
+        endGeneration()
+    }
+
+    // 低内存或检索阶段释放模型对象；保留当前模型选择，回前台或下一轮请求时按需重载。
+    func releaseModel() {
+        loadedModel = nil
+        llmModelBox = nil
+        hasLLMLoaded = false
+        isLoaded = false
+        loadError = nil
+        predictionError = nil
+        endGeneration()
+    }
+
+    func releaseIdleLocalModel() {
+        releaseModel()
+    }
+
+    func reloadIfNeeded() {
+        guard let modelId = activeModelId, !isLoaded else {
+            return
+        }
+        loadModel(id: modelId)
+    }
+
+    private func beginGeneration() -> Bool {
+        generationLock.lock()
+        defer {
+            generationLock.unlock()
+        }
+        guard !generating else {
+            return false
+        }
+        generating = true
+        return true
+    }
+
+    private func endGeneration() {
+        generationLock.lock()
+        generating = false
+        generationLock.unlock()
     }
 
     func switchModel(id: String) {
@@ -707,7 +760,14 @@ final class ModelManager: ObservableObject, ModelManaging {
         }
         if #available(iOS 18.0, *) {
             if llmModelBox != nil {
-                generateLLM(for: request, onFragment: onFragment, completion: completion)
+                guard beginGeneration() else {
+                    completion(.failure(LocalModelError.busy))
+                    return
+                }
+                generateLLM(for: request, onFragment: onFragment) { [weak self] result in
+                    self?.endGeneration()
+                    completion(result)
+                }
                 return
             }
         }
@@ -769,8 +829,8 @@ final class ModelManager: ObservableObject, ModelManaging {
                     throw LocalModelError.modelNotLoaded
                 }
                 var config = llm.defaultGenerationConfig
-                // iPhone 13 Pro Max（A15、6GB 内存）限定输出长度，避免长生成占用过多内存与 KV 缓存。
-                config.maxNewTokens = min(max(config.maxNewTokens, 64), 256)
+                // 按内存预算限定输出长度，避免长生成占用过多内存与 KV 缓存。
+                config.maxNewTokens = min(max(config.maxNewTokens, 64), budgetProfile.maxNewTokens)
                 config.doSample = false
                 let fullText = try await llm.generate(config: config, prompt: prompt) { snapshot in
                     let previous = emitted

@@ -235,7 +235,6 @@ struct ChatView: View {
 
     private var inputBar: some View {
         VStack(spacing: 8) {
-            reasoningStatus
             if voiceMode {
                 voiceInputBar
             } else {
@@ -248,38 +247,21 @@ struct ChatView: View {
         .padding(.bottom, 4)
     }
 
-    private var reasoningStatus: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
-                .frame(width: 7, height: 7)
-            Text(chat.reasoningEnabled ? "思考已开启：难题答得更准，但要约 1 分钟" : "思考已关闭：立即回答")
-                .font(.caption)
-                .foregroundColor(AppPalette.secondaryText)
-                .lineLimit(1)
-            Spacer()
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(AppPalette.cardBackground)
-        .clipShape(Capsule())
-    }
-
     private var textInputRow: some View {
         HStack(spacing: 10) {
             Button {
                 chat.toggleReasoning()
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Circle()
                         .fill(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
-                        .frame(width: 7, height: 7)
+                        .frame(width: 6, height: 6)
                     Text("思考")
-                        .font(.subheadline)
+                        .font(.caption)
                 }
                 .foregroundColor(chat.reasoningEnabled ? AppPalette.accent : AppPalette.secondaryText)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 38)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 32)
                 .background(chat.reasoningEnabled ? AppPalette.accent.opacity(0.12) : Color.clear)
                 .overlay(
                     Capsule()
@@ -288,6 +270,7 @@ struct ChatView: View {
                 .contentShape(Capsule())
             }
             .accessibilityLabel("思考开关")
+            .accessibilityHint(chat.reasoningEnabled ? "思考已开启" : "思考已关闭")
 
             Button {
                 showAttachmentImporter = true

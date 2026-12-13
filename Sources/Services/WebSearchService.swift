@@ -46,6 +46,13 @@ final class WebSearchService {
             completion([])
             return
         }
+        let cacheKey = "search:" + trimmed
+        if let cachedText = TextBudgetCache.shared.cachedText(key: cacheKey),
+           let cachedData = cachedText.data(using: .utf8),
+           let cachedSources = try? JSONDecoder().decode([WebSource].self, from: cachedData) {
+            completion(trimmedSources(cachedSources))
+            return
+        }
         guard var components = URLComponents(string: "https://cn.bing.com/search") else {
             completion([])
             return
@@ -73,11 +80,36 @@ final class WebSearchService {
                (200...299).contains(http.statusCode) {
                 sources = Self.parse(html: html)
             }
+            let budgetedSources = trimmedSources(sources)
+            if let encodedData = try? JSONEncoder().encode(budgetedSources),
+               let encodedText = String(data: encodedData, encoding: .utf8) {
+                TextBudgetCache.shared.store(key: cacheKey, text: encodedText)
+            }
             DispatchQueue.main.async {
-                completion(sources)
+                completion(budgetedSources)
             }
         }
         task.resume()
+    }
+
+    private func trimmedSources(_ sources: [WebSource]) -> [WebSource] {
+        let profile = MemoryBudget.current
+        var seenURLs = Set<String>()
+        var budgeted: [WebSource] = []
+        for source in sources {
+            guard budgeted.count < profile.searchPageCount else {
+                break
+            }
+            guard !seenURLs.contains(source.urlString) else {
+                continue
+            }
+            seenURLs.insert(source.urlString)
+            var copy = source
+            copy.title = MemoryBudget.trim(source.title, profile.snippetCharacterLimit)
+            copy.snippet = MemoryBudget.trim(source.snippet, profile.snippetCharacterLimit)
+            budgeted.append(copy)
+        }
+        return budgeted
     }
 
     static func parse(html: String) -> [WebSource] {

@@ -64,6 +64,18 @@ final class RemoteModelStore: ObservableObject {
         return components.url
     }
 
+    // 页面展示用的 OpenAI 兼容根路径；实际聊天接口仍走 endpointURL。
+    var compatibleBaseURL: String? {
+        guard let endpoint = endpointURL,
+              var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        components.path = "/v1"
+        components.query = nil
+        components.fragment = nil
+        return components.url?.absoluteString
+    }
+
     func testConnection(completion: ((Bool) -> Void)? = nil) {
         guard isConfigured else {
             lastError = "请先填写服务地址和模型名称"

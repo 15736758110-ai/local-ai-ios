@@ -15,6 +15,7 @@ final class BrowserController: ObservableObject {
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
     @Published var translationEnabled: Bool = false
+    @Published var translationTargetLang: String = "zh-CN"
     @Published var isTranslated: Bool = false
     @Published var isTranslating: Bool = false
     @Published var history: [BrowserRecord] = []
@@ -31,34 +32,44 @@ final class BrowserController: ObservableObject {
     var lastActionSummary: String = ""
     private var webView: WKWebView?
     private var progressObserver: NSKeyValueObservation?
-    private var translationMap: [String: String] = [:]
-    private var translationRequestID = 0
+    private let translationController: TranslationController
     private var appliedThemeDark: Bool?
-    private let translationSession: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 10
-        return URLSession(configuration: configuration)
-    }()
 
     static let sharedProcessPool = WKProcessPool()
 
     init() {
         history = historyStore.load()
         bookmarks = bookmarkStore.load()
+        translationController = TranslationController(service: GoogleTranslationService())
+        translationController.onTranslatingChange = { [weak self] translating in
+            self?.isTranslating = translating
+        }
+        translationController.onTranslatedChange = { [weak self] translated in
+            self?.isTranslated = translated
+        }
         Self.configureSharedNetworkCache()
     }
 
-    // WebKit 自身负责网页缓存；这里同时放大共享 URLCache，复用可缓存的网络资源与 DNS/连接预热结果。
+    // 网络缓存压低内存与磁盘占用；网页正文缓存在 App 自己的预算缓存层，不依赖 WebKit 持久化磁盘缓存。
     private static func configureSharedNetworkCache() {
         URLCache.shared = URLCache(
-            memoryCapacity: 8 * 1024 * 1024,
-            diskCapacity: 32 * 1024 * 1024,
+            memoryCapacity: 2 * 1024 * 1024,
+            diskCapacity: 8 * 1024 * 1024,
             directory: nil
         )
     }
 
+    // 复用单个 WebView：停止加载并清空 DOM；实例保留，页面大对象立即释放。
+    func clearPageContent() {
+        webView?.stopLoading()
+        webView?.loadHTMLString("", baseURL: nil)
+        extractedText = ""
+        MemoryManager.shared.releaseTemporaryText(key: "pageText")
+    }
+
     func attach(webView: WKWebView) {
         self.webView = webView
+        translationController.attach(webView: webView)
         progressObserver = webView.observe(\.estimatedProgress, options: [.new]) { observed, _ in
             self.pageProgress = min(max(observed.estimatedProgress, 0), 1)
         }
@@ -257,12 +268,12 @@ final class BrowserController: ObservableObject {
         navigate(to: record.urlString)
     }
 
-    // 新页面加载完成后复位单页译文；翻译开关状态保留，便于链接跳转后的新页面继续自动翻译。
-    func resetTranslationOnNavigation() {
-        translationRequestID += 1
-        translationMap.removeAll()
-        isTranslated = false
-        isTranslating = false
+    // 新页面加载完成后同步开关与目标语言；翻译开关状态保留，便于链接跳转后的新页面继续自动翻译。
+    func onPageFinished() {
+        translationController.handlePageFinished(
+            enabled: translationEnabled,
+            targetLang: translationTargetLang
+        )
     }
 
     // 批量执行模型下发的浏览器动作；按顺序导航、提取、点击或下载，并记录执行摘要供下一轮模型上下文使用。
@@ -316,8 +327,7 @@ final class BrowserController: ObservableObject {
     }
 
     func loadURL() {
-        translationRequestID += 1
-        translationMap.removeAll()
+        webView?.stopLoading()
         pageProgress = 0
         guard let webView = webView, let url = currentURL else { return }
         var request = URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 20)
@@ -413,10 +423,12 @@ final class BrowserController: ObservableObject {
         guard let webView = webView else { return }
         let script = "document.body.innerText"
         webView.evaluateJavaScript(script) { [weak self] result, _ in
-            guard let text = result as? String else { return }
+            guard let rawText = result as? String else { return }
+            let compact = MemoryBudget.compactWhitespace(rawText)
+            let limited = MemoryBudget.trim(compact, MemoryBudget.current.pageCharacterLimit)
             MemoryManager.shared.releaseTemporaryText(key: "pageText")
-            self?.extractedText = text
-            MemoryManager.shared.cacheTemporaryText(key: "pageText", value: text)
+            self?.extractedText = limited
+            MemoryManager.shared.cacheTemporaryText(key: "pageText", value: limited)
         }
         extractLinks()
     }
@@ -447,11 +459,12 @@ final class BrowserController: ObservableObject {
         }
     }
 
-    // 注入已启用脚本；页面切换后随页面重新应用。
+    // 注入已启用脚本；翻译 WKUserScript 必须保留，不能被自定义脚本清除或重复注册。
     private func applyEnabledScripts() {
         let enabled = scripts.filter { $0.isEnabled }
         guard let webView = webView else { return }
         webView.configuration.userContentController.removeAllUserScripts()
+        webView.configuration.userContentController.addUserScript(TranslationUserScript.makeUserScript())
         for script in enabled {
             let userScript = WKUserScript(source: script.source, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
             webView.configuration.userContentController.addUserScript(userScript)
@@ -572,200 +585,19 @@ final class BrowserController: ObservableObject {
 
     // 翻译开关：开启后不仅翻译当前页，链接跳转到新页面也会在加载完成后自动继续翻译；关闭时恢复原文。
     func toggleTranslation() {
-        guard let webView = webView, !isTranslating else { return }
-
         if translationEnabled {
             translationEnabled = false
-            isTranslated = false
-            let restoreScript = """
-            (function() {
-                var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-                while (walker.nextNode()) {
-                    var node = walker.currentNode;
-                    if (node.__originalText != null) {
-                        node.textContent = node.__originalText;
-                    }
-                }
-
-                var attrNames = ['placeholder', 'title', 'aria-label'];
-                var elements = Array.prototype.slice.call(document.body.querySelectorAll('[' + attrNames.join('],[') + ']'));
-                elements.forEach(function(element) {
-                    attrNames.forEach(function(name) {
-                        var originalKey = 'original' + name.charAt(0).toUpperCase() + name.slice(1);
-                        if (element.dataset[originalKey] != null) {
-                            element.setAttribute(name, element.dataset[originalKey]);
-                            delete element.dataset[originalKey];
-                        }
-                    });
-                });
-            })();
-            """
-            webView.evaluateJavaScript(restoreScript, completionHandler: nil)
-            return
+            translationController.setEnabled(false, targetLang: translationTargetLang)
+        } else {
+            translationEnabled = true
+            translationController.setEnabled(true, targetLang: translationTargetLang)
         }
-
-        translationEnabled = true
-        startTranslation()
     }
 
     // 导航完成后由控制器调用；开关仍开启时，对新 DOM 重新收集文本并翻译。
     func translateCurrentPage() {
         guard translationEnabled else { return }
-        startTranslation()
-    }
-
-    private func startTranslation() {
-        guard let webView = webView else { return }
-        translationRequestID += 1
-        let requestID = translationRequestID
-
-        isTranslating = true
-        let collectScript = """
-        (function() {
-            var items = [];
-            function addItem(kind, value) {
-                var text = (value || '').trim();
-                var key = kind + ':' + text;
-                if (text && items.indexOf(key) === -1) {
-                    items.push(key);
-                }
-            }
-
-            var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-            while (walker.nextNode()) {
-                var node = walker.currentNode;
-                if (node.__originalText == null) {
-                    node.__originalText = node.textContent || '';
-                }
-                addItem('text', node.__originalText);
-            }
-
-            var attrNames = ['placeholder', 'title', 'aria-label'];
-            var elements = Array.prototype.slice.call(document.body.querySelectorAll('[' + attrNames.join('],[') + ']'));
-            elements.forEach(function(element) {
-                attrNames.forEach(function(name) {
-                    addItem(name, element.getAttribute(name));
-                });
-            });
-            return items;
-        })();
-        """
-        webView.evaluateJavaScript(collectScript) { [weak self] result, _ in
-            guard let self = self, requestID == self.translationRequestID, let texts = result as? [String] else {
-                self?.isTranslating = false
-                return
-            }
-            self.translateOriginalTexts(texts, requestID: requestID)
-        }
-    }
-
-    private func translateOriginalTexts(_ texts: [String], requestID: Int) {
-        let uniqueTexts = Array(Set(texts)).filter { !$0.isEmpty }
-        let targets = Array(uniqueTexts.prefix(80))
-        guard !targets.isEmpty else {
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self, requestID == self.translationRequestID else { return }
-                self.isTranslated = false
-                self.isTranslating = false
-            }
-            return
-        }
-        let group = DispatchGroup()
-        let resultQueue = DispatchQueue(label: "local-ai-translation-results")
-        var results: [String: String] = [:]
-
-        for original in targets {
-            group.enter()
-            guard let request = translationRequest(for: original) else {
-                group.leave()
-                continue
-            }
-            translationSession.dataTask(with: request) { [weak self] data, _, error in
-                defer { group.leave() }
-                guard error == nil, let data = data, let translated = self?.parseTranslationResponse(data: data) else { return }
-                resultQueue.sync {
-                    results[original] = translated
-                }
-            }.resume()
-        }
-
-        group.notify(queue: DispatchQueue.main) { [weak self] in
-            guard let self = self, requestID == self.translationRequestID else { return }
-            self.isTranslating = false
-            if results.isEmpty {
-                self.isTranslated = false
-                return
-            }
-            self.applyTranslationMap(results)
-            self.isTranslated = true
-        }
-    }
-
-    private func translationRequest(for text: String) -> URLRequest? {
-        guard var components = URLComponents(string: "https://translate.googleapis.com/translate_a/single") else {
-            return nil
-        }
-        components.queryItems = [
-            URLQueryItem(name: "client", value: "gtx"),
-            URLQueryItem(name: "sl", value: "auto"),
-            URLQueryItem(name: "tl", value: "zh-CN"),
-            URLQueryItem(name: "dt", value: "t"),
-            URLQueryItem(name: "q", value: text)
-        ]
-        guard let url = components.url else { return nil }
-        var request = URLRequest(url: url)
-        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
-        return request
-    }
-
-    private func parseTranslationResponse(data: Data) -> String? {
-        guard let json = try? JSONSerialization.jsonObject(with: data, options: []),
-              let outer = json as? [Any],
-              let segments = outer.first as? [Any] else {
-            return nil
-        }
-        let translated = segments.compactMap { segment -> String? in
-            guard let item = segment as? [Any], let text = item.first as? String else { return nil }
-            return text
-        }.joined()
-        return translated.isEmpty ? nil : translated
-    }
-
-    private func applyTranslationMap(_ map: [String: String]) {
-        translationMap.merge(map) { _, new in new }
-        guard let webView = webView, !translationMap.isEmpty else { return }
-        guard let data = try? JSONSerialization.data(withJSONObject: translationMap, options: []),
-              let json = String(data: data, encoding: .utf8) else { return }
-        let script = """
-        (function(translations) {
-            var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-            while (walker.nextNode()) {
-                var node = walker.currentNode;
-                var original = (node.__originalText || '').trim();
-                if (original && translations['text:' + original]) {
-                    node.textContent = translations['text:' + original];
-                }
-            }
-
-            var attrNames = ['placeholder', 'title', 'aria-label'];
-            var elements = Array.prototype.slice.call(document.body.querySelectorAll('[' + attrNames.join('],[') + ']'));
-            elements.forEach(function(element) {
-                attrNames.forEach(function(name) {
-                    var original = (element.getAttribute(name) || '').trim();
-                    if (!original) { return; }
-                    var originalKey = 'original' + name.charAt(0).toUpperCase() + name.slice(1);
-                    if (element.dataset[originalKey] == null) {
-                        element.dataset[originalKey] = element.getAttribute(name);
-                    }
-                    var key = name + ':' + original;
-                    if (translations[key]) {
-                        element.setAttribute(name, translations[key]);
-                    }
-                });
-            });
-        })(\(json))
-        """
-        webView.evaluateJavaScript(script, completionHandler: nil)
+        translationController.scanCurrentPage()
     }
 
     private func evaluateClick(selector: String, completion: @escaping (Bool) -> Void) {
