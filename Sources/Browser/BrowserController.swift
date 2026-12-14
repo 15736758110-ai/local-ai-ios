@@ -33,6 +33,9 @@ final class BrowserController: ObservableObject {
     var lastActionSummary: String = ""
     private var webView: WKWebView?
     private var progressObserver: NSKeyValueObservation?
+    private var pendingAgentNavigationCompletion: ((Bool, String) -> Void)?
+    private var pendingAgentNavigationTimeout: DispatchWorkItem?
+    private var agentExecutionID = UUID()
     private let translationController: TranslationController
     private var appliedThemeDark: Bool?
 
@@ -278,6 +281,229 @@ final class BrowserController: ObservableObject {
             enabled: translationEnabled,
             targetLang: translationTargetLang
         )
+        completePendingAgentNavigation(success: true, message: "网页加载完成")
+    }
+
+    // 页面导航失败时结束等待，避免 Agent 永久挂起。
+    func onPageFailed(_ message: String) {
+        completePendingAgentNavigation(success: false, message: "网页加载失败：\(message)")
+    }
+
+    // 取消当前 Agent 浏览器步骤；迟到的 JavaScript / 导航回调会因执行令牌失效而被丢弃。
+    func cancelAgentActions() {
+        agentExecutionID = UUID()
+        pendingAgentNavigationTimeout?.cancel()
+        pendingAgentNavigationTimeout = nil
+        pendingAgentNavigationCompletion = nil
+        webView?.stopLoading()
+    }
+
+    private func waitForAgentNavigation(completion: @escaping (Bool, String) -> Void) {
+        pendingAgentNavigationTimeout?.cancel()
+        pendingAgentNavigationCompletion = completion
+        let timeout = DispatchWorkItem { [weak self] in
+            self?.completePendingAgentNavigation(success: false, message: "等待网页加载超时")
+        }
+        pendingAgentNavigationTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: timeout)
+    }
+
+    private func completePendingAgentNavigation(success: Bool, message: String) {
+        guard let completion = pendingAgentNavigationCompletion else { return }
+        pendingAgentNavigationCompletion = nil
+        pendingAgentNavigationTimeout?.cancel()
+        pendingAgentNavigationTimeout = nil
+        completion(success, message)
+    }
+
+    // 点击或提交后等待 WebKit 导航稳定；不阻塞主线程，最多等待 12 秒。
+    private func waitForPageSettle(startedAt: Date = Date(), completion: @escaping (Bool) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self = self, let webView = self.webView else {
+                completion(false)
+                return
+            }
+            let elapsed = Date().timeIntervalSince(startedAt)
+            if elapsed >= 12 {
+                completion(false)
+            } else if !webView.isLoading && elapsed >= 0.7 {
+                completion(true)
+            } else {
+                self.waitForPageSettle(startedAt: startedAt, completion: completion)
+            }
+        }
+    }
+
+    // Agent 专用串行执行入口：每一步完成并回写结果后才执行下一步，单轮最多 8 个动作。
+    func performAgentActions(
+        _ actions: [BrowserAction],
+        userConfirmedSensitiveAction: Bool = false,
+        completion: @escaping (String) -> Void
+    ) {
+        guard !actions.isEmpty else {
+            completion("没有可执行的浏览器动作。")
+            return
+        }
+        cancelAgentActions()
+        actionRecords.removeAll()
+        let executionID = agentExecutionID
+        let limitedActions = Array(actions.prefix(8))
+        var summaries: [String] = []
+
+        func runNext(_ index: Int) {
+            guard executionID == self.agentExecutionID else { return }
+            guard index < limitedActions.count else {
+                if actions.count > limitedActions.count {
+                    summaries.append("本轮动作数量超过上限，剩余动作未执行")
+                }
+                self.lastActionSummary = summaries.joined(separator: "；")
+                completion(self.lastActionSummary)
+                return
+            }
+
+            let action = limitedActions[index]
+            let record = self.makeActionRecord(action)
+            self.actionRecords.append(record)
+
+            func finishStep(_ success: Bool, _ detail: String) {
+                guard executionID == self.agentExecutionID else { return }
+                if let recordIndex = self.actionRecords.lastIndex(where: { $0.id == record.id }) {
+                    self.actionRecords[recordIndex].isValid = success
+                    self.actionRecords[recordIndex].summary = detail
+                }
+                summaries.append(detail)
+                self.lastActionSummary = summaries.joined(separator: "；")
+                if success {
+                    runNext(index + 1)
+                } else {
+                    completion(self.lastActionSummary + "；流程已暂停，等待模型根据失败原因重新判断")
+                }
+            }
+
+            switch action.type {
+            case .open, .navigate:
+                guard let url = action.url, self.isValidHTTPURL(url) else {
+                    finishStep(false, "导航地址无效，未执行")
+                    return
+                }
+                guard self.webView != nil else {
+                    finishStep(false, "浏览器尚未初始化，无法打开网页")
+                    return
+                }
+                self.waitForAgentNavigation { success, message in
+                    finishStep(success, success ? "已打开页面：\(self.currentURL?.absoluteString ?? url)" : message)
+                }
+                self.navigate(to: url)
+
+            case .extractContent:
+                self.extractPageText(target: action.extractTarget) { success in
+                    let detail = success
+                        ? "已提取页面正文 \(self.extractedText.count) 字、链接 \(self.extractedLinks.count) 条"
+                        : "页面正文提取失败"
+                    finishStep(success, detail)
+                }
+
+            case .clickLink:
+                guard let selector = action.extractTarget, !selector.isEmpty else {
+                    finishStep(false, "点击动作缺少 CSS 选择器")
+                    return
+                }
+                self.evaluateClick(selector: selector) { success in
+                    guard success else {
+                        finishStep(false, "页面未找到匹配链接，未触发点击")
+                        return
+                    }
+                    self.waitForPageSettle {
+                        guard $0 else {
+                            finishStep(false, "点击后页面未能稳定加载")
+                            return
+                        }
+                        self.extractPageText(target: nil) { extracted in
+                            finishStep(extracted, extracted ? "已点击链接并更新页面内容" : "点击成功，但页面内容提取失败")
+                        }
+                    }
+                }
+
+            case .fillForm:
+                guard let selector = action.extractTarget, let value = action.payload else {
+                    finishStep(false, "填写动作缺少选择器或内容")
+                    return
+                }
+                self.evaluateFill(selector: selector, text: value) { success in
+                    finishStep(success, success ? "已填写目标输入框" : "未找到可填写的输入框")
+                }
+
+            case .submitForm:
+                guard userConfirmedSensitiveAction else {
+                    finishStep(false, "表单提交可能产生外部影响，已暂停；请用户明确回复“确认提交”后再继续")
+                    return
+                }
+                guard let selector = action.extractTarget, !selector.isEmpty else {
+                    finishStep(false, "提交动作缺少表单选择器")
+                    return
+                }
+                self.evaluateSubmit(selector: selector) { success in
+                    guard success else {
+                        finishStep(false, "未找到可提交的表单")
+                        return
+                    }
+                    self.waitForPageSettle {
+                        guard $0 else {
+                            finishStep(false, "表单提交后页面未能稳定加载")
+                            return
+                        }
+                        self.extractPageText(target: nil) { extracted in
+                            finishStep(extracted, extracted ? "已提交表单并更新页面内容" : "表单已提交，但页面内容提取失败")
+                        }
+                    }
+                }
+
+            case .scroll:
+                self.evaluateScroll(selector: action.extractTarget, direction: action.payload) { success in
+                    finishStep(success, success ? "页面滚动完成" : "页面滚动失败")
+                }
+
+            case .wait:
+                guard let requestedSeconds = self.waitSeconds(action.payload) else {
+                    finishStep(false, "等待时间无效，必须是非负数字")
+                    return
+                }
+                let seconds = min(requestedSeconds, 10)
+                DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+                    finishStep(true, "已等待 \(String(format: "%.1f", seconds)) 秒")
+                }
+
+            case .goBack:
+                guard let webView = self.webView, webView.canGoBack else {
+                    finishStep(false, "当前页面没有可返回的上一页")
+                    return
+                }
+                self.waitForAgentNavigation { success, message in
+                    finishStep(success, success ? "已返回上一页" : message)
+                }
+                webView.goBack()
+
+            case .downloadFile:
+                guard let url = action.url, self.isValidHTTPURL(url) else {
+                    finishStep(false, "下载地址无效，未加入下载")
+                    return
+                }
+                let name = URL(string: url)?.lastPathComponent ?? "download"
+                self.enqueueDownload(urlString: url, fileName: name)
+                finishStep(true, "已加入下载队列：\(name)")
+
+            case .finish:
+                if let recordIndex = self.actionRecords.lastIndex(where: { $0.id == record.id }) {
+                    self.actionRecords[recordIndex].isValid = true
+                    self.actionRecords[recordIndex].summary = "模型要求结束浏览器流程"
+                }
+                summaries.append("模型要求结束浏览器流程")
+                self.lastActionSummary = summaries.joined(separator: "；")
+                completion(self.lastActionSummary)
+            }
+        }
+
+        runNext(0)
     }
 
     // 批量执行模型下发的浏览器动作；按顺序导航、提取、点击或下载，并记录执行摘要供下一轮模型上下文使用。
@@ -453,23 +679,34 @@ final class BrowserController: ObservableObject {
     }
 
     // 提取页面文字内容，送入模型上下文；长文本分段提取，用完释放。
-    private func extractPageText(target: String?) {
-        guard let webView = webView else { return }
+    private func extractPageText(target: String?, completion: ((Bool) -> Void)? = nil) {
+        guard let webView = webView else {
+            completion?(false)
+            return
+        }
         let script = "document.body.innerText"
-        webView.evaluateJavaScript(script) { [weak self] result, _ in
-            guard let rawText = result as? String else { return }
+        webView.evaluateJavaScript(script) { [weak self] result, error in
+            guard let self = self, error == nil, let rawText = result as? String else {
+                completion?(false)
+                return
+            }
             let compact = MemoryBudget.compactWhitespace(rawText)
             let limited = MemoryBudget.trim(compact, limit: MemoryBudget.current.pageCharacterLimit)
             MemoryManager.shared.releaseTemporaryText(key: "pageText")
-            self?.extractedText = limited
+            self.extractedText = limited
             MemoryManager.shared.cacheTemporaryText(key: "pageText", value: limited)
+            self.extractLinks { success in
+                completion?(success)
+            }
         }
-        extractLinks()
     }
 
     // 扫描页面内链接（文字 + href），供模型判断下一步浏览目标。
-    private func extractLinks() {
-        guard let webView = webView else { return }
+    private func extractLinks(completion: ((Bool) -> Void)? = nil) {
+        guard let webView = webView else {
+            completion?(false)
+            return
+        }
         let script = """
         (function() {
             var nodes = Array.prototype.slice.call(document.querySelectorAll('a[href]'));
@@ -478,8 +715,11 @@ final class BrowserController: ObservableObject {
             });
         })();
         """
-        webView.evaluateJavaScript(script) { [weak self] result, _ in
-            guard let array = result as? [[String: String]] else { return }
+        webView.evaluateJavaScript(script) { [weak self] result, error in
+            guard let self = self, error == nil, let array = result as? [[String: String]] else {
+                completion?(false)
+                return
+            }
             var links: [PageLink] = []
             var seenHrefs = Set<String>()
             for item in array {
@@ -489,7 +729,8 @@ final class BrowserController: ObservableObject {
                 let title = item["title"] ?? ""
                 links.append(PageLink(title: title, href: href))
             }
-            self?.extractedLinks = links
+            self.extractedLinks = links
+            completion?(true)
         }
     }
 
@@ -664,15 +905,19 @@ final class BrowserController: ObservableObject {
         let script = """
         (function() {
             var element = document.querySelector(\(selectorLiteral));
-            if (element) {
-                element.submit();
-                return true;
+            if (!element) { return false; }
+            var form = (element.tagName || '').toLowerCase() === 'form' ? element : element.closest('form');
+            if (!form) { return false; }
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                form.submit();
             }
-            return false;
+            return true;
         })();
         """
-        webView.evaluateJavaScript(script) { result, _ in
-            completion(result as? Bool ?? false)
+        webView.evaluateJavaScript(script) { result, error in
+            completion(error == nil && (result as? Bool ?? false))
         }
     }
 
@@ -709,8 +954,11 @@ final class BrowserController: ObservableObject {
     }
 
     // 滚动页面：带选择器时滚动到对应元素，否则按方向滚动窗口；方向缺省向下 400 像素。
-    private func evaluateScroll(selector: String?, direction: String?) {
-        guard let webView = webView else { return }
+    private func evaluateScroll(selector: String?, direction: String?, completion: ((Bool) -> Void)? = nil) {
+        guard let webView = webView else {
+            completion?(false)
+            return
+        }
         let selectorLiteral: String
         if let selector = selector, !selector.isEmpty {
             selectorLiteral = javaScriptString(selector)
@@ -747,7 +995,9 @@ final class BrowserController: ObservableObject {
             return true;
         })();
         """
-        webView.evaluateJavaScript(script, completionHandler: nil)
+        webView.evaluateJavaScript(script) { result, error in
+            completion?(error == nil && (result as? Bool ?? false))
+        }
     }
 
     // 等待动作参数解析：空参数按 0 秒处理；非法数字标记动作无效，避免模型下发不可识别的等待时长。

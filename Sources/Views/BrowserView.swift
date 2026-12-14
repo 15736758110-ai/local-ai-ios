@@ -105,6 +105,7 @@ struct BrowserView: UIViewRepresentable {
             let nsError = error as NSError
             guard nsError.code != NSURLErrorCancelled else { return }
             controller?.pageError = error.localizedDescription
+            controller?.onPageFailed(error.localizedDescription)
             let elapsed = navigationStartedAt.map { Date().timeIntervalSince($0) }
             let duration = elapsed.map { String(format: "%.2f", $0) + " 秒" } ?? "未知"
             controller?.pageLoadDiagnostics = "加载失败｜耗时 \(duration)｜错误：\(error.localizedDescription)"

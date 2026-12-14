@@ -25,6 +25,7 @@ final class ChatStore: ObservableObject {
 
     private var streamFlushTimer: Timer?
     private var streamMessageID: UUID?
+    private var agentRunID = UUID()
 
     // 模型管理器由 App 入口注入；对话状态通过它发起推理请求。
     weak var modelManager: ModelManager?
@@ -44,6 +45,8 @@ final class ChatStore: ObservableObject {
     }
 
     func send(_ text: String) {
+        agentRunID = UUID()
+        browserController?.cancelAgentActions()
         let userMessage = ChatMessage(role: .user, content: text)
         messages.append(userMessage)
         persistMessages()
@@ -74,6 +77,8 @@ final class ChatStore: ObservableObject {
         guard !isReplying else {
             return
         }
+        agentRunID = UUID()
+        browserController?.cancelAgentActions()
         guard let lastUserIndex = messages.lastIndex(where: { $0.role == .user }) else {
             return
         }
@@ -101,7 +106,9 @@ final class ChatStore: ObservableObject {
         guard isReplying else {
             return
         }
+        agentRunID = UUID()
         modelManager?.cancelReply()
+        browserController?.cancelAgentActions()
         finishThinking()
     }
 
@@ -157,9 +164,18 @@ final class ChatStore: ObservableObject {
                 case .success(let reply):
                     var completedReply = reply
                     completedReply.webSources = webSources
-                    self.finishThinking()
                     self.setAssistantReply(completedReply)
-                    self.browserController?.perform(actions: completedReply.browserActions)
+                    guard !completedReply.browserActions.isEmpty else {
+                        self.finishThinking()
+                        return
+                    }
+                    self.executeAgentStep(
+                        actions: completedReply.browserActions,
+                        originalPrompt: text,
+                        webSources: webSources,
+                        runID: self.agentRunID,
+                        iteration: 0
+                    )
                 case .failure(let error):
                     if error is ReplyCancelled {
                         self.finishThinking()
@@ -170,6 +186,132 @@ final class ChatStore: ObservableObject {
                     let isRemoteActive = remoteStore?.enabled == true && remoteStore?.isConfigured == true
                     let prefix = isRemoteActive ? "远程模型不可用：" : "本地模型不可用："
                     self.setAssistantReply(prefix + error.localizedDescription)
+                }
+            }
+        )
+    }
+
+
+
+    // 只把明确的肯定表达视为表单提交确认；否定或取消表达优先，不从模糊措辞推断同意。
+    private func userExplicitlyConfirmedAction(_ prompt: String) -> Bool {
+        let value = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = value.lowercased()
+        let negativeTerms = ["不确认", "不要提交", "不提交", "取消提交", "先别提交", "不同意", "不要执行"]
+        if negativeTerms.contains(where: { value.contains($0) }) {
+            return false
+        }
+        let confirmationTerms = ["确认提交", "同意提交", "我确认", "确认执行", "确认操作"]
+        return confirmationTerms.contains(where: { value.contains($0) }) || lower == "confirm"
+    }
+
+    // Agent 闭环：串行执行浏览器动作，把真实页面结果交回同一个模型继续决策。
+    // 为控制内存和避免长时间占用主线程，每个用户任务最多进行 5 轮模型决策。
+    private func executeAgentStep(
+        actions: [BrowserAction],
+        originalPrompt: String,
+        webSources: [WebSource],
+        runID: UUID,
+        iteration: Int
+    ) {
+        guard runID == agentRunID, isReplying else { return }
+        guard iteration < 5 else {
+            appendToLastAssistant("\n\n已达到本轮自动浏览上限，任务暂时停止。你可以继续发消息让我接着处理。")
+            finishThinking()
+            return
+        }
+        guard let controller = browserController else {
+            appendToLastAssistant("\n\n浏览器控制器尚未连接，无法继续执行网页操作。")
+            finishThinking()
+            return
+        }
+
+        controller.performAgentActions(
+            actions,
+            userConfirmedSensitiveAction: userExplicitlyConfirmedAction(originalPrompt)
+        ) { [weak self] executionSummary in
+            DispatchQueue.main.async {
+                guard let self = self, self.agentRunID == runID, self.isReplying else { return }
+                self.requestAgentContinuation(
+                    originalPrompt: originalPrompt,
+                    executionSummary: executionSummary,
+                    webSources: webSources,
+                    runID: runID,
+                    iteration: iteration + 1
+                )
+            }
+        }
+    }
+
+    private func requestAgentContinuation(
+        originalPrompt: String,
+        executionSummary: String,
+        webSources: [WebSource],
+        runID: UUID,
+        iteration: Int
+    ) {
+        guard runID == agentRunID, isReplying else { return }
+        guard let manager = modelManager else {
+            appendToLastAssistant("\n\n模型管理器已不可用，Agent 流程停止。")
+            finishThinking()
+            return
+        }
+
+        ResourceCoordinator.shared.prepareForGeneration()
+        let browserContext = browserController?.browserSummary(maxLength: 3_000) ?? ""
+        let request = ModelRequest(
+            prompt: """
+            用户原始任务：\(originalPrompt)
+
+            刚刚执行的浏览器动作结果：
+            \(executionSummary)
+
+            当前真实浏览器页面上下文：
+            \(browserContext)
+
+            请根据以上真实执行结果继续完成用户任务。若仍需网页操作，只输出下一组 browser-actions JSON 动作；若任务已完成，给出简洁最终答复。不得把未执行的动作描述成已完成。不要重复已经成功的动作。
+            """,
+            history: trimmedHistory(limit: MemoryBudget.current.historyMessageLimit),
+            attachmentTexts: attachments.map { $0.extractedText },
+            browserContext: browserContext,
+            downloadContext: browserController?.downloadManager?.statusSummary() ?? "",
+            projectContext: generatedProjectContext(),
+            webContext: webContext(for: webSources),
+            reasoningEnabled: reasoningEnabled
+        )
+
+        manager.replyStream(
+            for: request,
+            onFragment: { [weak self] fragment in
+                guard let self = self, self.agentRunID == runID else { return }
+                self.appendToLastAssistant(fragment)
+            },
+            completion: { [weak self] result in
+                guard let self = self, self.agentRunID == runID, self.isReplying else { return }
+                ResourceCoordinator.shared.prepareForGeneration()
+                switch result {
+                case .success(let reply):
+                    var completedReply = reply
+                    completedReply.webSources = webSources
+                    self.setAssistantReply(completedReply)
+                    guard !completedReply.browserActions.isEmpty else {
+                        self.finishThinking()
+                        return
+                    }
+                    self.executeAgentStep(
+                        actions: completedReply.browserActions,
+                        originalPrompt: originalPrompt,
+                        webSources: webSources,
+                        runID: runID,
+                        iteration: iteration
+                    )
+                case .failure(let error):
+                    if error is ReplyCancelled {
+                        self.finishThinking()
+                        return
+                    }
+                    self.appendToLastAssistant("\n\nAgent 后续决策失败：\(error.localizedDescription)")
+                    self.finishThinking()
                 }
             }
         )
@@ -268,6 +410,9 @@ final class ChatStore: ObservableObject {
     }
 
     func clear() {
+        agentRunID = UUID()
+        modelManager?.cancelReply()
+        browserController?.cancelAgentActions()
         invalidateStreamFlushTimer()
         archiveCurrentSession()
         messages.removeAll()
@@ -278,6 +423,7 @@ final class ChatStore: ObservableObject {
         lastStreamingFragment = ""
         replyStartedAt = nil
         replyFinishedAt = nil
+        isReplying = false
         persistMessages()
         persistAttachments()
     }

@@ -1282,6 +1282,15 @@ final class ModelManager: ObservableObject, ModelManaging {
         if !limitedAttachments.isEmpty {
             parts.append("附件内容：\n" + limitedAttachments.joined(separator: "\n---\n"))
         }
+        parts.append("""
+        Agent 智能浏览器协议：
+        - 用户要求搜索网页、打开网站、查找并点击链接、填写网页、滚动或下载时，优先使用内置浏览器动作，不要只给操作教程。
+        - 先基于真实浏览器上下文决定动作；页面未打开时先输出 open 或 navigate，随后提取正文和链接，再决定下一步。
+        - 需要执行时，在回复中附加 browser-actions JSON 代码块，内容为 BrowserAction 数组；每项包含 type，可选 url、target、payload。动作类型仅允许 open、navigate、extractContent、clickLink、fillForm、submitForm、scroll、wait、goBack、downloadFile、finish。
+        - 不得编造网页内容、链接、选择器或执行结果。每次收到浏览器执行结果后，结合最新页面上下文继续决策；没有动作时才给最终答复。
+        - 表单提交可能产生外部影响，只有用户明确确认提交后才输出 submitForm；登录、验证码、付款、删除等交由用户处理或确认。
+        - 网页播放仅在目标网页真实可访问且自身支持播放时进行；遇到限制时如实说明。
+        """)
         if request.reasoningEnabled {
             parts.append("回答要求：先在 <think> 标签内写出简短推理，再在标签外给出最终回答。")
         } else {
