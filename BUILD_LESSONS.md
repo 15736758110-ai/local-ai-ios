@@ -825,7 +825,7 @@
 
 ## 2026-12-14 第二百二十二批：ANEMLL 模型元数据与 LM Head 分片偏移解析
 
-- `meta.yaml` 的 `context_length`、`vocab_size`、`lm_head_chunk_sizes` 优先于 `config.json` 回退值；LM Head 偏移先采用模型声明的非均分片大小，再按词表均分兜底，避免词表分片不均时把局部 token ID 加上错误偏移。
+- `meta.yaml` 的 `context_length`、`vocab_size`、`lm_head_chunk_sizes` 优先；LM Head `metadata.json` 的 `com.anemll.*` 用户元数据作为旧安装回退；最后才使用 `config.json` 与固定兜底值。LM Head 偏移先采用模型声明的非均分片大小，再按词表均分兜底，避免词表分片不均时把局部 token ID 加上错误偏移。
 - EOS 除 `generation_config.json` 的 `eos_token_id` 外，保留 Qwen `<|im_end|>`（151645）兜底；JSON 整数按 `NSNumber` 读取，避免 Swift 把序列化数字误判为纯 `Int`。
 - 预防规则：ANEMLL 编排参数必须以仓库 `meta.yaml` 和模型 description 为准，不能为单一目标仓库写死上下文、词表或 LM Head split；新增解析字段时保留旧配置与固定回退，缺文件时不阻断加载。
 - 未完成边界：批量 prefill、动态 slice、旋转位置、双 chunk KV 状态兼容性、峰值内存、解码稳定性和多轮问答仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

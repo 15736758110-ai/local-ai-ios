@@ -105,9 +105,10 @@ final class AnemllLocalEngine: @unchecked Sendable {
         let lmHeadModel = try MLModel(contentsOf: lmHeadSource)
         let tokenizer = try await AutoTokenizer.from(modelFolder: directory)
         let meta = Self.loadMetaConfig(in: directory)
+        let modelMeta = Self.loadLMHeadMetadata(in: lmHeadSource)
         let eosTokenIDs = Self.loadEosTokenIDs(in: directory)
-        let contextLength = meta.contextLength ?? Self.loadConfigInt(keys: ["max_position_embeddings", "n_ctx"], in: directory, fallback: 2048)
-        let vocabSize = meta.vocabSize ?? Self.loadConfigInt(keys: ["vocab_size"], in: directory, fallback: 151936)
+        let contextLength = meta.contextLength ?? modelMeta.contextLength ?? Self.loadConfigInt(keys: ["max_position_embeddings", "n_ctx"], in: directory, fallback: 2048)
+        let vocabSize = meta.vocabSize ?? modelMeta.vocabSize ?? Self.loadConfigInt(keys: ["vocab_size"], in: directory, fallback: 151936)
 
         return AnemllLocalEngine(
             embedModel: embedModel,
@@ -117,7 +118,7 @@ final class AnemllLocalEngine: @unchecked Sendable {
             eosTokenIDs: eosTokenIDs,
             contextLength: contextLength,
             vocabSize: vocabSize,
-            lmHeadChunkSizes: meta.lmHeadChunkSizes
+            lmHeadChunkSizes: meta.lmHeadChunkSizes ?? modelMeta.lmHeadChunkSizes
         )
     }
 
@@ -373,6 +374,61 @@ final class AnemllLocalEngine: @unchecked Sendable {
         }
         let inner = String(rawValue.dropFirst().dropLast())
         let values = inner.components(separatedBy: ",").compactMap { parseMetaInt($0) }
+        return values.isEmpty ? nil : values
+    }
+
+    private static func loadLMHeadMetadata(in modelDirectory: URL) -> MetaConfig {
+        let metadataURL = modelDirectory.appendingPathComponent("metadata.json")
+        guard let data = try? Data(contentsOf: metadataURL),
+              let json = try? JSONSerialization.jsonObject(with: data) else {
+            return MetaConfig(contextLength: nil, vocabSize: nil, lmHeadChunkSizes: nil)
+        }
+
+        var entries: [[String: Any]] = []
+        if let single = json as? [String: Any] {
+            entries.append(single)
+        } else if let array = json as? [[String: Any]] {
+            entries.append(contentsOf: array)
+        }
+
+        var contextLength: Int?
+        var vocabSize: Int?
+        var chunkSizes: [Int]?
+
+        for entry in entries {
+            guard let userMetadata = entry["userDefinedMetadata"] as? [String: Any] else {
+                continue
+            }
+            if contextLength == nil {
+                contextLength = parseMetaStringInt(userMetadata["com.anemll.context_length"])
+            }
+            if vocabSize == nil {
+                vocabSize = parseMetaStringInt(userMetadata["com.anemll.vocab_size"])
+            }
+            if chunkSizes == nil {
+                chunkSizes = parseMetaStringIntList(userMetadata["com.anemll.lm_head_chunk_sizes"])
+            }
+        }
+
+        return MetaConfig(
+            contextLength: contextLength,
+            vocabSize: vocabSize,
+            lmHeadChunkSizes: chunkSizes
+        )
+    }
+
+    private static func parseMetaStringInt(_ value: Any?) -> Int? {
+        guard let string = value as? String else {
+            return nil
+        }
+        return parseMetaInt(string)
+    }
+
+    private static func parseMetaStringIntList(_ value: Any?) -> [Int]? {
+        guard let string = value as? String else {
+            return nil
+        }
+        let values = string.components(separatedBy: ",").compactMap { parseMetaInt($0) }
         return values.isEmpty ? nil : values
     }
 
