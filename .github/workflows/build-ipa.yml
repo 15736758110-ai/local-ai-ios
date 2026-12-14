@@ -1,6 +1,6 @@
 name: build-ipa
 
-# 同一分支重复推送时取消旧运行；每个 runner 使用独立工作区，按提交 SHA 构建。
+# 同一分支重复推送时不取消任何运行；新提交进入队列，按提交顺序完成构建。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
