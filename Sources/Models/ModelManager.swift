@@ -122,16 +122,16 @@ final class ModelManager: ObservableObject, ModelManaging {
         guard let info = installedModels.first(where: { $0.id == id }) else {
             return
         }
-        let sourceURL = URL(fileURLWithPath: info.localPath)
-        if sourceURL.pathExtension.lowercased() == "gguf" {
+        let ggufURL = URL(fileURLWithPath: info.localPath)
+        if ggufURL.pathExtension.lowercased() == "gguf" {
             guard MemoryBudget.canKeepLocalModel(requiredBytes: info.fileSizeBytes) else {
                 loadError = "当前可用内存不足，暂不加载该 GGUF 模型"
                 predictionError = loadError
                 isLoaded = false
                 return
             }
-            let context = UInt32(max(512, min(8192, budgetProfile.recommendedContextTokens)))
-            ggufService = LlamaService(modelUrl: sourceURL, config: LlamaConfig(batchSize: 512, maxTokenCount: context, useGPU: true))
+            let context = UInt32(max(512, min(8192, budgetProfile.contextTokens)))
+            ggufService = LlamaService(modelUrl: ggufURL, config: LlamaConfig(batchSize: 512, maxTokenCount: context, useGPU: true))
             activeModelId = info.id
             loadError = nil
             predictionError = nil
@@ -220,6 +220,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         loadedModel = nil
         llmModelBox = nil
         anemllEngineBox = nil
+        ggufService = nil
         hasLLMLoaded = false
         isLoaded = false
         loadError = nil
@@ -1067,42 +1068,21 @@ final class ModelManager: ObservableObject, ModelManaging {
     // 最小推理入口：模型未加载或特征尚未适配时返回结构化兜底回复；适配完成后在此执行 prediction。
     // 输入仍对接已映射文本；输出支持字符串、整数和浮点标量，图像、数组、字典等待具体模型补充转换。
     func reply(for request: ModelRequest, completion: @escaping (Result<ModelReply, Error>) -> Void) {
-        var predictionErrorText: String?
-        BackgroundQueue.run { () -> ModelReply in
-            let composed = request.composedPrompt()
-            let replyText: String
-            if let loaded = self.loadedModel {
-                if self.predictionReady, let provider = self.featureProvider(from: self.preparedInputValues(for: request)) {
-                    do {
-                        let output = try loaded.prediction(from: provider)
-                        let outputText = self.outputText(from: output)
-                        if outputText.isEmpty {
-                            predictionErrorText = "模型输出为空"
-                            replyText = "模型已加载；当前骨架尚未接通 prediction 输入输出适配。\n\n当前问题：\(request.prompt)\n\n上下文长度：\(composed.count) 字符。"
-                        } else {
-                            replyText = outputText
-                        }
-                    } catch {
-                        predictionErrorText = error.localizedDescription
-                        replyText = "模型已加载；当前骨架尚未接通 prediction 输入输出适配。\n\n当前问题：\(request.prompt)\n\n上下文长度：\(composed.count) 字符。"
-                    }
-                } else {
-                    replyText = "模型已加载；当前骨架尚未接通 prediction 输入输出适配。\n\n当前问题：\(request.prompt)\n\n上下文长度：\(composed.count) 字符。"
-                }
-            } else {
-                replyText = "已收到本轮问题：\n\(request.prompt)\n\n当前为本地骨架兜底回复；接入并加载适配好的 Core ML 模型后，这里会返回模型生成的文字、代码和浏览器动作。\n\n组装后的上下文长度：\(composed.count) 字符。"
-            }
-            return self.makeReply(from: replyText)
-        } completion: { [weak self] completedResult in
-            guard let self = self else {
-                completion(completedResult)
-                return
-            }
-            self.predictionError = predictionErrorText
-            completion(completedResult)
+        guard let service = ggufService else { completion(.failure(LocalModelError.modelNotLoaded)); return }
+        let prompt = request.composedPrompt()
+        Task {
+            do {
+                let messages = [
+                    LlamaChatMessage(role: .system, content: "你是一个中文 AI 助手。请准确、清晰地回答用户。"),
+                    LlamaChatMessage(role: .user, content: prompt)
+                ]
+                let stream = try await service.streamCompletion(of: messages, samplingConfig: LlamaSamplingConfig(temperature: 0.25, seed: UInt32.random(in: 1...UInt32.max)))
+                var output = ""
+                for try await fragment in stream { try Task.checkCancellation(); output += fragment }
+                await MainActor.run { completion(.success(self.makeReply(from: output))) }
+            } catch { await MainActor.run { completion(.failure(error)) } }
         }
     }
-
     // 把已映射的文本输入字典转成 Core ML 特征提供器；输入为空时不构造 provider。
     private func featureProvider(from values: [String: String]) -> MLFeatureProvider? {
         guard !values.isEmpty else {
