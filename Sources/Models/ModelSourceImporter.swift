@@ -424,7 +424,7 @@ enum ModelSourceError: Error, LocalizedError {
             var seenFileNames = Set<String>()
             var fileNames: [String] = []
             for error in errors {
-                guard let fileName = (error as? StageError)?.fileName, !fileName.isEmpty,
+                guard let fileName = (error as? ModelSourceImporter.StageError)?.fileName, !fileName.isEmpty,
                       !seenFileNames.contains(fileName) else {
                     continue
                 }
