@@ -70,8 +70,7 @@ struct ModelsTemplatesView: View {
 
                     ForEach(modelManager.installedModels) { model in
                         let fileExists = FileManager.default.fileExists(atPath: model.localPath)
-                        let missingComponents = modelManager.missingAnemllComponents(for: model)
-                        let loadDisabled = !model.isEnabled || !fileExists || !missingComponents.isEmpty
+                        let loadDisabled = !model.isEnabled || !fileExists
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 8) {
                                 Image(systemName: model.id == modelManager.activeModelId ? "checkmark.circle.fill" : "cpu")
@@ -144,41 +143,21 @@ struct ModelsTemplatesView: View {
                             .listRowBackground(AppPalette.groupedCard)
                     }
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("官方模型仓库推荐", systemImage: "checkmark.seal")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("GGUF 模型", systemImage: "checkmark.seal")
                             .font(.subheadline.weight(.semibold))
-                        Text("Qwen3 0.6B · ANEMLL Core ML · 约 804 MB · 上下文 512。适合先在 iPhone 上验证，支持离线中文对话。")
+                        Text("本应用本地模型统一使用 GGUF 格式，由 llama.cpp 和 Metal 加速运行。支持导入本地 .gguf 文件，也支持粘贴以 .gguf 结尾的直链下载。")
                             .font(.caption)
                             .foregroundColor(AppPalette.secondaryText)
-                        Button {
-                            modelManager.downloadModel(from: "https://huggingface.co/anemll/anemll-Qwen-Qwen3-0.6B-ctx512_0.3.4")
-                        } label: {
-                            Label("一键下载推荐模型", systemImage: "arrow.down.circle.fill")
-                        }
-                        .disabled(modelManager.isModelDownloading)
-                        Button {
-                            if let url = URL(string: "https://huggingface.co/anemll/anemll-Qwen-Qwen3-0.6B-ctx512_0.3.4") {
-                                openURL(url)
-                            }
-                        } label: {
-                            Text("查看模型文件与说明")
-                                .font(.caption)
-                        }
-                        Text("备用：Qwen3 1.7B（内存占用更高，建议先验证 0.6B 后再尝试）")
+                        Text("建议先选用 Q4_K_M 量化的小型中文模型。模型文件较大，请确保有足够存储空间和可用内存。")
                             .font(.caption)
                             .foregroundColor(AppPalette.secondaryText)
-                        Button {
-                            modelManager.modelSourceURL = "https://huggingface.co/anemll/anemll-Qwen-Qwen3-1.7B-ctx2048_0.3.5"
-                        } label: {
-                            Text("填入 1.7B 备用模型地址")
-                                .font(.caption)
-                        }
                     }
                     .padding(.vertical, 6)
                     .listRowBackground(AppPalette.groupedCard)
 
                     DisclosureGroup("从链接下载模型") {
-                        TextField("粘贴模型下载地址", text: $modelManager.modelSourceURL)
+                        TextField("粘贴 .gguf 文件直链", text: $modelManager.modelSourceURL)
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -206,7 +185,7 @@ struct ModelsTemplatesView: View {
                                 .font(.caption)
                                 .foregroundColor(AppPalette.secondaryText)
                         }
-                        Text(LocalizedKey.modelDownloadHint.text)
+                        Text("只接受 GGUF 模型文件直链（URL 路径需以 .gguf 结尾）；仓库网页链接不能直接下载。")
                             .font(.caption)
                             .foregroundColor(AppPalette.secondaryText)
                     }
