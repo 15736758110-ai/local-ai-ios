@@ -292,7 +292,9 @@ final class ModelManager: ObservableObject, ModelManaging {
 
     // 从 Hugging Face 仓库地址直接下载模型包、权重和分词器；下载完成后刷新本机模型列表。
     func downloadModel(from source: String) {
-        guard !isModelDownloading else {
+        guard !isModelDownloading else { return }
+        if let directURL = URL(string: source.trimmingCharacters(in: .whitespacesAndNewlines)), directURL.scheme?.hasPrefix("http") == true, directURL.pathExtension.lowercased() == "gguf" {
+            downloadGGUF(from: directURL)
             return
         }
         guard let resolved = ModelSourceImporter.resolve(source) else {
@@ -385,6 +387,38 @@ final class ModelManager: ObservableObject, ModelManaging {
                 await MainActor.run {
                     self.refreshModelList()
                     self.modelDownloadStatus = "下载失败"
+                    self.modelDownloadError = error.localizedDescription
+                    self.isModelDownloading = false
+                }
+            }
+        }
+    }
+
+    private func downloadGGUF(from url: URL) {
+        modelDownloadTask?.cancel()
+        isModelDownloading = true
+        modelDownloadProgress = 0
+        modelDownloadStatus = "正在下载 GGUF 模型…"
+        modelDownloadError = nil
+        modelDownloadTask = Task {
+            do {
+                let (temporaryURL, response) = try await URLSession.shared.download(from: url)
+                try Task.checkCancellation()
+                if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) { throw URLError(.badServerResponse) }
+                let fileName = url.lastPathComponent.removingPercentEncoding ?? url.lastPathComponent
+                guard fileName.lowercased().hasSuffix(".gguf") else { throw URLError(.unsupportedURL) }
+                let destination = AppDirectories.models.appendingPathComponent(fileName)
+                if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
+                try FileManager.default.moveItem(at: temporaryURL, to: destination)
+                await MainActor.run {
+                    self.refreshModelList()
+                    self.modelDownloadProgress = 1
+                    self.modelDownloadStatus = "GGUF 下载完成"
+                    self.isModelDownloading = false
+                }
+            } catch {
+                await MainActor.run {
+                    self.modelDownloadStatus = "GGUF 下载失败"
                     self.modelDownloadError = error.localizedDescription
                     self.isModelDownloading = false
                 }
