@@ -369,6 +369,26 @@ struct BrowserContainerView: View {
                     .font(.caption2)
                     .foregroundColor(AppPalette.secondaryText)
             }
+            if controller.pendingAgentConfirmation {
+                Text("当前网页请求提交表单。请先检查网页内容，确认后才会真正提交。")
+                    .font(.caption)
+                    .foregroundColor(AppPalette.primaryText)
+                HStack {
+                    Button("取消操作", role: .cancel) {
+                        if let stop = controller.onStopAgent { stop() }
+                        else {
+                            controller.resolveAgentConfirmation(approved: false)
+                            controller.cancelAgentActions()
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    Spacer()
+                    Button("确认执行") {
+                        controller.resolveAgentConfirmation(approved: true)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
             if !controller.actionRecords.isEmpty {
                 ForEach(controller.actionRecords.suffix(3)) { record in
                     HStack(alignment: .top, spacing: 6) {
