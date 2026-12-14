@@ -23,7 +23,7 @@ struct ChatView: View {
     @State private var showAttachmentImporter: Bool = false
     @State private var showHistory: Bool = false
     @State private var sharedMessage: ChatMessage?
-    @State private var thinkingExpanded: Bool = true
+    @State private var thinkingExpanded: Bool = false
     @State private var replyNow: Date = Date()
     @State private var clockTimer: Timer?
     @State private var lastScrollAt: Date = Date(timeIntervalSince1970: 0)
@@ -484,9 +484,9 @@ struct ThinkingStepsView: View {
 
     private var statusTitle: String {
         if isRunning {
-            return "思考中… \(elapsedSeconds) s · \(tokenCount)"
+            return "正在生成 · \(tokenCount) 字"
         }
-        return "思考了 \(elapsedSeconds) 秒 · \(tokenCount) 个 token"
+        return "已思考 \(elapsedSeconds) 秒 · \(tokenCount) 字"
     }
 
     var body: some View {
@@ -555,11 +555,16 @@ struct TypewriterText: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(String(text.prefix(shownCount)))
+            Text(.init(String(text.prefix(shownCount))))
+                .font(.body)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
             if animate {
-                Text("|")
-                    .foregroundColor(AppPalette.accent)
+                Circle()
+                    .fill(AppPalette.accent)
+                    .frame(width: 5, height: 5)
                     .opacity(cursorVisible ? 1 : 0)
+                    .padding(.leading, 3)
             }
         }
         .onAppear {
@@ -649,7 +654,7 @@ struct MessageBubble: View {
     let onRegenerate: () -> Void
     let onShare: () -> Void
     let onDelete: (UUID) -> Void
-    @State private var thinkingExpanded: Bool = true
+    @State private var thinkingExpanded: Bool = false
 
     private var isUser: Bool {
         return message.role == .user
@@ -791,9 +796,10 @@ private struct ThinkingCardView: View {
             }
 
             if expanded {
-                Text(text)
+                Text(.init(text))
                     .font(.caption)
-                    .lineSpacing(3)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundColor(AppPalette.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
