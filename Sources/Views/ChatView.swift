@@ -9,20 +9,20 @@ struct ChatView: View {
     @EnvironmentObject var remoteStore: RemoteModelStore
     @EnvironmentObject var browserController: BrowserController
     @EnvironmentObject var templateManager: TemplateManager
+    @EnvironmentObject var settings: SettingsStore
     @StateObject private var chat: ChatStore
     @StateObject private var voiceInput: VoiceInputManager
+    @StateObject private var speechOutput: SpeechOutputManager
 
     init() {
         _chat = StateObject(wrappedValue: ChatStore())
         _voiceInput = StateObject(wrappedValue: VoiceInputManager())
+        _speechOutput = StateObject(wrappedValue: SpeechOutputManager())
     }
     @State private var inputText: String = ""
     @State private var showAttachmentImporter: Bool = false
     @State private var showHistory: Bool = false
     @State private var sharedMessage: ChatMessage?
-    // 语音胶囊：麦克风按钮切换到按住说话栏，识别结果回填输入框后再切回文本输入。
-    @State private var voiceMode: Bool = false
-    @State private var voicePressing: Bool = false
     @State private var thinkingExpanded: Bool = true
     @State private var replyNow: Date = Date()
     @State private var clockTimer: Timer?
@@ -165,12 +165,21 @@ struct ChatView: View {
                     .onChange(of: streamingTextCount) { _ in
                         scrollToLastMessage(proxy)
                     }
-                    .onChange(of: chat.isReplying) { _ in
+                    .onChange(of: chat.isReplying) { replying in
+                        if replying {
+                            speechOutput.stop()
+                        }
                         scrollToLastMessage(proxy)
+                    }
+                    .onChange(of: voiceInput.transcript) { newValue in
+                        if voiceInput.isRecording {
+                            inputText = newValue
+                        }
                     }
                     .onChange(of: chat.replyFinishedAt) { newValue in
                         guard newValue != nil else { return }
                         CompletionSoundPlayer.playIfEnabled()
+                        speakLatestReply()
                     }
                 }
                 .background(
@@ -205,6 +214,8 @@ struct ChatView: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
+                            speechOutput.stop()
+                            voiceInput.stop()
                             chat.clear()
                         } label: {
                             Image(systemName: "square.and.pencil")
@@ -228,6 +239,8 @@ struct ChatView: View {
                 .onDisappear {
                     clockTimer?.invalidate()
                     clockTimer = nil
+                    speechOutput.stop()
+                    voiceInput.stop()
                 }
                 .fileImporter(
                     isPresented: $showAttachmentImporter,
@@ -299,10 +312,12 @@ struct ChatView: View {
 
     private var inputBar: some View {
         VStack(spacing: 8) {
-            if voiceMode {
-                voiceInputBar
-            } else {
-                textInputRow
+            textInputRow
+            if let error = voiceInput.errorMessage {
+                Text(error)
+                    .font(.caption)
+                    .foregroundColor(AppPalette.danger)
+                    .padding(.horizontal, 14)
             }
         }
         .padding(.horizontal, 12)
@@ -334,13 +349,14 @@ struct ChatView: View {
                 }
 
             Button {
-                focusInputForDictation()
+                toggleVoiceInput()
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: "mic")
+                    Image(systemName: voiceInput.isRecording ? "mic.fill" : "mic")
                     Text(LocalizedKey.voice.text)
                 }
                 .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(voiceInput.isRecording ? AppPalette.accent : AppPalette.secondaryText)
                 .frame(minWidth: 52, minHeight: 38)
                 .contentShape(Rectangle())
             }
@@ -377,88 +393,29 @@ struct ChatView: View {
         .clipShape(Capsule())
     }
 
-    private var voiceCaption: String {
-        return voiceInput.transcript.isEmpty ? LocalizedKey.holdToTalk.text : voiceInput.transcript
-    }
-
-    private var voiceInputBar: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: voicePressing ? "mic.fill" : "mic")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundColor(voicePressing ? AppPalette.accent : AppPalette.secondaryText)
-                    Text(voiceCaption)
-                        .font(.body)
-                        .foregroundColor(AppPalette.secondaryText)
-                        .lineLimit(1)
-                    Spacer()
-                }
-                .frame(minHeight: 44)
-                .padding(.horizontal, 14)
-                .background(voicePressing ? AppPalette.accent.opacity(0.12) : AppPalette.secondaryBackground)
-                .clipShape(Capsule())
-                .contentShape(Rectangle())
-                .onLongPressGesture(
-                    minimumDuration: 0.25,
-                    maximumDistance: .infinity,
-                    pressing: { pressing in
-                        voicePressing = pressing
-                        if pressing {
-                            voiceInput.start()
-                        } else {
-                            voiceInput.stop()
-                            if !voiceInput.transcript.isEmpty {
-                                inputText = voiceInput.transcript
-                            }
-                            switchToTextInput()
-                        }
-                    },
-                    perform: {}
-                )
-
-                Button {
-                    voiceInput.stop()
-                    switchToTextInput()
-                } label: {
-                    Image(systemName: "keyboard")
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(AppPalette.secondaryBackground))
-                        .contentShape(Rectangle())
-                }
-
-                Button {
-                    showAttachmentImporter = true
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 19, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(AppPalette.secondaryBackground))
-                        .contentShape(Rectangle())
-                }
+    private func toggleVoiceInput() {
+        if voiceInput.isRecording {
+            voiceInput.stop()
+            if !voiceInput.transcript.isEmpty {
+                inputText = voiceInput.transcript
             }
-
-            if let error = voiceInput.errorMessage {
-                Text(error)
-                    .font(.caption)
-                    .foregroundColor(AppPalette.danger)
-                    .padding(.horizontal, 14)
-            }
+        } else {
+            inputFocused = false
+            voiceInput.start()
         }
-        .padding(.horizontal, 8)
     }
 
-    private func focusInputForDictation() {
-        voiceMode = true
-        inputFocused = false
-    }
-
-    private func switchToTextInput() {
-        voiceInput.stop()
-        voicePressing = false
-        voiceMode = false
-        inputFocused = true
+    private func speakLatestReply() {
+        guard settings.replyVoiceEnabled else {
+            speechOutput.stop()
+            return
+        }
+        guard let message = chat.messages.last(where: { $0.role == .assistant }),
+              !message.content.isEmpty else {
+            speechOutput.stop()
+            return
+        }
+        speechOutput.speak(message.content)
     }
 
     private func handleInputTextChange(_ newValue: String) {
@@ -473,6 +430,8 @@ struct ChatView: View {
         guard !inputText.isEmpty else {
             return
         }
+        speechOutput.stop()
+        voiceInput.stop()
         chat.send(inputText)
         inputText = ""
     }

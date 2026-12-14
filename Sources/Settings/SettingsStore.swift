@@ -34,6 +34,9 @@ final class SettingsStore: ObservableObject {
     @Published var completionSoundID: Int {
         didSet { UserDefaults.standard.set(completionSoundID, forKey: CompletionSoundPlayer.soundIDKey) }
     }
+    @Published var replyVoiceEnabled: Bool {
+        didSet { UserDefaults.standard.set(replyVoiceEnabled, forKey: "replyVoiceEnabled") }
+    }
     @Published var backgroundRefreshEnabled: Bool {
         didSet { UserDefaults.standard.set(backgroundRefreshEnabled, forKey: "backgroundRefreshEnabled") }
     }
@@ -81,6 +84,7 @@ final class SettingsStore: ObservableObject {
             savedSoundID = CompletionSoundOption.bloom.id
         }
         completionSoundID = savedSoundID
+        replyVoiceEnabled = UserDefaults.standard.object(forKey: "replyVoiceEnabled") as? Bool ?? true
         backgroundRefreshEnabled = UserDefaults.standard.object(forKey: "backgroundRefreshEnabled") as? Bool ?? true
         githubAccelerationEnabled = UserDefaults.standard.object(forKey: "githubAccelerationEnabled") as? Bool ?? true
         webSearchEnabled = UserDefaults.standard.object(forKey: "webSearchEnabled") as? Bool ?? true

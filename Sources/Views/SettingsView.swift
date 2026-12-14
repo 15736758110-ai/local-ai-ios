@@ -116,6 +116,7 @@ struct SettingsView: View {
                             CompletionSoundPlayer.play(option: CompletionSoundOption.option(for: selectedID))
                         }
                     }
+                    settingRow(title: .replyVoice, description: .replyVoiceDesc, icon: "waveform", isOn: $settings.replyVoiceEnabled)
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.scriptManagement.text)) {

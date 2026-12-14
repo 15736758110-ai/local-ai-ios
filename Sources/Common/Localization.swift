@@ -64,6 +64,7 @@ enum LocalizedKey: String {
     case location = "location"
     case notification = "notification"
     case completionSound = "completion_sound"
+    case replyVoice = "reply_voice"
     case backgroundRefresh = "background_refresh"
     case fileCatalog = "file_catalog"
     case media = "media"
@@ -106,6 +107,7 @@ enum LocalizedKey: String {
     case dailyNewsDesc = "daily_news_desc"
     case notificationDesc = "notification_desc"
     case completionSoundDesc = "completion_sound_desc"
+    case replyVoiceDesc = "reply_voice_desc"
     case backgroundRefreshDesc = "background_refresh_desc"
     case githubAccelerationDesc = "github_acceleration_desc"
     case developerModeDesc = "developer_mode_desc"
@@ -202,6 +204,7 @@ enum LocalizedKey: String {
         "location": "定位城市",
         "notification": "本地通知",
         "completion_sound": "完成提示音",
+        "reply_voice": "回复朗读",
         "background_refresh": "后台刷新",
         "file_catalog": "本机文件清单",
         "media": "媒体素材",
@@ -244,6 +247,7 @@ enum LocalizedKey: String {
         "daily_news_desc": "每日热点摘要与本地通知提醒。",
         "notification_desc": "控制任务完成和每日摘要的本地通知。",
         "completion_sound_desc": "任务完成时播放提示音。",
+        "reply_voice_desc": "回复完成后，用本机语音朗读最后一条助手消息。",
         "background_refresh_desc": "后台刷新网页缓存和临时文本状态。",
         "github_acceleration_desc": "通过备用镜像加速 GitHub 与 raw 文件访问；镜像不可用时可关闭。",
         "developer_mode_desc": "开发者调试入口，目前为预留开关。",
@@ -333,6 +337,7 @@ enum LocalizedKey: String {
         "location": "City",
         "notification": "Local Notifications",
         "completion_sound": "Completion Sound",
+        "reply_voice": "Read Reply Aloud",
         "background_refresh": "Background Refresh",
         "file_catalog": "Local Files",
         "media": "Media Assets",
@@ -375,6 +380,7 @@ enum LocalizedKey: String {
         "daily_news_desc": "Daily hotspot summary and local notification reminders.",
         "notification_desc": "Controls local notifications for completed tasks and daily summaries.",
         "completion_sound_desc": "Play a sound when a task completes.",
+        "reply_voice_desc": "Read the latest assistant message aloud on this device after the reply finishes.",
         "background_refresh_desc": "Refresh web cache and temporary text state in the background.",
         "github_acceleration_desc": "Speed up GitHub and raw file access through a mirror; turn it off if the mirror fails.",
         "developer_mode_desc": "Developer debugging entry; this switch is currently reserved.",
