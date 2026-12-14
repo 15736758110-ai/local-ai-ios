@@ -34,6 +34,12 @@ final class SettingsStore: ObservableObject {
     @Published var completionSoundID: Int {
         didSet { UserDefaults.standard.set(completionSoundID, forKey: CompletionSoundPlayer.soundIDKey) }
     }
+    @Published var voiceInputEnabled: Bool {
+        didSet { UserDefaults.standard.set(voiceInputEnabled, forKey: "voiceInputEnabled") }
+    }
+    @Published var agentEnabled: Bool {
+        didSet { UserDefaults.standard.set(agentEnabled, forKey: "agentEnabled") }
+    }
     @Published var replyVoiceEnabled: Bool {
         didSet { UserDefaults.standard.set(replyVoiceEnabled, forKey: "replyVoiceEnabled") }
     }
@@ -87,6 +93,8 @@ final class SettingsStore: ObservableObject {
         }
         _completionSoundID = Published(initialValue: savedSoundID)
 
+        _voiceInputEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "voiceInputEnabled") as? Bool ?? true)
+        _agentEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "agentEnabled") as? Bool ?? true)
         _replyVoiceEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "replyVoiceEnabled") as? Bool ?? true)
         _backgroundRefreshEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "backgroundRefreshEnabled") as? Bool ?? true)
         _githubAccelerationEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "githubAccelerationEnabled") as? Bool ?? true)
