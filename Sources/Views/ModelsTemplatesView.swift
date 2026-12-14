@@ -12,9 +12,9 @@ struct ModelsTemplatesView: View {
 
     @State private var showModelImporter: Bool = false
 
-    // 模型可选择目录包或普通文件；模板只选择文本、代码或 JSON 文件。
+    // 仅声明 GGUF 文件类型；导入逻辑会再次校验扩展名。
     private var modelImportContentTypes: [UTType] {
-        return [.folder, .package, .data]
+        return [UTType(filenameExtension: "gguf") ?? .data]
     }
 
     // 已安装模型数量；供模型分区状态展示。
@@ -132,9 +132,13 @@ struct ModelsTemplatesView: View {
                         modelManager.modelImportError = nil
                         showModelImporter = true
                     } label: {
-                        Label("导入本地模型", systemImage: "square.and.arrow.down")
+                        Label("导入 GGUF 模型文件", systemImage: "square.and.arrow.down")
                     }
                     .listRowBackground(AppPalette.groupedCard)
+                    Text("从 iPhone 文件 App 或 iCloud 云盘选择以 .gguf 结尾的模型文件。")
+                        .font(.caption)
+                        .foregroundColor(AppPalette.secondaryText)
+                        .listRowBackground(AppPalette.groupedCard)
 
                     if let importError = modelManager.modelImportError, !importError.isEmpty {
                         Text(importError)
