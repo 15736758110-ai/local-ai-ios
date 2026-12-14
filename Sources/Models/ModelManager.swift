@@ -276,9 +276,9 @@ final class ModelManager: ObservableObject, ModelManaging {
         var isDirectory: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory)
         let extensionName = fileURL.pathExtension.lowercased()
-        let allowedExtensions = ["mlmodel", "mlmodelc", "mlpackage"]
-        guard exists && (isDirectory.boolValue || allowedExtensions.contains(extensionName)) else {
-            modelImportError = "请选择 ANEMLL 模型目录，或 Core ML 模型文件"
+        let allowedExtensions = ["gguf"]
+        guard exists && !isDirectory.boolValue && allowedExtensions.contains(extensionName) else {
+            modelImportError = "只支持导入 .gguf 格式的模型文件"
             return
         }
         do {
@@ -570,7 +570,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         guard isLoaded else {
             return false
         }
-        return llmModelBox != nil || anemllEngineBox != nil || (mappedInputBindingCount > 0 && mappedOutputBindingCount > 0)
+        return ggufService != nil || llmModelBox != nil || anemllEngineBox != nil || (mappedInputBindingCount > 0 && mappedOutputBindingCount > 0)
     }
 
     // 根据 Core ML 描述判断是否为带 inputIds/logits 的自回归语言模型，避免把普通图像/分类模型交给 LLM 加载器。
@@ -976,10 +976,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     }
 
     func refreshModelList() {
-        let files = AppDirectories.recursiveFiles(
-            in: AppDirectories.models,
-            extensions: ["mlmodel", "mlmodelc", "mlpackage"]
-        ).filter { !isNestedCoreMLArtifact($0) }
+        let files = AppDirectories.recursiveFiles(in: AppDirectories.models, extensions: ["gguf"])
         let persisted = store.load()
         var groupedBundles: [URL: [URL]] = [:]
         var standaloneFiles: [URL] = []
