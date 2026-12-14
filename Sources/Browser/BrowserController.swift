@@ -23,6 +23,7 @@ final class BrowserController: ObservableObject {
     @Published var browserTheme: BrowserTheme = .system
     @Published var pageProgress: Double = 0
     @Published var pageError: String?
+    @Published var pageLoadDiagnostics: String = ""
 
     private let historyStore = JsonStore<BrowserRecord>(fileName: "browser_history")
     private let bookmarkStore = JsonStore<BrowserRecord>(fileName: "browser_bookmarks")

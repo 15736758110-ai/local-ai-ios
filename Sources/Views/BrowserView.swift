@@ -45,6 +45,11 @@ struct BrowserView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         weak var controller: BrowserController?
+        private var navigationStartedAt: Date?
+        private var responseReceivedAt: Date?
+        private var pageCommittedAt: Date?
+        private var redirectCount = 0
+        private var responseStatusCode: Int?
 
         init(controller: BrowserController) {
             self.controller = controller
@@ -54,6 +59,26 @@ struct BrowserView: UIViewRepresentable {
             controller?.currentURL = webView.url
             controller?.pageProgress = 0
             controller?.pageError = nil
+            navigationStartedAt = Date()
+            responseReceivedAt = nil
+            pageCommittedAt = nil
+            redirectCount = 0
+            responseStatusCode = nil
+            controller?.pageLoadDiagnostics = "正在记录网页加载耗时…"
+        }
+
+        func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+            redirectCount += 1
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            responseReceivedAt = Date()
+            responseStatusCode = (navigationResponse.response as? HTTPURLResponse)?.statusCode
+            decisionHandler(.allow)
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            pageCommittedAt = Date()
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -63,6 +88,7 @@ struct BrowserView: UIViewRepresentable {
             controller?.recordHistory()
             controller?.pageProgress = 1
             controller?.pageError = nil
+            controller?.pageLoadDiagnostics = makeLoadDiagnostics()
             controller?.applyBrowserTheme()
             controller?.onPageFinished()
         }
@@ -77,10 +103,23 @@ struct BrowserView: UIViewRepresentable {
 
         private func handleNavigationFailure(_ error: Error) {
             let nsError = error as NSError
-            guard nsError.code != NSURLErrorCancelled else {
-                return
-            }
+            guard nsError.code != NSURLErrorCancelled else { return }
             controller?.pageError = error.localizedDescription
+            let elapsed = navigationStartedAt.map { Date().timeIntervalSince($0) }
+            let duration = elapsed.map { String(format: "%.2f", $0) + " 秒" } ?? "未知"
+            controller?.pageLoadDiagnostics = "加载失败｜耗时 \(duration)｜错误：\(error.localizedDescription)"
+        }
+
+        private func makeLoadDiagnostics() -> String {
+            let total = navigationStartedAt.map { Date().timeIntervalSince($0) }
+            let response = navigationStartedAt.flatMap { start in responseReceivedAt.map { $0.timeIntervalSince(start) } }
+            let commit = navigationStartedAt.flatMap { start in pageCommittedAt.map { $0.timeIntervalSince(start) } }
+            func seconds(_ value: TimeInterval?) -> String {
+                guard let value = value else { return "未记录" }
+                return String(format: "%.2f 秒", value)
+            }
+            let status = responseStatusCode.map { "HTTP \($0)" } ?? "HTTP 状态未知"
+            return "响应 \(seconds(response))｜页面提交 \(seconds(commit))｜总耗时 \(seconds(total))｜重定向 \(redirectCount) 次｜\(status)"
         }
 
         // 识别常见文件下载链接后转交下载器，不再在 WebView 内直接打开。
@@ -166,6 +205,14 @@ struct BrowserContainerView: View {
                                         .foregroundColor(.red)
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 6)
+                                }
+                                if !controller.pageLoadDiagnostics.isEmpty {
+                                    Text(controller.pageLoadDiagnostics)
+                                        .font(.system(size: 10))
+                                        .foregroundColor(AppPalette.secondaryText)
+                                        .lineLimit(2)
+                                        .padding(.horizontal, 12)
+                                        .padding(.top, 4)
                                 }
                                 Spacer(minLength: 0)
                             }
