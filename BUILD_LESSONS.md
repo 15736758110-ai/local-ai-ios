@@ -829,3 +829,10 @@
 - EOS 除 `generation_config.json` 的 `eos_token_id` 外，保留 Qwen `<|im_end|>`（151645）兜底；JSON 整数按 `NSNumber` 读取，避免 Swift 把序列化数字误判为纯 `Int`。
 - 预防规则：ANEMLL 编排参数必须以仓库 `meta.yaml` 和模型 description 为准，不能为单一目标仓库写死上下文、词表或 LM Head split；新增解析字段时保留旧配置与固定回退，缺文件时不阻断加载。
 - 未完成边界：批量 prefill、动态 slice、旋转位置、双 chunk KV 状态兼容性、峰值内存、解码稳定性和多轮问答仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-14 第二百二十三批：ANEMLL ChatML 包装与加载期特征校验
+
+- Qwen 系列 ANEMLL 模型按 ChatML 对话格式解码；本地引擎在分词前补齐 `<|im_start|>user … <|im_end|>` 与 `<|im_start|>assistant\n` 边界，特殊角色直接使用已核对的 token ID（151644、151645），不依赖模型目录中的模板文本被分词器自动识别。
+- 加载阶段先校验 embedding、FFN chunk、LM Head 的输入输出特征名；发现分片缺失或特征契约不符时抛出带分片编号的本地错误，避免进入逐 token 推理后才在预测步骤失败。
+- 预防规则：拆分 Core ML 模型的编排契约必须以各 `.mlmodelc/metadata.json` 的特征名为准；新增模型族时先核对输入输出 schema，再补隐藏状态传递和 LM Head 偏移逻辑。
+- 未完成边界：批量 prefill、动态 slice、旋转位置、双 chunk KV 状态兼容性、峰值内存、解码稳定性和多轮问答仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。

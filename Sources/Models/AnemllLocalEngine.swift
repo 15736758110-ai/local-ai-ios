@@ -8,6 +8,7 @@ import Tokenizers
 final class AnemllLocalEngine: @unchecked Sendable {
     private enum EngineError: Error, LocalizedError {
         case missingModelComponent(String)
+        case missingFeature(String)
         case missingOutputFeature(String)
         case emptyHiddenStates
         case invalidTokenCount
@@ -16,6 +17,8 @@ final class AnemllLocalEngine: @unchecked Sendable {
             switch self {
             case .missingModelComponent(let name):
                 return "ANEMLL 模型缺少 \(name) 分块"
+            case .missingFeature(let name):
+                return "ANEMLL 模型特征不匹配：缺少 \(name)"
             case .missingOutputFeature(let name):
                 return "ANEMLL 模型缺少输出特征：\(name)"
             case .emptyHiddenStates:
@@ -25,6 +28,9 @@ final class AnemllLocalEngine: @unchecked Sendable {
             }
         }
     }
+
+    private static let imStartTokenID = 151644
+    private static let imEndTokenID = 151645
 
     private let embedModel: MLModel
     private let ffnModels: [MLModel]
@@ -103,6 +109,7 @@ final class AnemllLocalEngine: @unchecked Sendable {
             try MLModel(contentsOf: url, configuration: Self.ffnInferConfiguration())
         }
         let lmHeadModel = try MLModel(contentsOf: lmHeadSource)
+        try Self.validateModelComponents(embedModel: embedModel, ffnModels: ffnModels, lmHeadModel: lmHeadModel)
         let tokenizer = try await AutoTokenizer.from(modelFolder: directory)
         let meta = Self.loadMetaConfig(in: directory)
         let modelMeta = Self.loadLMHeadMetadata(in: lmHeadSource)
@@ -127,7 +134,7 @@ final class AnemllLocalEngine: @unchecked Sendable {
         maxTokens: Int,
         onFragment: @escaping @Sendable (String) -> Void
     ) throws -> String {
-        let promptTokens = tokenizer.encode(text: prompt, addSpecialTokens: false)
+        let promptTokens = chatTokens(for: prompt)
         guard !promptTokens.isEmpty else {
             throw EngineError.invalidTokenCount
         }
@@ -298,6 +305,54 @@ final class AnemllLocalEngine: @unchecked Sendable {
 
     private static func numberShape(_ values: [Int]) -> [NSNumber] {
         return values.map { NSNumber(value: $0) }
+    }
+
+    private func chatTokens(for prompt: String) -> [Int] {
+        var tokens: [Int] = [Self.imStartTokenID]
+        tokens += tokenizer.encode(text: "user\n", addSpecialTokens: false)
+        tokens += tokenizer.encode(text: prompt, addSpecialTokens: false)
+        tokens.append(Self.imEndTokenID)
+        tokens += tokenizer.encode(text: "\n", addSpecialTokens: false)
+        tokens.append(Self.imStartTokenID)
+        tokens += tokenizer.encode(text: "assistant\n", addSpecialTokens: false)
+        return tokens
+    }
+
+    private static func validateModelComponents(embedModel: MLModel, ffnModels: [MLModel], lmHeadModel: MLModel) throws {
+        let embedInputs = embedModel.modelDescription.inputDescriptionsByName
+        let embedOutputs = embedModel.modelDescription.outputDescriptionsByName
+        guard embedInputs["input_ids"] != nil else {
+            throw EngineError.missingFeature("embedding.input_ids")
+        }
+        guard embedOutputs["hidden_states"] != nil else {
+            throw EngineError.missingFeature("embedding.hidden_states")
+        }
+
+        for (index, ffnModel) in ffnModels.enumerated() {
+            let ffnInputs = ffnModel.modelDescription.inputDescriptionsByName
+            let ffnOutputs = ffnModel.modelDescription.outputDescriptionsByName
+            let requiredInputs = ["hidden_states", "position_ids", "causal_mask", "current_pos"]
+            for inputName in requiredInputs {
+                guard ffnInputs[inputName] != nil else {
+                    throw EngineError.missingFeature("FFN \(index + 1).\(inputName)")
+                }
+            }
+            guard ffnOutputs["output_hidden_states"] != nil else {
+                throw EngineError.missingFeature("FFN \(index + 1).output_hidden_states")
+            }
+        }
+
+        let lmHeadInputs = lmHeadModel.modelDescription.inputDescriptionsByName
+        guard lmHeadInputs["hidden_states"] != nil else {
+            throw EngineError.missingFeature("LM Head.hidden_states")
+        }
+        let lmHeadOutputs = lmHeadModel.modelDescription.outputDescriptionsByName
+        guard lmHeadOutputs["argmax_idx"] != nil else {
+            throw EngineError.missingOutputFeature("argmax_idx")
+        }
+        guard lmHeadOutputs["argmax_val"] != nil else {
+            throw EngineError.missingOutputFeature("argmax_val")
+        }
     }
 
     private static func ffnInferConfiguration() -> MLModelConfiguration {
