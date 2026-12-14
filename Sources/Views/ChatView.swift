@@ -377,6 +377,7 @@ struct ChatView: View {
         .background(AppPalette.secondaryBackground.opacity(0.58))
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .padding(.horizontal, 12)
+        }
     }
 
     private func agentExample(_ title: String) -> some View {
@@ -479,6 +480,10 @@ struct ChatView: View {
     }
 
     private func toggleVoiceInput() {
+        guard settings.voiceInputEnabled else {
+            voiceInput.stop()
+            return
+        }
         if voiceInput.isRecording {
             voiceInput.stop()
             if !voiceInput.transcript.isEmpty {
