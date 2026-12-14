@@ -518,20 +518,24 @@ final class ModelManager: ObservableObject, ModelManaging {
 
     // ANEMLL 拆包模型的本地目录识别：embeddings、FFN/Transformer 分块和 LM Head 不能作为三个独立聊天模型加载。
     private func compiledModelDirectories(in directory: URL) -> [URL] {
-        guard let contents = try? FileManager.default.contentsOfDirectory(
+        guard let enumerator = FileManager.default.enumerator(
             at: directory,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [.skipsHiddenFiles]
         ) else {
             return []
         }
-        return contents.filter { url in
+        var result: [URL] = []
+        while let item = enumerator.nextObject() as? URL {
             var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-                return false
+            guard FileManager.default.fileExists(atPath: item.path, isDirectory: &isDirectory),
+                  isDirectory.boolValue,
+                  item.pathExtension.lowercased() == "mlmodelc" else {
+                continue
             }
-            return url.pathExtension.lowercased() == "mlmodelc"
-        }.sorted { $0.path < $1.path }
+            result.append(item)
+        }
+        return result.sorted { $0.path < $1.path }
     }
 
     private func isAnemllBundleDirectory(_ directory: URL) -> Bool {

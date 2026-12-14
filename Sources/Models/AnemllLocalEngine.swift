@@ -110,7 +110,8 @@ final class AnemllLocalEngine: @unchecked Sendable {
         }
         let lmHeadModel = try MLModel(contentsOf: lmHeadSource)
         try Self.validateModelComponents(embedModel: embedModel, ffnModels: ffnModels, lmHeadModel: lmHeadModel)
-        let tokenizer = try await AutoTokenizer.from(modelFolder: directory)
+        let tokenizerDirectory = Self.tokenizerDirectory(in: directory) ?? directory
+        let tokenizer = try await AutoTokenizer.from(modelFolder: tokenizerDirectory)
         let meta = Self.loadMetaConfig(in: directory)
         let modelMeta = Self.loadLMHeadMetadata(in: lmHeadSource)
         let eosTokenIDs = Self.loadEosTokenIDs(in: directory)
@@ -359,6 +360,31 @@ final class AnemllLocalEngine: @unchecked Sendable {
         let configuration = MLModelConfiguration()
         configuration.functionName = "infer"
         return configuration
+    }
+
+    private static func tokenizerDirectory(in directory: URL) -> URL? {
+        let rootTokenizer = directory.appendingPathComponent("tokenizer.json")
+        if FileManager.default.fileExists(atPath: rootTokenizer.path) {
+            return directory
+        }
+        guard let children = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return nil
+        }
+        for child in children {
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: child.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+                continue
+            }
+            let tokenizerFile = child.appendingPathComponent("tokenizer.json")
+            if FileManager.default.fileExists(atPath: tokenizerFile.path) {
+                return child
+            }
+        }
+        return nil
     }
 
     private static func loadMetaConfig(in directory: URL) -> MetaConfig {

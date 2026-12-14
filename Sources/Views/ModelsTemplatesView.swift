@@ -455,8 +455,14 @@ struct ModelsTemplatesView: View {
         if !fileExists {
             return "模型文件缺失"
         }
-        if modelManager.modelIsUnsupported(model) && !modelManager.predictionReady {
-            return "ANEMLL 模型编排加载中"
+        if modelManager.modelIsUnsupported(model) {
+            if model.id == modelManager.activeModelId && modelManager.predictionReady {
+                return "可推理"
+            }
+            if model.id == modelManager.activeModelId {
+                return "ANEMLL 编排加载中"
+            }
+            return "可加载 · ANEMLL 本地编排"
         }
         if !model.isEnabled {
             return "已停用"
