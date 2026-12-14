@@ -96,21 +96,51 @@ struct ModelsTemplatesView: View {
                 AppPalette.pageGradient(for: colorScheme)
                     .ignoresSafeArea()
                 List {
-                Section(header: AppSectionTitle(text: LocalizedKey.tabModels.text)) {
+                Section(header: AppSectionTitle(text: "模型")) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("当前使用", systemImage: "sparkles")
+                            .font(.caption.weight(.medium))
+                            .foregroundColor(AppPalette.secondaryText)
+                        if let activeModel = modelManager.installedModels.first(where: { $0.id == modelManager.activeModelId }) {
+                            Text(activeModel.name)
+                                .font(.headline)
+                            Text(modelManager.predictionReady ? "已就绪，可以用于对话和 Agent" : "正在准备模型")
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                        } else {
+                            Text("尚未加载模型")
+                                .font(.headline)
+                            Text("导入模型后，选择一个模型即可开始使用。")
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .listRowBackground(AppPalette.groupedCard)
+
+                    if modelManager.installedModels.isEmpty {
+                        Text("还没有本地模型")
+                            .font(.subheadline)
+                            .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
+                    }
+
                     ForEach(modelManager.installedModels) { model in
                         let fileExists = FileManager.default.fileExists(atPath: model.localPath)
                         let missingComponents = modelManager.missingAnemllComponents(for: model)
                         let loadDisabled = !model.isEnabled || !fileExists || !missingComponents.isEmpty
-                        let subtitle = missingComponents.isEmpty
-                            ? modelStatusText(model: model, fileExists: fileExists)
-                            : "缺少：\(missingComponents.joined(separator: "、"))"
-                        VStack(alignment: .leading, spacing: 8) {
-                            AppRowView(
-                                icon: "sparkles",
-                                title: model.name,
-                                subtitle: subtitle,
-                                showsChevron: false
-                            ) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
+                                Image(systemName: model.id == modelManager.activeModelId ? "checkmark.circle.fill" : "cpu")
+                                    .foregroundColor(model.id == modelManager.activeModelId ? AppPalette.accent : AppPalette.secondaryText)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(model.name)
+                                        .font(.subheadline.weight(.semibold))
+                                    Text(modelStatusText(model: model, fileExists: fileExists))
+                                        .font(.caption)
+                                        .foregroundColor(AppPalette.secondaryText)
+                                }
+                                Spacer()
                                 Toggle(
                                     isOn: Binding(
                                         get: { model.isEnabled },
@@ -122,118 +152,101 @@ struct ModelsTemplatesView: View {
                                     EmptyView()
                                 }
                                 .labelsHidden()
+                                .scaleEffect(0.85)
                             }
-                            HStack(spacing: 12) {
-                                Button {
+                            HStack(spacing: 10) {
+                                Button(model.id == modelManager.activeModelId ? "正在使用" : "使用此模型") {
                                     modelManager.loadModel(id: model.id)
-                                } label: {
-                                    Text(model.id == modelManager.activeModelId ? LocalizedKey.modelActive.text : "加载")
                                 }
-                                .disabled(loadDisabled)
-                                Button(LocalizedKey.unload.text) {
-                                    modelManager.unloadModel()
+                                .buttonStyle(.borderedProminent)
+                                .disabled(loadDisabled || model.id == modelManager.activeModelId && modelManager.predictionReady)
+
+                                if model.id == modelManager.activeModelId {
+                                    Button("卸载") {
+                                        modelManager.unloadModel()
+                                    }
+                                    .buttonStyle(.bordered)
                                 }
-                                Button(LocalizedKey.delete.text, role: .destructive) {
+
+                                Button("删除", role: .destructive) {
                                     modelManager.removeModel(id: model.id)
                                 }
+                                .buttonStyle(.bordered)
                             }
                             .font(.caption)
                         }
+                        .padding(.vertical, 5)
                         .listRowBackground(AppPalette.groupedCard)
                     }
+
                     if let loadError = modelManager.loadError, !loadError.isEmpty {
-                        Text(loadError)
+                        Label(loadError, systemImage: "exclamationmark.triangle")
                             .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
+                            .foregroundColor(.orange)
                             .listRowBackground(AppPalette.groupedCard)
                     }
-
-                    TextField(LocalizedKey.modelSourcePlaceholder.text, text: $modelManager.modelSourceURL)
-                        .keyboardType(.URL)
-                        .autocapitalization(.none)
-                        .disableAutocorrection(true)
-                        .listRowBackground(AppPalette.groupedCard)
-
-                    Button {
-                        modelManager.downloadModel(from: modelManager.modelSourceURL)
-                    } label: {
-                        Text(LocalizedKey.downloadModel.text)
-                    }
-                    .disabled(!canDownloadModel)
-                    .listRowBackground(AppPalette.groupedCard)
-
-                    if modelManager.isModelDownloading {
-                        ProgressView(value: modelManager.modelDownloadProgress)
-                            .listRowBackground(AppPalette.groupedCard)
-                        Text(modelManager.modelDownloadStatus)
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                            .listRowBackground(AppPalette.groupedCard)
-                        Button(LocalizedKey.cancel.text) {
-                            modelManager.cancelModelDownload()
-                        }
-                        .listRowBackground(AppPalette.groupedCard)
-                    } else if let downloadError = modelManager.modelDownloadError, !downloadError.isEmpty {
-                        Text(downloadError)
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                            .listRowBackground(AppPalette.groupedCard)
-                    } else if !modelManager.modelDownloadStatus.isEmpty {
-                        Text(modelManager.modelDownloadStatus)
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                            .listRowBackground(AppPalette.groupedCard)
-                    }
-
-                    Text(LocalizedKey.modelDownloadHint.text)
-                        .font(.caption)
-                        .foregroundColor(AppPalette.secondaryText)
-                        .listRowBackground(AppPalette.groupedCard)
 
                     Button {
                         modelManager.modelImportError = nil
                         showModelImporter = true
                     } label: {
-                        AppRowView(
-                            icon: "square.and.arrow.down",
-                            title: LocalizedKey.importModel.text,
-                            subtitle: "\(installedModelCount)",
-                            showsChevron: true
-                        ) {}
+                        Label("导入本地模型", systemImage: "square.and.arrow.down")
                     }
                     .listRowBackground(AppPalette.groupedCard)
+
                     if let importError = modelManager.modelImportError, !importError.isEmpty {
                         Text(importError)
                             .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
+                            .foregroundColor(.orange)
                             .listRowBackground(AppPalette.groupedCard)
                     }
+
+                    DisclosureGroup("从链接下载模型") {
+                        TextField("粘贴模型下载地址", text: $modelManager.modelSourceURL)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button {
+                            modelManager.downloadModel(from: modelManager.modelSourceURL)
+                        } label: {
+                            Label("开始下载", systemImage: "arrow.down.circle")
+                        }
+                        .disabled(!canDownloadModel)
+
+                        if modelManager.isModelDownloading {
+                            ProgressView(value: modelManager.modelDownloadProgress)
+                            Text(modelManager.modelDownloadStatus)
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                            Button("取消下载") {
+                                modelManager.cancelModelDownload()
+                            }
+                        } else if let downloadError = modelManager.modelDownloadError, !downloadError.isEmpty {
+                            Text(downloadError)
+                                .font(.caption)
+                                .foregroundColor(.orange)
+                        } else if !modelManager.modelDownloadStatus.isEmpty {
+                            Text(modelManager.modelDownloadStatus)
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                        }
+                        Text(LocalizedKey.modelDownloadHint.text)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                    }
+                    .listRowBackground(AppPalette.groupedCard)
                 }
 
-                Section(header: AppSectionTitle(text: "Agent 模型与并发策略")) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("当前状态：尚无经过 iPhone 13 Pro Max 实机验证、并已接入当前推理引擎的独立 Agent 模型，因此暂不提供一键安装。")
-                            .font(.subheadline.weight(.semibold))
-                        Text("之前列出的 Qwen3 GGUF 候选与当前 Core ML / ANEMLL 推理链路不兼容；较大的 4B 模型也不符合本项目的轻量运行目标，已从推荐下载项中撤下。")
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                        Text("并发运行原则")
-                            .font(.subheadline.weight(.semibold))
-                        Text("• 本机同一时刻只驻留一个语言模型，切换模型前先释放旧模型。")
-                            .font(.caption)
-                        Text("• Agent 优先复用当前语言模型完成规划；浏览器操作由 App 执行，不额外常驻一个大模型。")
-                            .font(.caption)
-                        Text("• ASR、TTS 与 Agent 模型只有在完成运行时接入和实机压力测试后才开放；语音任务与本地大模型推理按资源情况排队，避免同时抢占 CPU、GPU 和内存。")
-                            .font(.caption)
-                        Text("• 下载文件体积不等于运行内存。最终以 iPhone 13 Pro Max 上的峰值内存、首 token 延迟、持续生成速度、浏览器并行操作和低内存恢复测试为准。")
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                        Text("兼容状态：当前模型管理器采用单模型驻留策略；尚未完成多模型并行运行能力，也不能承诺所有模型同时加载仍然流畅。")
-                            .font(.caption)
-                            .foregroundColor(.orange)
-                    }
-                    .padding(.vertical, 4)
-                    .listRowBackground(AppPalette.groupedCard)
+                Section(header: AppSectionTitle(text: "运行方式")) {
+                    Label("聊天和 Agent 共用当前模型", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.subheadline)
+                        .listRowBackground(AppPalette.groupedCard)
+                    Label("同一时间只加载一个本地大模型，切换时自动释放旧模型", systemImage: "memorychip")
+                        .font(.subheadline)
+                        .listRowBackground(AppPalette.groupedCard)
+                    Label("语音相关能力按需使用，避免长期占用运行内存", systemImage: "waveform")
+                        .font(.subheadline)
+                        .listRowBackground(AppPalette.groupedCard)
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.remoteModel.text)) {
