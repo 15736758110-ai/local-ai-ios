@@ -89,12 +89,16 @@ struct ModelsTemplatesView: View {
                 Section(header: AppSectionTitle(text: LocalizedKey.tabModels.text)) {
                     ForEach(modelManager.installedModels) { model in
                         let fileExists = FileManager.default.fileExists(atPath: model.localPath)
-                        let loadDisabled = !model.isEnabled || !fileExists
+                        let missingComponents = modelManager.missingAnemllComponents(for: model)
+                        let loadDisabled = !model.isEnabled || !fileExists || !missingComponents.isEmpty
+                        let subtitle = missingComponents.isEmpty
+                            ? modelStatusText(model: model, fileExists: fileExists)
+                            : "缺少：\(missingComponents.joined(separator: "、"))"
                         VStack(alignment: .leading, spacing: 8) {
                             AppRowView(
                                 icon: "sparkles",
                                 title: model.name,
-                                subtitle: modelStatusText(model: model, fileExists: fileExists),
+                                subtitle: subtitle,
                                 showsChevron: false
                             ) {
                                 Toggle(

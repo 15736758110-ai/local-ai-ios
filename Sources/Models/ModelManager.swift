@@ -572,6 +572,26 @@ final class ModelManager: ObservableObject, ModelManaging {
         return isAnemllBundleDirectory(url) || isAnemllBundleDirectory(url.deletingLastPathComponent())
     }
 
+    // 返回 ANEMLL 编排包缺失的组件名称；普通模型或完整包返回空数组。
+    func missingAnemllComponents(for info: MLModelInfo) -> [String] {
+        guard modelIsUnsupported(info) else {
+            return []
+        }
+        let directory = anemllBundleDirectory(for: info)
+        let names = compiledModelDirectories(in: directory).map { $0.lastPathComponent.lowercased() }
+        var missing: [String] = []
+        if !names.contains(where: { $0.contains("embedding") || $0.contains("embed") }) {
+            missing.append("embedding")
+        }
+        if !names.contains(where: { $0.contains("ffn") || $0.contains("chunk") || $0.contains("transformer") }) {
+            missing.append("FFN/Transformer")
+        }
+        if !names.contains(where: { $0.contains("lm_head") || $0.contains("lmhead") || $0.hasSuffix("_head.mlmodelc") }) {
+            missing.append("LM Head")
+        }
+        return missing
+    }
+
     // 编译未编译的 Core ML 源文件；已编译目录直接返回。
     private static func compiledModelURL(for source: URL) throws -> URL {
         let extensionName = source.pathExtension.lowercased()
