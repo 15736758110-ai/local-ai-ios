@@ -80,7 +80,9 @@ enum ModelSourceImporter {
         "added_tokens.json",
         "chat_template.jinja",
         "config.json",
-        "generation_config.json"
+        "generation_config.json",
+        "meta.yaml",
+        "meta.yml"
     ]
 
     private static let excludedFileNames: Set<String> = [

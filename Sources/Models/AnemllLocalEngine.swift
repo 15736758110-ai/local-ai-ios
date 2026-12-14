@@ -35,6 +35,13 @@ final class AnemllLocalEngine: @unchecked Sendable {
     private let eosTokenIDs: Set<Int>
     private let contextLength: Int
     private let vocabSize: Int
+    private let lmHeadChunkSizes: [Int]?
+
+    private struct MetaConfig: Sendable {
+        let contextLength: Int?
+        let vocabSize: Int?
+        let lmHeadChunkSizes: [Int]?
+    }
 
     private init(
         embedModel: MLModel,
@@ -43,7 +50,8 @@ final class AnemllLocalEngine: @unchecked Sendable {
         tokenizer: Tokenizers.Tokenizer,
         eosTokenIDs: Set<Int>,
         contextLength: Int,
-        vocabSize: Int
+        vocabSize: Int,
+        lmHeadChunkSizes: [Int]?
     ) {
         self.embedModel = embedModel
         self.ffnModels = ffnModels
@@ -52,6 +60,7 @@ final class AnemllLocalEngine: @unchecked Sendable {
         self.eosTokenIDs = eosTokenIDs
         self.contextLength = contextLength
         self.vocabSize = vocabSize
+        self.lmHeadChunkSizes = lmHeadChunkSizes
     }
 
     static func load(directory: URL) async throws -> AnemllLocalEngine {
@@ -95,9 +104,10 @@ final class AnemllLocalEngine: @unchecked Sendable {
         }
         let lmHeadModel = try MLModel(contentsOf: lmHeadSource)
         let tokenizer = try await AutoTokenizer.from(modelFolder: directory)
+        let meta = Self.loadMetaConfig(in: directory)
         let eosTokenIDs = Self.loadEosTokenIDs(in: directory)
-        let contextLength = Self.loadConfigInt(keys: ["max_position_embeddings", "n_ctx"], in: directory, fallback: 2048)
-        let vocabSize = Self.loadConfigInt(keys: ["vocab_size"], in: directory, fallback: 151936)
+        let contextLength = meta.contextLength ?? Self.loadConfigInt(keys: ["max_position_embeddings", "n_ctx"], in: directory, fallback: 2048)
+        let vocabSize = meta.vocabSize ?? Self.loadConfigInt(keys: ["vocab_size"], in: directory, fallback: 151936)
 
         return AnemllLocalEngine(
             embedModel: embedModel,
@@ -106,7 +116,8 @@ final class AnemllLocalEngine: @unchecked Sendable {
             tokenizer: tokenizer,
             eosTokenIDs: eosTokenIDs,
             contextLength: contextLength,
-            vocabSize: vocabSize
+            vocabSize: vocabSize,
+            lmHeadChunkSizes: meta.lmHeadChunkSizes
         )
     }
 
@@ -248,6 +259,18 @@ final class AnemllLocalEngine: @unchecked Sendable {
     }
 
     private func lmHeadLayout(chunkCount: Int) -> (sizes: [Int], offsets: [Int]) {
+        if let configuredSizes = lmHeadChunkSizes,
+           configuredSizes.count == chunkCount,
+           configuredSizes.allSatisfy({ $0 > 0 }) {
+            var offsets: [Int] = []
+            var runningOffset = 0
+            for size in configuredSizes {
+                offsets.append(runningOffset)
+                runningOffset += size
+            }
+            return (configuredSizes, offsets)
+        }
+
         let base = vocabSize / chunkCount
         let remainder = vocabSize % chunkCount
         var sizes: [Int] = []
@@ -282,6 +305,77 @@ final class AnemllLocalEngine: @unchecked Sendable {
         return configuration
     }
 
+    private static func loadMetaConfig(in directory: URL) -> MetaConfig {
+        let metaURL = directory.appendingPathComponent("meta.yaml")
+        guard let text = try? String(contentsOf: metaURL, encoding: .utf8) else {
+            return MetaConfig(contextLength: nil, vocabSize: nil, lmHeadChunkSizes: nil)
+        }
+
+        var parametersIndent: Int?
+        var contextLength: Int?
+        var vocabSize: Int?
+        var chunkSizes: [Int]?
+
+        for line in text.components(separatedBy: .newlines) {
+            let trimmedLine = line.trimmingCharacters(in: .whitespaces)
+            if trimmedLine.isEmpty || trimmedLine.hasPrefix("#") {
+                continue
+            }
+
+            let indent = line.prefix(while: { $0 == " " }).count
+            if trimmedLine == "parameters:" {
+                parametersIndent = indent
+                continue
+            }
+            guard let baseIndent = parametersIndent, indent > baseIndent else {
+                continue
+            }
+
+            let pieces = trimmedLine.components(separatedBy: ":")
+            guard pieces.count >= 2 else {
+                continue
+            }
+            let key = pieces[0].trimmingCharacters(in: .whitespaces)
+            var rawValue = pieces.dropFirst().joined(separator: ":").trimmingCharacters(in: .whitespaces)
+            if let commentIndex = rawValue.firstIndex(of: "#") {
+                rawValue = String(rawValue.prefix(upTo: commentIndex)).trimmingCharacters(in: .whitespaces)
+            }
+
+            switch key {
+            case "context_length":
+                contextLength = parseMetaInt(rawValue)
+            case "vocab_size":
+                vocabSize = parseMetaInt(rawValue)
+            case "lm_head_chunk_sizes":
+                chunkSizes = parseMetaIntList(rawValue)
+            default:
+                continue
+            }
+        }
+
+        return MetaConfig(
+            contextLength: contextLength,
+            vocabSize: vocabSize,
+            lmHeadChunkSizes: chunkSizes
+        )
+    }
+
+    private static func parseMetaInt(_ rawValue: String) -> Int? {
+        guard let number = NumberFormatter().number(from: rawValue) else {
+            return nil
+        }
+        return number.intValue
+    }
+
+    private static func parseMetaIntList(_ rawValue: String) -> [Int]? {
+        guard rawValue.hasPrefix("["), rawValue.hasSuffix("]") else {
+            return nil
+        }
+        let inner = String(rawValue.dropFirst().dropLast())
+        let values = inner.components(separatedBy: ",").compactMap { parseMetaInt($0) }
+        return values.isEmpty ? nil : values
+    }
+
     private static func loadConfigInt(keys: [String], in directory: URL, fallback: Int) -> Int {
         let configURL = directory.appendingPathComponent("config.json")
         guard let data = try? Data(contentsOf: configURL) else {
@@ -302,7 +396,7 @@ final class AnemllLocalEngine: @unchecked Sendable {
     }
 
     private static func loadEosTokenIDs(in directory: URL) -> Set<Int> {
-        var tokenIDs: Set<Int> = [151643]
+        var tokenIDs: Set<Int> = [151643, 151645]
         let configURL = directory.appendingPathComponent("generation_config.json")
         guard let data = try? Data(contentsOf: configURL) else {
             return tokenIDs
@@ -310,12 +404,12 @@ final class AnemllLocalEngine: @unchecked Sendable {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return tokenIDs
         }
-        if let singleID = object["eos_token_id"] as? Int {
-            tokenIDs.insert(singleID)
+        if let singleID = object["eos_token_id"] as? NSNumber {
+            tokenIDs.insert(singleID.intValue)
         }
-        if let idList = object["eos_token_id"] as? [Int] {
+        if let idList = object["eos_token_id"] as? [NSNumber] {
             for tokenID in idList {
-                tokenIDs.insert(tokenID)
+                tokenIDs.insert(tokenID.intValue)
             }
         }
         return tokenIDs

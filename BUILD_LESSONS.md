@@ -822,3 +822,10 @@
 - 新增 `SpeechOutputManager`：回复完成后朗读最后一条助手消息；开关持久化在 `replyVoiceEnabled`，设置页可关闭。新消息发出、回复开始、清空对话或离开页面时停止朗读，避免旧语音抢占新会话。
 - 边界不变：本地 Core ML 引擎与远程 OpenAI 兼容聊天接口仍只收发纯文本；当前语音是端侧语音识别转文字 + 本机 TTS，不是模型音频输入或模型语音输出。
 - 预防规则：异步录音会话与朗读会话都属于可取消资源；开始新对话、停止回复和页面消失时必须分别停止旧任务，迟到识别结果不得覆盖新输入。真机需复核麦克风/语音识别授权、TTS 音色可用性、朗读中断和上下文切换行为；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-14 第二百二十二批：ANEMLL 模型元数据与 LM Head 分片偏移解析
+
+- `meta.yaml` 的 `context_length`、`vocab_size`、`lm_head_chunk_sizes` 优先于 `config.json` 回退值；LM Head 偏移先采用模型声明的非均分片大小，再按词表均分兜底，避免词表分片不均时把局部 token ID 加上错误偏移。
+- EOS 除 `generation_config.json` 的 `eos_token_id` 外，保留 Qwen `<|im_end|>`（151645）兜底；JSON 整数按 `NSNumber` 读取，避免 Swift 把序列化数字误判为纯 `Int`。
+- 预防规则：ANEMLL 编排参数必须以仓库 `meta.yaml` 和模型 description 为准，不能为单一目标仓库写死上下文、词表或 LM Head split；新增解析字段时保留旧配置与固定回退，缺文件时不阻断加载。
+- 未完成边界：批量 prefill、动态 slice、旋转位置、双 chunk KV 状态兼容性、峰值内存、解码稳定性和多轮问答仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
