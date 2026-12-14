@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-// 模型 / 模板页：Core ML 模型管理、模板管理、下载任务、本地文件清单、媒体素材入口。
+// 模型页：本地模型、远程模型配置、语音能力说明与下载任务。
 struct ModelsTemplatesView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
@@ -180,15 +180,25 @@ struct ModelsTemplatesView: View {
                     .listRowBackground(AppPalette.groupedCard)
                 }
 
-                Section(header: AppSectionTitle(text: "运行方式")) {
+                Section(header: AppSectionTitle(text: "模型运行方式")) {
                     Label("聊天和 Agent 共用当前模型", systemImage: "arrow.triangle.2.circlepath")
                         .font(.subheadline)
                         .listRowBackground(AppPalette.groupedCard)
                     Label("同一时间只加载一个本地大模型，切换时自动释放旧模型", systemImage: "memorychip")
                         .font(.subheadline)
                         .listRowBackground(AppPalette.groupedCard)
-                    Label("语音相关能力按需使用，避免长期占用运行内存", systemImage: "waveform")
+                }
+
+                Section(header: AppSectionTitle(text: "语音能力")) {
+                    Label("语音输入：使用 iPhone 系统语音识别，将说话内容转换为文字", systemImage: "mic")
                         .font(.subheadline)
+                        .listRowBackground(AppPalette.groupedCard)
+                    Label("语音朗读：使用 iPhone 系统中文语音合成朗读回复", systemImage: "waveform")
+                        .font(.subheadline)
+                        .listRowBackground(AppPalette.groupedCard)
+                    Text("当前版本使用系统语音服务，尚未提供可单独下载的本地语音模型。")
+                        .font(.caption)
+                        .foregroundColor(AppPalette.secondaryText)
                         .listRowBackground(AppPalette.groupedCard)
                 }
 
