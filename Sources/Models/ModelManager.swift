@@ -281,6 +281,7 @@ final class ModelManager: ObservableObject, ModelManaging {
                     total + max(0, entry.size ?? 0)
                 }
                 var downloadedBytes: Int64 = 0
+                var downloadFailures: [Error] = []
 
                 for entry in selected {
                     if Task.isCancelled {
@@ -297,17 +298,25 @@ final class ModelManager: ObservableObject, ModelManaging {
                     await MainActor.run {
                         self.modelDownloadStatus = "正在下载 \(entryName)"
                     }
-                    let downloadedDestination = try await ModelSourceImporter.download(
-                        entry: entry,
-                        resolved: resolved,
-                        baseDirectory: baseDirectory,
-                        baseURL: hfBaseURL
-                    )
-                    downloadedBytes += max(0, entry.size ?? AppDirectories.fileSize(of: downloadedDestination))
+                    do {
+                        let downloadedDestination = try await ModelSourceImporter.download(
+                            entry: entry,
+                            resolved: resolved,
+                            baseDirectory: baseDirectory,
+                            baseURL: hfBaseURL
+                        )
+                        downloadedBytes += max(0, entry.size ?? AppDirectories.fileSize(of: downloadedDestination))
+                    } catch {
+                        downloadFailures.append(error)
+                    }
                     let progress = totalBytes > 0 ? Double(downloadedBytes) / Double(totalBytes) : 0
                     await MainActor.run {
                         self.modelDownloadProgress = min(1, max(0, progress))
                     }
+                }
+
+                if !downloadFailures.isEmpty {
+                    throw ModelSourceError.partialDownload(downloadFailures)
                 }
 
                 await MainActor.run {
@@ -335,6 +344,7 @@ final class ModelManager: ObservableObject, ModelManaging {
                 }
             } catch {
                 await MainActor.run {
+                    self.refreshModelList()
                     self.modelDownloadStatus = "下载失败"
                     self.modelDownloadError = error.localizedDescription
                     self.isModelDownloading = false

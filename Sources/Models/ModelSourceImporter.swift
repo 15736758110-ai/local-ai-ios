@@ -403,6 +403,7 @@ enum ModelSourceError: Error, LocalizedError {
     case missingModelArtifact
     case unsupportedChunkedModel
     case partialFile
+    case partialDownload([Error])
     case downloadFailed
 
     var errorDescription: String? {
@@ -419,6 +420,21 @@ enum ModelSourceError: Error, LocalizedError {
             return "该仓库是 ANEMLL 分块模型（embeddings、Transformer 分块、LM Head），需要专用 KV 缓存编排；当前对话链路暂不支持"
         case .partialFile:
             return "模型文件下载不完整，已清理损坏文件；请在稳定 Wi-Fi 下重试"
+        case .partialDownload(let errors):
+            var seenFileNames = Set<String>()
+            var fileNames: [String] = []
+            for error in errors {
+                guard let fileName = (error as? StageError)?.fileName, !fileName.isEmpty,
+                      !seenFileNames.contains(fileName) else {
+                    continue
+                }
+                seenFileNames.insert(fileName)
+                fileNames.append(fileName)
+            }
+            if fileNames.isEmpty {
+                return "部分模型文件下载失败；已保留成功下载的文件，请在稳定 Wi-Fi 下重试"
+            }
+            return "部分模型文件下载失败：\(fileNames.joined(separator: "、"))；已保留成功下载的文件，请重试"
         case .downloadFailed:
             return "模型文件下载失败，请检查网络、自定义模型站地址后重试"
         }
