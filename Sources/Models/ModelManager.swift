@@ -540,22 +540,36 @@ final class ModelManager: ObservableObject, ModelManaging {
 
     private func isAnemllBundleDirectory(_ directory: URL) -> Bool {
         let children = compiledModelDirectories(in: directory)
-        guard children.count >= 2 else {
+        guard !children.isEmpty else {
             return false
         }
         let names = children.map { $0.lastPathComponent.lowercased() }
-        let hasEmbedding = names.contains { $0.contains("embedding") || $0.contains("embed") }
-        let hasLMHead = names.contains {
-            $0.contains("lm_head") || $0.contains("lmhead") || $0.hasSuffix("_head.mlmodelc")
+        return names.contains { anemllComponentName($0) }
+    }
+
+    private func anemllComponentName(_ name: String) -> Bool {
+        let lowerName = name.lowercased()
+        if lowerName.contains("embedding") || lowerName.contains("embed") {
+            return true
         }
-        let hasTransformerChunk = names.contains {
-            $0.contains("ffn") || $0.contains("chunk") || $0.contains("transformer")
+        if lowerName.contains("lm_head") || lowerName.contains("lmhead") || lowerName.hasSuffix("_head.mlmodelc") {
+            return true
         }
-        return hasLMHead && (hasEmbedding || hasTransformerChunk)
+        return lowerName.contains("ffn") || lowerName.contains("chunk") || lowerName.contains("transformer")
+    }
+
+    private func anemllBundleDirectory(for info: MLModelInfo) -> URL {
+        let url = URL(fileURLWithPath: info.localPath)
+        guard url.pathExtension.lowercased() == "mlmodelc",
+              anemllComponentName(url.lastPathComponent) else {
+            return url
+        }
+        return url.deletingLastPathComponent()
     }
 
     func modelIsUnsupported(_ info: MLModelInfo) -> Bool {
-        return isAnemllBundleDirectory(URL(fileURLWithPath: info.localPath))
+        let url = URL(fileURLWithPath: info.localPath)
+        return isAnemllBundleDirectory(url) || isAnemllBundleDirectory(url.deletingLastPathComponent())
     }
 
     // 编译未编译的 Core ML 源文件；已编译目录直接返回。
@@ -695,7 +709,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         llmModelBox = nil
         loadedModel = nil
         hasLLMLoaded = false
-        let sourceURL = URL(fileURLWithPath: info.localPath)
+        let sourceURL = anemllBundleDirectory(for: info)
 
         Task.detached { [weak self] in
             guard let self = self else {
