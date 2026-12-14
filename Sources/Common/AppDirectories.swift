@@ -126,7 +126,10 @@ enum AppDirectories {
         }
         var result: [URL] = []
         while let item = enumerator.nextObject() as? URL {
-            if lowered.contains(item.pathExtension.lowercased()) {
+            let lowerName = item.lastPathComponent.lowercased()
+            let matchesExtension = lowered.contains(item.pathExtension.lowercased())
+            let matchesDirectorySuffix = lowerName.hasSuffix(".mlmodelc") || lowerName.hasSuffix(".mlpackage")
+            if matchesExtension || matchesDirectorySuffix {
                 result.append(item)
             }
         }

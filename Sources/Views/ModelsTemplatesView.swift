@@ -407,6 +407,9 @@ struct ModelsTemplatesView: View {
                 }
                 .scrollContentBackground(.hidden)
                 .background(.clear)
+                .onAppear {
+                    modelManager.refreshModelList()
+                }
             }
             .padding(.bottom, 72)
             .navigationTitle(LocalizedKey.tabModels.text)

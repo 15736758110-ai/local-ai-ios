@@ -584,18 +584,34 @@ final class ModelManager: ObservableObject, ModelManaging {
         return lowerName.contains("ffn") || lowerName.contains("chunk") || lowerName.contains("transformer")
     }
 
+    // 下载仓库通常位于 Models/<repo-slug>/ 下；按 Models 下第一层目录归组，避免嵌套布局里把同一个 ANEMLL 包拆成多条记录。
+    private func bundleRoot(for file: URL) -> URL {
+        let modelsURL = AppDirectories.models
+        let modelsPath = modelsURL.path
+        let filePath = file.path
+        guard filePath.hasPrefix(modelsPath) else {
+            return file.deletingLastPathComponent()
+        }
+        var relative = String(filePath.dropFirst(modelsPath.count))
+        if relative.hasPrefix("/") {
+            relative.removeFirst()
+        }
+        let parts = relative.split(separator: "/", omittingEmptySubsequences: true).map { String($0) }
+        guard let firstPart = parts.first, parts.count > 1 else {
+            return modelsURL
+        }
+        return modelsURL.appendingPathComponent(firstPart)
+    }
+
     private func anemllBundleDirectory(for info: MLModelInfo) -> URL {
         let url = URL(fileURLWithPath: info.localPath)
-        guard url.pathExtension.lowercased() == "mlmodelc",
-              anemllComponentName(url.lastPathComponent) else {
-            return url
-        }
-        return url.deletingLastPathComponent()
+        return bundleRoot(for: url)
     }
 
     func modelIsUnsupported(_ info: MLModelInfo) -> Bool {
         let url = URL(fileURLWithPath: info.localPath)
-        return isAnemllBundleDirectory(url) || isAnemllBundleDirectory(url.deletingLastPathComponent())
+        let root = bundleRoot(for: url)
+        return isAnemllBundleDirectory(root) || isAnemllBundleDirectory(url) || isAnemllBundleDirectory(url.deletingLastPathComponent())
     }
 
     // 返回 ANEMLL 编排包缺失的组件名称；普通模型或完整包返回空数组。
@@ -900,9 +916,9 @@ final class ModelManager: ObservableObject, ModelManaging {
         var standaloneFiles: [URL] = []
 
         for file in files {
-            let parent = file.deletingLastPathComponent()
-            if isAnemllBundleDirectory(parent) {
-                groupedBundles[parent, default: []].append(file)
+            let root = bundleRoot(for: file)
+            if anemllComponentName(file.lastPathComponent), isAnemllBundleDirectory(root) {
+                groupedBundles[root, default: []].append(file)
             } else {
                 standaloneFiles.append(file)
             }
@@ -911,7 +927,8 @@ final class ModelManager: ObservableObject, ModelManaging {
         var result: [MLModelInfo] = []
         for directory in groupedBundles.keys.sorted(by: { $0.path < $1.path }) {
             let children = groupedBundles[directory] ?? []
-            let existing = persisted.first(where: { $0.fileName == directory.lastPathComponent })
+            let existing = persisted.first(where: { $0.localPath == directory.path })
+                ?? persisted.first(where: { $0.fileName == directory.lastPathComponent })
             let size = children.reduce(Int64(0)) { total, file in
                 total + modelByteCount(for: file)
             }
@@ -929,7 +946,8 @@ final class ModelManager: ObservableObject, ModelManaging {
 
         for file in standaloneFiles.sorted(by: { $0.path < $1.path }) {
             let displayName = file.deletingPathExtension().lastPathComponent
-            let existing = persisted.first(where: { $0.fileName == file.lastPathComponent })
+            let existing = persisted.first(where: { $0.localPath == file.path })
+                ?? persisted.first(where: { $0.fileName == file.lastPathComponent })
             let info = MLModelInfo(
                 id: existing?.id ?? file.lastPathComponent,
                 name: existing?.name ?? displayName,
