@@ -145,19 +145,19 @@ struct ModelsTemplatesView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Label("国内镜像推荐模型", systemImage: "checkmark.seal")
+                        Label("官方模型仓库推荐", systemImage: "checkmark.seal")
                             .font(.subheadline.weight(.semibold))
                         Text("Qwen3 0.6B · ANEMLL Core ML · 约 804 MB · 上下文 512。适合先在 iPhone 上验证，支持离线中文对话。")
                             .font(.caption)
                             .foregroundColor(AppPalette.secondaryText)
                         Button {
-                            modelManager.downloadModel(from: "https://hf-mirror.com/anemll/anemll-Qwen-Qwen3-0.6B-ctx512_0.3.4")
+                            modelManager.downloadModel(from: "https://huggingface.co/anemll/anemll-Qwen-Qwen3-0.6B-ctx512_0.3.4")
                         } label: {
                             Label("一键下载推荐模型", systemImage: "arrow.down.circle.fill")
                         }
                         .disabled(modelManager.isModelDownloading)
                         Button {
-                            if let url = URL(string: "https://hf-mirror.com/anemll/anemll-Qwen-Qwen3-0.6B-ctx512_0.3.4") {
+                            if let url = URL(string: "https://huggingface.co/anemll/anemll-Qwen-Qwen3-0.6B-ctx512_0.3.4") {
                                 openURL(url)
                             }
                         } label: {
@@ -168,7 +168,7 @@ struct ModelsTemplatesView: View {
                             .font(.caption)
                             .foregroundColor(AppPalette.secondaryText)
                         Button {
-                            modelManager.modelSourceURL = "https://hf-mirror.com/anemll/anemll-Qwen-Qwen3-1.7B-ctx2048_0.3.5"
+                            modelManager.modelSourceURL = "https://huggingface.co/anemll/anemll-Qwen-Qwen3-1.7B-ctx2048_0.3.5"
                         } label: {
                             Text("填入 1.7B 备用模型地址")
                                 .font(.caption)
