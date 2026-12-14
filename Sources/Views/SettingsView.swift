@@ -240,7 +240,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .fileImporter(
                 isPresented: $showScriptImporter,
-                allowedContentTypes: [.fileURL],
+                allowedContentTypes: [.data, .plainText, .json, .sourceCode],
                 allowsMultipleSelection: false
             ) { result in
                 switch result {

@@ -564,12 +564,35 @@ final class ModelManager: ObservableObject, ModelManaging {
         return result.sorted { $0.path < $1.path }
     }
 
-    private func isAnemllBundleDirectory(_ directory: URL) -> Bool {
-        let children = compiledModelDirectories(in: directory)
-        guard !children.isEmpty else {
-            return false
+    private func anemllNamedDirectories(in directory: URL) -> [URL] {
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
         }
-        let names = children.map { $0.lastPathComponent.lowercased() }
+        var result: [URL] = []
+        while let item = enumerator.nextObject() as? URL {
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: item.path, isDirectory: &isDirectory),
+                  isDirectory.boolValue,
+                  anemllComponentName(item.lastPathComponent) else {
+                continue
+            }
+            result.append(item)
+        }
+        return result.sorted { $0.path < $1.path }
+    }
+
+    private func anemllComponentDirectoryNames(in directory: URL) -> [String] {
+        let compiled = compiledModelDirectories(in: directory).map { $0.lastPathComponent.lowercased() }
+        let named = anemllNamedDirectories(in: directory).map { $0.lastPathComponent.lowercased() }
+        return Array(Set(compiled + named)).sorted()
+    }
+
+    private func isAnemllBundleDirectory(_ directory: URL) -> Bool {
+        let names = anemllComponentDirectoryNames(in: directory)
         return names.contains { anemllComponentName($0) }
     }
 
@@ -620,7 +643,7 @@ final class ModelManager: ObservableObject, ModelManaging {
             return []
         }
         let directory = anemllBundleDirectory(for: info)
-        let names = compiledModelDirectories(in: directory).map { $0.lastPathComponent.lowercased() }
+        let names = anemllComponentDirectoryNames(in: directory)
         var missing: [String] = []
         if !names.contains(where: { $0.contains("embedding") || $0.contains("embed") }) {
             missing.append("embedding")
@@ -735,13 +758,17 @@ final class ModelManager: ObservableObject, ModelManaging {
         return total
     }
 
-    // 模型包目录本身作为加载入口；包内编译出的 model.mlmodel 不再单独登记，避免同一模型出现两条记录。
+    // 模型包目录本身作为加载入口；包内编译产物或 ANEMLL 分片目录内的 model.mlmodel 不再单独登记，避免同一模型出现多条记录。
     private func isNestedCoreMLArtifact(_ url: URL) -> Bool {
         let components = url.path.split(separator: "/").map { String($0) }
-        let insidePackage = components.contains { component in
+        let ancestorComponents = components.dropLast()
+        let insidePackage = ancestorComponents.contains { component in
             component.hasSuffix(".mlpackage") || component.hasSuffix(".mlmodelc")
         }
-        return insidePackage && url.pathExtension.lowercased() == "mlmodel"
+        let insideAnemllComponent = ancestorComponents.contains { component in
+            anemllComponentName(component)
+        }
+        return insidePackage || insideAnemllComponent
     }
 
     // 读取模型描述并自动登记特征；字符串输入、字符串/整数/浮点标量输出先标记为可用映射。
@@ -917,7 +944,7 @@ final class ModelManager: ObservableObject, ModelManaging {
 
         for file in files {
             let root = bundleRoot(for: file)
-            if anemllComponentName(file.lastPathComponent), isAnemllBundleDirectory(root) {
+            if isAnemllBundleDirectory(root) {
                 groupedBundles[root, default: []].append(file)
             } else {
                 standaloneFiles.append(file)

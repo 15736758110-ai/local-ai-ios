@@ -24,6 +24,15 @@ struct ModelsTemplatesView: View {
     @State private var fileCatalog: [CatalogEntry] = []
     @State private var showRepositoryChanges: Bool = false
 
+    // 模型可选择目录包或普通文件；模板只选择文本、代码或 JSON 文件。
+    private var modelImportContentTypes: [UTType] {
+        return [.folder, .package, .data]
+    }
+
+    private var templateImportContentTypes: [UTType] {
+        return [.data, .plainText, .json, .sourceCode]
+    }
+
     // 已安装模型数量；供模型分区状态展示。
     private var installedModelCount: Int {
         return modelManager.installedModels.count
@@ -416,14 +425,14 @@ struct ModelsTemplatesView: View {
             .navigationBarTitleDisplayMode(.inline)
             .fileImporter(
                 isPresented: $showModelImporter,
-                allowedContentTypes: [.fileURL, .folder],
+                allowedContentTypes: modelImportContentTypes,
                 allowsMultipleSelection: true
             ) { result in
                 handleImport(result: result, importer: modelManager.importModel(fileURL:))
             }
             .fileImporter(
                 isPresented: $showTemplateImporter,
-                allowedContentTypes: [.fileURL],
+                allowedContentTypes: templateImportContentTypes,
                 allowsMultipleSelection: false
             ) { result in
                 handleImport(result: result, importer: templateManager.importTemplate(fileURL:))

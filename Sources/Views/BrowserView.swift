@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UniformTypeIdentifiers
 
 // 浏览器页：内置 WebView；地址栏导航、前进后退、刷新、翻译开关、脚本启停、链接提取。
 struct BrowserView: UIViewRepresentable {
@@ -212,7 +213,7 @@ struct BrowserContainerView: View {
             }
             .fileImporter(
                 isPresented: $showScriptImporter,
-                allowedContentTypes: [.fileURL],
+                allowedContentTypes: [.data, .plainText, .json, .sourceCode],
                 allowsMultipleSelection: false
             ) { result in
                 switch result {
