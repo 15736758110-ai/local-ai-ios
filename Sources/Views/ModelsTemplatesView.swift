@@ -135,7 +135,7 @@ struct ModelsTemplatesView: View {
                             .foregroundColor(.orange)
                             .listRowBackground(AppPalette.groupedCard)
                     }
-
+                }
 
                 Section(header: AppSectionTitle(text: "功能开关")) {
                     Toggle("语音输入", isOn: $settings.voiceInputEnabled)
