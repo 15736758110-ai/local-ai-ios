@@ -210,51 +210,30 @@ struct ModelsTemplatesView: View {
                     }
                 }
 
-                Section(header: AppSectionTitle(text: "Agent 模型")) {
+                Section(header: AppSectionTitle(text: "Agent 模型与并发策略")) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Agent 模型负责规划任务、选择工具和生成浏览器操作指令。它与普通聊天模型分开选择；网页点击、下载和播放仍由 App 内置浏览器执行。")
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                        Text("优先推荐：Qwen3-1.7B（GGUF 量化版）")
+                        Text("当前状态：尚无经过 iPhone 13 Pro Max 实机验证、并已接入当前推理引擎的独立 Agent 模型，因此暂不提供一键安装。")
                             .font(.subheadline.weight(.semibold))
-                        Text("约 0.9–1.3 GB（随量化版本变化）· 支持工具调用/Agent 场景 · ModelScope 国内模型页")
+                        Text("之前列出的 Qwen3 GGUF 候选与当前 Core ML / ANEMLL 推理链路不兼容；较大的 4B 模型也不符合本项目的轻量运行目标，已从推荐下载项中撤下。")
                             .font(.caption)
                             .foregroundColor(AppPalette.secondaryText)
-                        Text("兼容状态：可查看和下载；当前 App 的本地推理引擎只加载 Core ML / ANEMLL，尚不能直接运行 GGUF。下载后不能直接作为可用 Agent 模型加载。")
+                        Text("并发运行原则")
+                            .font(.subheadline.weight(.semibold))
+                        Text("• 本机同一时刻只驻留一个语言模型，切换模型前先释放旧模型。")
+                            .font(.caption)
+                        Text("• Agent 优先复用当前语言模型完成规划；浏览器操作由 App 执行，不额外常驻一个大模型。")
+                            .font(.caption)
+                        Text("• ASR、TTS 与 Agent 模型只有在完成运行时接入和实机压力测试后才开放；语音任务与本地大模型推理按资源情况排队，避免同时抢占 CPU、GPU 和内存。")
+                            .font(.caption)
+                        Text("• 下载文件体积不等于运行内存。最终以 iPhone 13 Pro Max 上的峰值内存、首 token 延迟、持续生成速度、浏览器并行操作和低内存恢复测试为准。")
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                        Text("兼容状态：当前模型管理器采用单模型驻留策略；尚未完成多模型并行运行能力，也不能承诺所有模型同时加载仍然流畅。")
                             .font(.caption)
                             .foregroundColor(.orange)
-                        Button {
-                            if let url = URL(string: "https://www.modelscope.cn/models/QuantFactory/Qwen3-1.7B-GGUF") {
-                                openURL(url)
-                            }
-                        } label: {
-                            Label("打开魔搭下载页（Qwen3-1.7B GGUF）", systemImage: "arrow.down.circle")
-                        }
                     }
                     .padding(.vertical, 4)
                     .listRowBackground(AppPalette.groupedCard)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("高能力候选：Qwen3-4B-Instruct-2507")
-                            .font(.subheadline.weight(.semibold))
-                        Text("约 8.06 GB · 官方 Qwen 模型 · 强化工具使用能力；更适合电脑或局域网服务器，不建议在 iPhone 13 Pro Max 上直接部署。")
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                        Button {
-                            if let url = URL(string: "https://modelscope.cn/models/Qwen/Qwen3-4B-Instruct-2507/summary") {
-                                openURL(url)
-                            }
-                        } label: {
-                            Label("打开魔搭官方模型页（Qwen3-4B）", systemImage: "arrow.up.right.square")
-                        }
-                    }
-                    .padding(.vertical, 4)
-                    .listRowBackground(AppPalette.groupedCard)
-
-                    Text("说明：Agent 能力不是单靠安装一个模型就能实现。还需要 App 提供工具定义、动作解析、浏览器执行、页面结果回传和安全确认。当前项目正在接入这套执行闭环；此处模型列表先明确区分候选模型与已适配可运行模型。")
-                        .font(.caption)
-                        .foregroundColor(AppPalette.secondaryText)
-                        .listRowBackground(AppPalette.groupedCard)
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.remoteModel.text)) {
