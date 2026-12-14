@@ -136,11 +136,19 @@ struct ModelRequest: Identifiable {
             parts.append("附件内容：\n" + attachmentLines.joined(separator: "\n---\n"))
         }
 
-        if reasoningEnabled {
-            parts.append("回答要求：先在 <think> 标签内写出简短推理，再在标签外给出最终回答。")
-        } else {
-            parts.append("回答要求：直接给出最终回答，不要输出 <think> 思考标签。")
-        }
+        // Agent 浏览器协议：仅当用户明确要求网页操作时输出结构化动作。
+        // 动作由 App 的 WKWebView 执行；模型不得声称尚未执行的操作已经成功。
+        parts.append("""
+        Agent 智能浏览器操作规则：
+        - 用户要求搜索网页、打开网站、查找并点击链接、填写搜索框、滚动、下载或打开网页播放时，必须尝试使用内置浏览器动作，而不是只给教程。
+        - 页面尚未打开时先输出 open 或 navigate；需要了解页面时输出 extractContent；后续动作必须依据真实页面正文和链接。
+        - 点击优先使用当前页面提取到的真实链接。clickLink 的 target 必须是页面中可用的 CSS 选择器；填写使用 fillForm，必要时再 submitForm。不得编造网址、选择器、搜索结果或下载地址。
+        - 下载前确认目标确为用户要求的文件。付费、登录、购买、发布、删除、提交等敏感或不可逆操作必须先征求用户确认。
+        - 网页播放以目标网页真实可访问且自身支持播放为前提。遇到登录、验证码、地区限制或网页阻止自动化时，说明限制并交由用户处理。
+        - 需要操作浏览器时，在回复中附加 browser-actions JSON 代码块，内容为 BrowserAction 数组。每项使用 type，并可包含 url、target、payload；type 仅允许 open、navigate、extractContent、clickLink、fillForm、submitForm、scroll、wait、goBack、downloadFile、finish。
+        - 动作按执行顺序排列，不输出空动作。不需要浏览器时不要输出动作代码块。动作尚未执行前，不得在自然语言中宣称已经完成。
+        - 当前浏览器上下文为空时，不得假装已看到网页；先导航，等待页面内容可用，再依据实际内容决定下一步。
+        """)
 
         parts.append("当前问题：\n" + prompt)
         return parts.joined(separator: "\n\n")
