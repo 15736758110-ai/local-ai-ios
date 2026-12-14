@@ -27,6 +27,8 @@ private enum LocalModelError: Error, LocalizedError {
 
 // 用户主动停止本轮生成；界面保留已收到的片段，不把它当作普通报错覆盖。
 struct ReplyCancelled: Error, LocalizedError {
+    init() {}
+
     var errorDescription: String? {
         return "已取消生成"
     }
