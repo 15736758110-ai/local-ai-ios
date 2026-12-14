@@ -2,7 +2,7 @@ import SwiftUI
 
 // 设置页仅保留：语言、外观、版本信息、自动更新。
 struct SettingsView: View {
-    @Environment(\\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject var settings: SettingsStore
     @AppStorage("automaticUpdatesEnabled") private var automaticUpdatesEnabled = true
 
