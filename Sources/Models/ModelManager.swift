@@ -571,6 +571,9 @@ final class ModelManager: ObservableObject, ModelManaging {
     // 兼容 HF 仓库把 tokenizer.json 与 tokenizer_config.json 松散放在模型目录旁边的布局。
     private func tokenizerDirectory(for modelURL: URL) -> URL? {
         let manager = FileManager.default
+        if let directDirectory = firstTokenizerDirectory(in: modelURL) {
+            return directDirectory
+        }
         var current: URL? = modelURL
         while let candidate = current {
             let baseName = candidate.deletingPathExtension().lastPathComponent
@@ -587,11 +590,8 @@ final class ModelManager: ObservableObject, ModelManaging {
                 guard isDirectory.boolValue else {
                     continue
                 }
-                let tokenizerDataFile = directory.appendingPathComponent("tokenizer.json")
-                let tokenizerConfigFile = directory.appendingPathComponent("tokenizer_config.json")
-                if manager.fileExists(atPath: tokenizerDataFile.path),
-                   manager.fileExists(atPath: tokenizerConfigFile.path) {
-                    return directory
+                if let tokenizerDirectory = firstTokenizerDirectory(in: directory) {
+                    return tokenizerDirectory
                 }
             }
             let parent = candidate.deletingLastPathComponent()
@@ -601,6 +601,43 @@ final class ModelManager: ObservableObject, ModelManaging {
             current = parent
         }
         return nil
+    }
+
+    private func firstTokenizerDirectory(in directory: URL) -> URL? {
+        let manager = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard manager.fileExists(atPath: directory.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return nil
+        }
+
+        let directDataFile = directory.appendingPathComponent("tokenizer.json")
+        let directConfigFile = directory.appendingPathComponent("tokenizer_config.json")
+        if manager.fileExists(atPath: directDataFile.path),
+           manager.fileExists(atPath: directConfigFile.path) {
+            return directory
+        }
+
+        guard let enumerator = manager.enumerator(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return nil
+        }
+        var matches: [URL] = []
+        while let item = enumerator.nextObject() as? URL {
+            var childDirectory: ObjCBool = false
+            guard manager.fileExists(atPath: item.path, isDirectory: &childDirectory), childDirectory.boolValue else {
+                continue
+            }
+            let dataFile = item.appendingPathComponent("tokenizer.json")
+            let configFile = item.appendingPathComponent("tokenizer_config.json")
+            if manager.fileExists(atPath: dataFile.path),
+               manager.fileExists(atPath: configFile.path) {
+                matches.append(item)
+            }
+        }
+        return matches.sorted { $0.path < $1.path }.first
     }
 
     private func modelByteCount(for url: URL) -> Int64 {

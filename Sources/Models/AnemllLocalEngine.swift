@@ -70,11 +70,7 @@ final class AnemllLocalEngine: @unchecked Sendable {
     }
 
     static func load(directory: URL) async throws -> AnemllLocalEngine {
-        let children = try FileManager.default.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        )
+        let children = compiledModelDirectories(in: directory)
         var embedURL: URL?
         var ffnURLs: [URL] = []
         var lmHeadURL: URL?
@@ -362,34 +358,77 @@ final class AnemllLocalEngine: @unchecked Sendable {
         return configuration
     }
 
+    private static func compiledModelDirectories(in directory: URL) -> [URL] {
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+        var result: [URL] = []
+        while let item = enumerator.nextObject() as? URL {
+            guard item.pathExtension.lowercased() == "mlmodelc" else {
+                continue
+            }
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: item.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+                continue
+            }
+            result.append(item)
+        }
+        return result.sorted { $0.path < $1.path }
+    }
+
     private static func tokenizerDirectory(in directory: URL) -> URL? {
         let rootTokenizer = directory.appendingPathComponent("tokenizer.json")
         if FileManager.default.fileExists(atPath: rootTokenizer.path) {
             return directory
         }
-        guard let children = try? FileManager.default.contentsOfDirectory(
+        guard let enumerator = FileManager.default.enumerator(
             at: directory,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [.skipsHiddenFiles]
         ) else {
             return nil
         }
-        for child in children {
+        while let item = enumerator.nextObject() as? URL {
             var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: child.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            guard FileManager.default.fileExists(atPath: item.path, isDirectory: &isDirectory), isDirectory.boolValue else {
                 continue
             }
-            let tokenizerFile = child.appendingPathComponent("tokenizer.json")
+            let tokenizerFile = item.appendingPathComponent("tokenizer.json")
             if FileManager.default.fileExists(atPath: tokenizerFile.path) {
-                return child
+                return item
             }
         }
         return nil
     }
 
+    private static func firstFile(named fileName: String, in directory: URL) -> URL? {
+        let rootFile = directory.appendingPathComponent(fileName)
+        if FileManager.default.fileExists(atPath: rootFile.path) {
+            return rootFile
+        }
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return nil
+        }
+        var matches: [URL] = []
+        while let item = enumerator.nextObject() as? URL {
+            if item.lastPathComponent == fileName {
+                matches.append(item)
+            }
+        }
+        return matches.sorted { $0.path < $1.path }.first
+    }
+
     private static func loadMetaConfig(in directory: URL) -> MetaConfig {
-        let metaURL = directory.appendingPathComponent("meta.yaml")
-        guard let text = try? String(contentsOf: metaURL, encoding: .utf8) else {
+        guard let metaURL = firstFile(named: "meta.yaml", in: directory),
+              let text = try? String(contentsOf: metaURL, encoding: .utf8) else {
             return MetaConfig(contextLength: nil, vocabSize: nil, lmHeadChunkSizes: nil)
         }
 
@@ -514,8 +553,8 @@ final class AnemllLocalEngine: @unchecked Sendable {
     }
 
     private static func loadConfigInt(keys: [String], in directory: URL, fallback: Int) -> Int {
-        let configURL = directory.appendingPathComponent("config.json")
-        guard let data = try? Data(contentsOf: configURL) else {
+        guard let configURL = firstFile(named: "config.json", in: directory),
+              let data = try? Data(contentsOf: configURL) else {
             return fallback
         }
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -534,8 +573,8 @@ final class AnemllLocalEngine: @unchecked Sendable {
 
     private static func loadEosTokenIDs(in directory: URL) -> Set<Int> {
         var tokenIDs: Set<Int> = [151643, 151645]
-        let configURL = directory.appendingPathComponent("generation_config.json")
-        guard let data = try? Data(contentsOf: configURL) else {
+        guard let configURL = firstFile(named: "generation_config.json", in: directory),
+              let data = try? Data(contentsOf: configURL) else {
             return tokenIDs
         }
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
