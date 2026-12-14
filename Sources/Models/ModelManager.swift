@@ -236,7 +236,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         generationLock.unlock()
     }
 
-    // 停止本轮回复：释放生成占用并取消远程请求；本地 LLM 路径在其生成接口支持取消前不强制中断。
+    // 停止本轮回复：标记取消并取消当前任务；ANEMLL 在 token 边界立即停止，LLM 至少会丢弃迟到的最终结果。
     func cancelReply() {
         generationLock.lock()
         replyCancelled = true
@@ -1194,7 +1194,6 @@ final class ModelManager: ObservableObject, ModelManaging {
             }
             generateAnemll(for: request, onFragment: onFragment) { [weak self] result in
                 self?.generationTask = nil
-                self?.generationTask = nil
                 self?.endGeneration()
                 completion(result)
             }
@@ -1207,6 +1206,7 @@ final class ModelManager: ObservableObject, ModelManaging {
                     return
                 }
                 generateLLM(for: request, onFragment: onFragment) { [weak self] result in
+                    self?.generationTask = nil
                     self?.endGeneration()
                     completion(result)
                 }
