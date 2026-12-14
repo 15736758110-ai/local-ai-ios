@@ -228,6 +228,7 @@ struct ChatView: View {
                 .onAppear {
                     chat.modelManager = modelManager
                     chat.browserController = browserController
+                    browserController.onStopAgent = { chat.stopReply() }
                     chat.templateManager = templateManager
                     clockTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
                         replyNow = Date()

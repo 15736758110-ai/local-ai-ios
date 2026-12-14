@@ -36,6 +36,7 @@ final class BrowserController: ObservableObject {
 
     var downloadManager: DownloadManager?
     var onPresentBrowser: (() -> Void)?
+    var onStopAgent: (() -> Void)?
     var lastActionSummary: String = ""
     private var webView: WKWebView?
     private var progressObserver: NSKeyValueObservation?

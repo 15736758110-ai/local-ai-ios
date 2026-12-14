@@ -357,7 +357,7 @@ struct BrowserContainerView: View {
                     .foregroundColor(controller.pendingAgentConfirmation ? AppPalette.danger : AppPalette.secondaryText)
                 if controller.agentStatus.hasPrefix("正在执行") || controller.pendingAgentConfirmation {
                     Button("停止") {
-                        controller.cancelAgentActions()
+                        if let stop = controller.onStopAgent { stop() } else { controller.cancelAgentActions() }
                     }
                     .font(.caption.weight(.semibold))
                     .foregroundColor(AppPalette.danger)
