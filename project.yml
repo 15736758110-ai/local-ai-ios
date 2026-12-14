@@ -2,8 +2,11 @@ name: LocalAIApp
 options:
   bundleIdPrefix: com.localaiapp
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"
 packages:
+  SwiftLlama:
+    url: https://github.com/pgorzelany/swift-llama-cpp
+    branch: main
   SwiftTransformers:
     url: https://github.com/huggingface/swift-transformers
     from: 1.3.5
@@ -20,6 +23,8 @@ targets:
       - path: Localizable
         buildPhase: resources
     dependencies:
+      - package: SwiftLlama
+        product: SwiftLlama
       - package: SwiftTransformers
         product: Transformers
       - sdk: AppIntents.framework
