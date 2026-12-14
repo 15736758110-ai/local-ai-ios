@@ -312,8 +312,24 @@ final class ModelManager: ObservableObject, ModelManaging {
 
                 await MainActor.run {
                     self.refreshModelList()
+                    var seenComponents = Set<String>()
+                    var missingComponents: [String] = []
+                    for model in self.installedModels {
+                        for component in self.missingAnemllComponents(for: model) {
+                            if !seenComponents.contains(component) {
+                                seenComponents.insert(component)
+                                missingComponents.append(component)
+                            }
+                        }
+                    }
                     let missingTokenizer = self.installedModels.contains { !self.modelHasTokenizer(id: $0.id) }
-                    self.modelDownloadStatus = missingTokenizer ? "下载完成，但缺少分词器，暂不能对话" : "下载完成"
+                    if !missingComponents.isEmpty {
+                        self.modelDownloadStatus = "下载完成，但缺少：\(missingComponents.joined(separator: "、"))"
+                    } else if missingTokenizer {
+                        self.modelDownloadStatus = "下载完成，但缺少分词器，暂不能对话"
+                    } else {
+                        self.modelDownloadStatus = "下载完成"
+                    }
                     self.modelDownloadError = nil
                     self.isModelDownloading = false
                 }
