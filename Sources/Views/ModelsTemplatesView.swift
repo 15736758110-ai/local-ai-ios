@@ -2,13 +2,13 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-// 模型页：本地模型、远程模型配置、语音能力说明与下载任务。
+// 模型页：本地 GGUF 模型与局域网模型配置。
 struct ModelsTemplatesView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     @EnvironmentObject var modelManager: ModelManager
+    @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var remoteModelStore: RemoteModelStore
-    @EnvironmentObject var downloadManager: DownloadManager
 
     @State private var showModelImporter: Bool = false
 
@@ -20,17 +20,6 @@ struct ModelsTemplatesView: View {
     // 已安装模型数量；供模型分区状态展示。
     private var installedModelCount: Int {
         return modelManager.installedModels.count
-    }
-
-    // 模型仓库地址是否可提交下载；下载进行中禁止重复提交。
-    private var canDownloadModel: Bool {
-        let source = modelManager.modelSourceURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !source.isEmpty && !modelManager.isModelDownloading
-    }
-
-    // 下载任务数量；供下载分区状态展示。
-    private var downloadTaskCount: Int {
-        return downloadManager.tasks.count
     }
 
     var body: some View {
@@ -147,75 +136,16 @@ struct ModelsTemplatesView: View {
                             .listRowBackground(AppPalette.groupedCard)
                     }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("GGUF 模型", systemImage: "checkmark.seal")
-                            .font(.subheadline.weight(.semibold))
-                        Text("本应用本地模型统一使用 GGUF 格式，由 llama.cpp 和 Metal 加速运行。支持导入本地 .gguf 文件，也支持粘贴以 .gguf 结尾的直链下载。")
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                        Text("建议先选用 Q4_K_M 量化的小型中文模型。模型文件较大，请确保有足够存储空间和可用内存。")
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                    }
-                    .padding(.vertical, 6)
-                    .listRowBackground(AppPalette.groupedCard)
 
-                    DisclosureGroup("从链接下载模型") {
-                        TextField("粘贴 .gguf 文件直链", text: $modelManager.modelSourceURL)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        Button {
-                            modelManager.downloadModel(from: modelManager.modelSourceURL)
-                        } label: {
-                            Label("开始下载", systemImage: "arrow.down.circle")
-                        }
-                        .disabled(!canDownloadModel)
-
-                        if modelManager.isModelDownloading {
-                            ProgressView(value: modelManager.modelDownloadProgress)
-                            Text(modelManager.modelDownloadStatus)
-                                .font(.caption)
-                                .foregroundColor(AppPalette.secondaryText)
-                            Button("取消下载") {
-                                modelManager.cancelModelDownload()
-                            }
-                        } else if let downloadError = modelManager.modelDownloadError, !downloadError.isEmpty {
-                            Text(downloadError)
-                                .font(.caption)
-                                .foregroundColor(.orange)
-                        } else if !modelManager.modelDownloadStatus.isEmpty {
-                            Text(modelManager.modelDownloadStatus)
-                                .font(.caption)
-                                .foregroundColor(AppPalette.secondaryText)
-                        }
-                        Text("只接受 GGUF 模型文件直链（URL 路径需以 .gguf 结尾）；仓库网页链接不能直接下载。")
-                            .font(.caption)
-                            .foregroundColor(AppPalette.secondaryText)
-                    }
-                    .listRowBackground(AppPalette.groupedCard)
+                Section(header: AppSectionTitle(text: "功能开关")) {
+                    Toggle("语音输入", isOn: $settings.voiceInputEnabled)
+                    Toggle("语音朗读", isOn: $settings.replyVoiceEnabled)
+                    Toggle("Agent 智能执行", isOn: $settings.agentEnabled)
                 }
-
-                Section(header: AppSectionTitle(text: "模型运行方式")) {
-                    Label("聊天和 Agent 共用当前模型", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.subheadline)
-                        .listRowBackground(AppPalette.groupedCard)
-                    Label("同一时间只加载一个本地大模型，切换时自动释放旧模型", systemImage: "memorychip")
-                        .font(.subheadline)
-                        .listRowBackground(AppPalette.groupedCard)
-                }
-
-                Section(header: AppSectionTitle(text: "语音能力")) {
-                    Label("语音输入：使用 iPhone 系统语音识别，将说话内容转换为文字", systemImage: "mic")
-                        .font(.subheadline)
-                        .listRowBackground(AppPalette.groupedCard)
-                    Label("语音朗读：使用 iPhone 系统中文语音合成朗读回复", systemImage: "waveform")
-                        .font(.subheadline)
-                        .listRowBackground(AppPalette.groupedCard)
-                    Text("当前版本使用系统语音服务，尚未提供可单独下载的本地语音模型。")
-                        .font(.caption)
-                        .foregroundColor(AppPalette.secondaryText)
-                        .listRowBackground(AppPalette.groupedCard)
+                Section(header: AppSectionTitle(text: "语言")) {
+                    Picker("应用语言", selection: $settings.appLanguage) {
+                        ForEach(AppLanguage.allCases) { language in Text(language.displayName).tag(language) }
+                    }
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.remoteModel.text)) {
@@ -283,30 +213,6 @@ struct ModelsTemplatesView: View {
                     }
                 }
 
-                Section(header: AppSectionTitle(text: LocalizedKey.download.text)) {
-                    ForEach(downloadManager.tasks) { task in
-                        VStack(alignment: .leading, spacing: 8) {
-                            AppRowView(
-                                icon: "arrow.down.circle",
-                                title: task.fileName,
-                                subtitle: downloadMetaText(task),
-                                showsChevron: false
-                            ) {
-                                Text(statusText(task.status))
-                                    .font(.caption)
-                                    .foregroundColor(AppPalette.secondaryText)
-                            }
-                            ProgressView(value: task.progress)
-                            if let failureReason = failureReasonText(task), !failureReason.isEmpty {
-                                Text(failureReason)
-                                    .font(.caption)
-                                    .foregroundColor(AppPalette.secondaryText)
-                            }
-                            downloadActions(for: task)
-                        }
-                        .listRowBackground(AppPalette.groupedCard)
-                    }
-                }
                 }
                 .scrollContentBackground(.hidden)
                 .background(.clear)
@@ -344,55 +250,6 @@ struct ModelsTemplatesView: View {
         return "已安装"
     }
 
-    private func downloadActions(for task: DownloadTask) -> some View {
-        HStack(spacing: 12) {
-            switch task.status {
-            case .waiting, .downloading:
-                Button(LocalizedKey.pause.text) {
-                    downloadManager.pause(id: task.id)
-                }
-                Button(LocalizedKey.cancel.text, role: .destructive) {
-                    downloadManager.cancel(id: task.id)
-                }
-            case .paused:
-                Button(LocalizedKey.resume.text) {
-                    downloadManager.resume(id: task.id)
-                }
-                Button(LocalizedKey.cancel.text, role: .destructive) {
-                    downloadManager.cancel(id: task.id)
-                }
-            case .failed, .cancelled:
-                Button(LocalizedKey.retry.text) {
-                    downloadManager.retry(id: task.id)
-                }
-            case .completed:
-                if let url = downloadManager.localFileURL(id: task.id) {
-                    Button(LocalizedKey.open.text) {
-                        // 本机文件预览入口由系统分享面板承接；系统无法预览时仍可分享文件地址。
-                        UIPasteboard.general.url = url
-                    }
-                    ShareLink(item: url) {
-                        Label(LocalizedKey.share.text, systemImage: "square.and.arrow.up")
-                    }
-                }
-            }
-
-            Button(LocalizedKey.delete.text, role: .destructive) {
-                downloadManager.removeTaskAndFile(id: task.id)
-            }
-        }
-    }
-
-    private func downloadMetaText(_ task: DownloadTask) -> String {
-        let size = ByteFormat.bytes(task.fileSizeBytes)
-        let speed = ByteFormat.speed(task.speedBytesPerSecond)
-        return size + " · " + speed
-    }
-
-    private func failureReasonText(_ task: DownloadTask) -> String? {
-        return downloadManager.failureReasonText(id: task.id)
-    }
-
     private func handleImport(result: Result<[URL], Error>, importer: (URL) -> Void, error: (String) -> Void) {
         switch result {
         case .success(let urls):
@@ -404,20 +261,6 @@ struct ModelsTemplatesView: View {
         }
     }
 
-    private func statusText(_ status: DownloadStatus) -> String {
-        switch status {
-        case .waiting, .downloading:
-            return LocalizedKey.statusDownloading.text
-        case .paused:
-            return LocalizedKey.statusPaused.text
-        case .completed:
-            return LocalizedKey.statusCompleted.text
-        case .failed:
-            return LocalizedKey.statusFailed.text
-        case .cancelled:
-            return LocalizedKey.statusCancelled.text
-        }
-    }
 
 }
 
