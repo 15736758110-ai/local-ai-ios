@@ -144,6 +144,39 @@ struct ModelsTemplatesView: View {
                             .listRowBackground(AppPalette.groupedCard)
                     }
 
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("国内镜像推荐模型", systemImage: "checkmark.seal")
+                            .font(.subheadline.weight(.semibold))
+                        Text("Qwen3 0.6B · ANEMLL Core ML · 约 804 MB · 上下文 512。适合先在 iPhone 上验证，支持离线中文对话。")
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                        Button {
+                            modelManager.downloadModel(from: "https://hf-mirror.com/anemll/anemll-Qwen3-0.6B-ctx512_0.3.4")
+                        } label: {
+                            Label("一键下载推荐模型", systemImage: "arrow.down.circle.fill")
+                        }
+                        .disabled(modelManager.isModelDownloading)
+                        Button {
+                            if let url = URL(string: "https://hf-mirror.com/anemll/anemll-Qwen3-0.6B-ctx512_0.3.4") {
+                                openURL(url)
+                            }
+                        } label: {
+                            Text("查看模型文件与说明")
+                                .font(.caption)
+                        }
+                        Text("备用：Qwen3 1.7B（内存占用更高，建议先验证 0.6B 后再尝试）")
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                        Button {
+                            modelManager.modelSourceURL = "https://hf-mirror.com/anemll/anemll-Qwen-Qwen3-1.7B-ctx2048_0.3.5"
+                        } label: {
+                            Text("填入 1.7B 备用模型地址")
+                                .font(.caption)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .listRowBackground(AppPalette.groupedCard)
+
                     DisclosureGroup("从链接下载模型") {
                         TextField("粘贴模型下载地址", text: $modelManager.modelSourceURL)
                             .keyboardType(.URL)
