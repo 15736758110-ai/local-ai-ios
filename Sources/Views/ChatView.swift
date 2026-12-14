@@ -156,6 +156,9 @@ struct ChatView: View {
                         }
                     }
                     .padding(.bottom, 12)
+                    // 滚动时交互式收起键盘；点击消息区也主动结束输入焦点。
+                    .scrollDismissesKeyboard(.interactively)
+                    .simultaneousGesture(TapGesture().onEnded { inputFocused = false })
                     .onAppear {
                         scrollToLastMessage(proxy)
                     }
@@ -188,6 +191,12 @@ struct ChatView: View {
                 )
                 .navigationTitle(LocalizedKey.tabChat.text)
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("完成") { inputFocused = false }
+                    }
+                }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
@@ -508,6 +517,7 @@ struct ChatView: View {
         }
         speechOutput.stop()
         voiceInput.stop()
+        inputFocused = false
         chat.send(inputText)
         inputText = ""
     }
