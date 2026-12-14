@@ -377,7 +377,6 @@ struct ChatView: View {
         .background(AppPalette.secondaryBackground.opacity(0.58))
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .padding(.horizontal, 12)
-        }
     }
 
     private func agentExample(_ title: String) -> some View {
