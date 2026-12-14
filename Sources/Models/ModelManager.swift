@@ -4,6 +4,7 @@ import Combine
 import Generation
 import Models
 import Tokenizers
+import SwiftLlama
 
 private enum LocalModelError: Error, LocalizedError {
     case missingTokenizerDirectory
@@ -101,6 +102,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     private var loadedModel: MLModel?
     private var llmModelBox: AnyObject?
     private var anemllEngineBox: AnyObject?
+    private var ggufService: LlamaService?
     private var hasLLMLoaded: Bool = false
     private let generationLock = NSLock()
     private var generating = false
@@ -118,6 +120,22 @@ final class ModelManager: ObservableObject, ModelManaging {
         // 加载新模型前先卸载旧模型，避免多个模型同时常驻内存。
         unloadModel()
         guard let info = installedModels.first(where: { $0.id == id }) else {
+            return
+        }
+        let sourceURL = URL(fileURLWithPath: info.localPath)
+        if sourceURL.pathExtension.lowercased() == "gguf" {
+            guard MemoryBudget.canKeepLocalModel(requiredBytes: info.fileSizeBytes) else {
+                loadError = "当前可用内存不足，暂不加载该 GGUF 模型"
+                predictionError = loadError
+                isLoaded = false
+                return
+            }
+            let context = UInt32(max(512, min(8192, budgetProfile.recommendedContextTokens)))
+            ggufService = LlamaService(modelUrl: sourceURL, config: LlamaConfig(batchSize: 512, maxTokenCount: context, useGPU: true))
+            activeModelId = info.id
+            loadError = nil
+            predictionError = nil
+            isLoaded = true
             return
         }
         if modelIsUnsupported(info) {
@@ -188,6 +206,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         loadedModel = nil
         llmModelBox = nil
         anemllEngineBox = nil
+        ggufService = nil
         hasLLMLoaded = false
         activeModelId = nil
         isLoaded = false
@@ -245,6 +264,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         generationLock.unlock()
         generationTask?.cancel()
         remoteStore?.cancelRequest()
+        if let service = ggufService { Task { await service.stopCompletion() } }
     }
 
     func switchModel(id: String) {
