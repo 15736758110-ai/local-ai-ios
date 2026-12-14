@@ -103,6 +103,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     private let generationLock = NSLock()
     private var generating = false
     private var replyCancelled = false
+    private var generationTask: Task<Void, Never>?
     private(set) var budgetProfile = MemoryBudget.current
     var remoteStore: RemoteModelStore?
     private let store = JsonStore<MLModelInfo>(fileName: "installed_models")
@@ -225,6 +226,7 @@ final class ModelManager: ObservableObject, ModelManaging {
             return false
         }
         generating = true
+        replyCancelled = false
         return true
     }
 
@@ -237,9 +239,9 @@ final class ModelManager: ObservableObject, ModelManaging {
     // 停止本轮回复：释放生成占用并取消远程请求；本地 LLM 路径在其生成接口支持取消前不强制中断。
     func cancelReply() {
         generationLock.lock()
-        generating = false
         replyCancelled = true
         generationLock.unlock()
+        generationTask?.cancel()
         remoteStore?.cancelRequest()
     }
 
@@ -1181,9 +1183,6 @@ final class ModelManager: ObservableObject, ModelManaging {
         onFragment: @escaping (String) -> Void,
         completion: @escaping (Result<ModelReply, Error>) -> Void
     ) {
-        generationLock.lock()
-        replyCancelled = false
-        generationLock.unlock()
         if let remote = remoteStore, remote.enabled, remote.isConfigured {
             sendRemoteReply(for: request, onFragment: onFragment, completion: completion)
             return
@@ -1194,6 +1193,8 @@ final class ModelManager: ObservableObject, ModelManaging {
                 return
             }
             generateAnemll(for: request, onFragment: onFragment) { [weak self] result in
+                self?.generationTask = nil
+                self?.generationTask = nil
                 self?.endGeneration()
                 completion(result)
             }
@@ -1330,7 +1331,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         onFragment: @escaping (String) -> Void,
         completion: @escaping (Result<ModelReply, Error>) -> Void
     ) {
-        Task.detached { [weak self] in
+        let task = Task.detached { [weak self] in
             guard let self = self else {
                 return
             }
@@ -1355,19 +1356,26 @@ final class ModelManager: ObservableObject, ModelManaging {
                         onFragment(fragment)
                     }
                 }
+                if Task.isCancelled {
+                    throw CancellationError()
+                }
                 let reply = self.makeReply(from: fullText)
                 DispatchQueue.main.async {
                     completion(.success(reply))
                 }
             } catch {
-                await MainActor.run {
-                    self.predictionError = error.localizedDescription
+                let reportedError: Error = (error is CancellationError || Task.isCancelled) ? ReplyCancelled() : error
+                if !(reportedError is ReplyCancelled) {
+                    await MainActor.run {
+                        self.predictionError = reportedError.localizedDescription
+                    }
                 }
                 DispatchQueue.main.async {
-                    completion(.failure(error))
+                    completion(.failure(reportedError))
                 }
             }
         }
+        generationTask = task
     }
 
     // ANEMLL 拆分模型逐 token 生成；KV 缓存、张量编组和 LM Head 选片在引擎内部完成。
@@ -1377,7 +1385,7 @@ final class ModelManager: ObservableObject, ModelManaging {
         onFragment: @escaping (String) -> Void,
         completion: @escaping (Result<ModelReply, Error>) -> Void
     ) {
-        Task.detached { [weak self] in
+        let task = Task.detached { [weak self] in
             guard let self = self else {
                 return
             }
@@ -1390,24 +1398,37 @@ final class ModelManager: ObservableObject, ModelManaging {
             let prompt = request.composedPrompt()
             do {
                 let maxTokens = min(max(self.budgetProfile.maxNewTokens, 64), 256)
-                let fullText = try engine.generate(prompt: prompt, maxTokens: maxTokens) { fragment in
+                let fullText = try engine.generate(prompt: prompt, maxTokens: maxTokens, shouldCancel: { self.isReplyCancelled() }) { fragment in
                     DispatchQueue.main.async {
                         onFragment(fragment)
                     }
+                }
+                if self.isReplyCancelled() || Task.isCancelled {
+                    throw CancellationError()
                 }
                 let reply = self.makeReply(from: fullText)
                 DispatchQueue.main.async {
                     completion(.success(reply))
                 }
             } catch {
-                await MainActor.run {
-                    self.predictionError = error.localizedDescription
+                let reportedError: Error = (error is CancellationError || self.isReplyCancelled() || Task.isCancelled) ? ReplyCancelled() : error
+                if !(reportedError is ReplyCancelled) {
+                    await MainActor.run {
+                        self.predictionError = reportedError.localizedDescription
+                    }
                 }
                 DispatchQueue.main.async {
-                    completion(.failure(error))
+                    completion(.failure(reportedError))
                 }
             }
         }
+        generationTask = task
+    }
+
+    private func isReplyCancelled() -> Bool {
+        generationLock.lock()
+        defer { generationLock.unlock() }
+        return replyCancelled
     }
 
     // 兜底回复按行拆分片段；空行不触发界面追加。普通模型仍可替换为逐 token 切片。

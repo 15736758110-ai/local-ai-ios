@@ -171,6 +171,28 @@ jobs:
             | xargs -0 zip -qX "$ipa_name"
           echo "ipa_name=$ipa_name" >> "$GITHUB_OUTPUT"
 
+      - name: Verify IPA Integrity
+        env:
+          EXPECTED_BUNDLE_ID: com.localaiapp.LocalAIApp
+          IPA_NAME: ${{ steps.package-ipa.outputs.ipa_name }}
+        run: |
+          set -euo pipefail
+          ipa_path="build/ipa/$IPA_NAME"
+          test -s "$ipa_path"
+          unzip -tq "$ipa_path"
+          verify_dir=$(mktemp -d)
+          trap 'rm -rf "$verify_dir"' EXIT
+          unzip -q "$ipa_path" -d "$verify_dir"
+          app_path=$(find "$verify_dir/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)
+          test -n "$app_path"
+          test -s "$app_path/Info.plist"
+          bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app_path/Info.plist")
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app_path/Info.plist")
+          test "$bundle_id" = "$EXPECTED_BUNDLE_ID"
+          test -n "$executable"
+          test -s "$app_path/$executable"
+          echo "IPA 校验通过：$bundle_id / $executable"
+
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v7
         with:

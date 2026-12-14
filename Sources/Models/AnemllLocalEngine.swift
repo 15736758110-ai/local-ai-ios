@@ -129,6 +129,7 @@ final class AnemllLocalEngine: @unchecked Sendable {
     func generate(
         prompt: String,
         maxTokens: Int,
+        shouldCancel: @Sendable () -> Bool = { false },
         onFragment: @escaping @Sendable (String) -> Void
     ) throws -> String {
         let promptTokens = chatTokens(for: prompt)
@@ -138,7 +139,8 @@ final class AnemllLocalEngine: @unchecked Sendable {
         let safeMaxTokens = min(max(maxTokens, 32), 256)
         let reservedTokens = promptTokens.count + safeMaxTokens + 1
         let promptLimit = max(0, contextLength - reservedTokens)
-        let tokens = Array(promptTokens.prefix(promptLimit))
+        // 保留上下文末尾的最新指令，避免长历史把用户当前问题截掉。
+        let tokens = Array(promptTokens.suffix(promptLimit))
         guard !tokens.isEmpty else {
             throw EngineError.invalidTokenCount
         }
@@ -147,6 +149,9 @@ final class AnemllLocalEngine: @unchecked Sendable {
         var hiddenStates: MLMultiArray?
 
         for (position, tokenID) in tokens.enumerated() {
+            if shouldCancel() {
+                throw CancellationError()
+            }
             hiddenStates = try runForward(tokenID: tokenID, position: position, previousHidden: hiddenStates)
         }
 
@@ -159,6 +164,9 @@ final class AnemllLocalEngine: @unchecked Sendable {
         var currentHidden = initialHidden
 
         while generatedTokens.count < safeMaxTokens, position < contextLength {
+            if shouldCancel() {
+                throw CancellationError()
+            }
             let nextTokenID = try predictToken(hiddenStates: currentHidden)
             if eosTokenIDs.contains(nextTokenID) {
                 break
