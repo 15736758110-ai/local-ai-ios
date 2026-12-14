@@ -190,6 +190,7 @@ struct ModelsTemplatesView: View {
                         .listRowBackground(AppPalette.groupedCard)
 
                     Button {
+                        modelManager.modelImportError = nil
                         showModelImporter = true
                     } label: {
                         AppRowView(
@@ -200,6 +201,12 @@ struct ModelsTemplatesView: View {
                         ) {}
                     }
                     .listRowBackground(AppPalette.groupedCard)
+                    if let importError = modelManager.modelImportError, !importError.isEmpty {
+                        Text(importError)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
+                    }
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.remoteModel.text)) {
@@ -299,6 +306,7 @@ struct ModelsTemplatesView: View {
                         .listRowBackground(AppPalette.groupedCard)
                     }
                     Button {
+                        templateManager.importError = nil
                         showTemplateImporter = true
                     } label: {
                         AppRowView(
@@ -309,6 +317,12 @@ struct ModelsTemplatesView: View {
                         ) {}
                     }
                     .listRowBackground(AppPalette.groupedCard)
+                    if let importError = templateManager.importError, !importError.isEmpty {
+                        Text(importError)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
+                    }
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.codeEditor.text)) {
@@ -428,14 +442,22 @@ struct ModelsTemplatesView: View {
                 allowedContentTypes: modelImportContentTypes,
                 allowsMultipleSelection: true
             ) { result in
-                handleImport(result: result, importer: modelManager.importModel(fileURL:))
+                handleImport(
+                    result: result,
+                    importer: modelManager.importModel(fileURL:),
+                    error: { modelManager.modelImportError = $0 }
+                )
             }
             .fileImporter(
                 isPresented: $showTemplateImporter,
                 allowedContentTypes: templateImportContentTypes,
                 allowsMultipleSelection: false
             ) { result in
-                handleImport(result: result, importer: templateManager.importTemplate(fileURL:))
+                handleImport(
+                    result: result,
+                    importer: templateManager.importTemplate(fileURL:),
+                    error: { templateManager.importError = $0 }
+                )
             }
             .sheet(isPresented: $showPreview) {
                 NavigationStack {
@@ -573,14 +595,14 @@ struct ModelsTemplatesView: View {
         return downloadManager.failureReasonText(id: task.id)
     }
 
-    private func handleImport(result: Result<[URL], Error>, importer: (URL) -> Void) {
+    private func handleImport(result: Result<[URL], Error>, importer: (URL) -> Void, error: (String) -> Void) {
         switch result {
         case .success(let urls):
             for url in urls {
                 importer(url)
             }
-        case .failure:
-            break
+        case .failure(let failure):
+            error(failure.localizedDescription)
         }
     }
 

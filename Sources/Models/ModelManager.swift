@@ -93,6 +93,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     @Published var modelDownloadProgress: Double = 0
     @Published var modelDownloadStatus: String = ""
     @Published var modelDownloadError: String?
+    @Published var modelImportError: String?
 
     private var modelDownloadTask: Task<Void, Never>?
     private var loadedModel: MLModel?
@@ -247,8 +248,22 @@ final class ModelManager: ObservableObject, ModelManaging {
     }
 
     func importModel(fileURL: URL) {
-        _ = AppDirectories.copyFile(from: fileURL, to: AppDirectories.models)
-        refreshModelList()
+        modelImportError = nil
+        var isDirectory: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory)
+        let extensionName = fileURL.pathExtension.lowercased()
+        let allowedExtensions = ["mlmodel", "mlmodelc", "mlpackage"]
+        guard exists && (isDirectory.boolValue || allowedExtensions.contains(extensionName)) else {
+            modelImportError = "请选择 ANEMLL 模型目录，或 Core ML 模型文件"
+            return
+        }
+        do {
+            _ = try AppDirectories.copyFile(from: fileURL, to: AppDirectories.models)
+            refreshModelList()
+        } catch {
+            modelImportError = error.localizedDescription
+            refreshModelList()
+        }
     }
 
     // 从 Hugging Face 仓库地址直接下载模型包、权重和分词器；下载完成后刷新本机模型列表。
@@ -653,6 +668,9 @@ final class ModelManager: ObservableObject, ModelManaging {
         }
         if !names.contains(where: { $0.contains("lm_head") || $0.contains("lmhead") || $0.hasSuffix("_head.mlmodelc") }) {
             missing.append("LM Head")
+        }
+        if !modelHasTokenizer(id: info.id) {
+            missing.append("分词器")
         }
         return missing
     }

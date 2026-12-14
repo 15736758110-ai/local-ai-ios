@@ -47,6 +47,7 @@ protocol ScriptManaging: ObservableObject {
 // 开关状态只影响注入浏览器页面，不读取本机其他应用数据。
 final class ScriptManager: ObservableObject, ScriptManaging {
     @Published var scripts: [ScriptInfo] = []
+    @Published var importError: String?
     private let store = JsonStore<ScriptInfo>(fileName: "installed_scripts")
 
     init() {
@@ -54,12 +55,19 @@ final class ScriptManager: ObservableObject, ScriptManaging {
     }
 
     func importScript(fileURL: URL) {
+        importError = nil
         let extensionName = fileURL.pathExtension.lowercased()
         guard extensionName == "js" else {
+            importError = "浏览器脚本仅支持 .js 文件"
             return
         }
-        _ = AppDirectories.copyFile(from: fileURL, to: AppDirectories.scripts)
-        refreshScriptList()
+        do {
+            _ = try AppDirectories.copyFile(from: fileURL, to: AppDirectories.scripts)
+            refreshScriptList()
+        } catch {
+            importError = error.localizedDescription
+            refreshScriptList()
+        }
     }
 
     func toggleScript(id: UUID) {

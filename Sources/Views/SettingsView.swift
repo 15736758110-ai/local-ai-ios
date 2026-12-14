@@ -137,9 +137,16 @@ struct SettingsView: View {
                         }
                     }
                     Button(LocalizedKey.importScript.text) {
+                        scriptManager.importError = nil
                         showScriptImporter = true
                     }
                     .listRowBackground(AppPalette.groupedCard)
+                    if let importError = scriptManager.importError, !importError.isEmpty {
+                        Text(importError)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.secondaryText)
+                            .listRowBackground(AppPalette.groupedCard)
+                    }
                 }
 
                 Section(header: AppSectionTitle(text: LocalizedKey.downloadBehavior.text)) {
@@ -248,8 +255,8 @@ struct SettingsView: View {
                     if let url = urls.first {
                         scriptManager.importScript(fileURL: url)
                     }
-                case .failure:
-                    break
+                case .failure(let failure):
+                    scriptManager.importError = failure.localizedDescription
                 }
             }
             .sheet(isPresented: $showScriptPreview) {

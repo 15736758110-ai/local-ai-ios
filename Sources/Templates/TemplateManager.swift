@@ -56,6 +56,7 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     @Published var generatedFiles: [GeneratedProjectFile] = []
     @Published var generatedValidationIssues: [String] = []
     @Published var generatedProjectCount: Int = 0
+    @Published var importError: String?
     private let store = JsonStore<TemplateInfo>(fileName: "installed_templates")
 
     init() {
@@ -63,8 +64,20 @@ final class TemplateManager: ObservableObject, TemplateManaging {
     }
 
     func importTemplate(fileURL: URL) {
-        _ = AppDirectories.copyFile(from: fileURL, to: AppDirectories.templates)
-        refreshTemplateList()
+        importError = nil
+        let extensionName = fileURL.pathExtension.lowercased()
+        let allowedExtensions = ["swift", "json", "zip", "txt", "plist"]
+        guard allowedExtensions.contains(extensionName) else {
+            importError = "模板仅支持 Swift、JSON、TXT、Plist 或 ZIP 文件"
+            return
+        }
+        do {
+            _ = try AppDirectories.copyFile(from: fileURL, to: AppDirectories.templates)
+            refreshTemplateList()
+        } catch {
+            importError = error.localizedDescription
+            refreshTemplateList()
+        }
     }
 
     func assemble(projectName: String, templateId: String, parameters: [String: String]) -> String {

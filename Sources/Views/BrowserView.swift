@@ -221,8 +221,8 @@ struct BrowserContainerView: View {
                     if let url = urls.first {
                         scriptManager.importScript(fileURL: url)
                     }
-                case .failure:
-                    break
+                case .failure(let failure):
+                    scriptManager.importError = failure.localizedDescription
                 }
             }
             .sheet(isPresented: $showBrowserSettings) {
@@ -481,7 +481,13 @@ struct BrowserScriptsSheet: View {
                 }
 
                 Button(LocalizedKey.importScript.text) {
+                    scriptManager.importError = nil
                     showImporter = true
+                }
+                if let importError = scriptManager.importError, !importError.isEmpty {
+                    Text(importError)
+                        .font(.caption)
+                        .foregroundColor(AppPalette.secondaryText)
                 }
             }
             .scrollContentBackground(.hidden)

@@ -1,5 +1,16 @@
 import Foundation
 
+enum DirectoryCopyError: Error, LocalizedError {
+    case sourceMissing
+
+    var errorDescription: String? {
+        switch self {
+        case .sourceMissing:
+            return "所选文件或目录不存在"
+        }
+    }
+}
+
 // 本机应用目录：模型、脚本、模板、下载文件统一放在 Documents 下的固定子文件夹。
 // 目录不存在时自动创建；文件复制、删除、体积查询在此集中处理，避免各模块重复写文件逻辑。
 enum AppDirectories {
@@ -61,13 +72,17 @@ enum AppDirectories {
         return Int64(size)
     }
 
-    // 复制外部选择的文件到目标文件夹；重名时在文件名后追加序号避免覆盖。
-    static func copyFile(from source: URL, to folder: URL) -> URL {
+    // 复制外部选择的文件或目录到目标文件夹；重名时在文件名后追加序号避免覆盖。
+    static func copyFile(from source: URL, to folder: URL) throws -> URL {
         let accessing = source.startAccessingSecurityScopedResource()
         defer {
             if accessing {
                 source.stopAccessingSecurityScopedResource()
             }
+        }
+
+        guard fileManager.fileExists(atPath: source.path) else {
+            throw DirectoryCopyError.sourceMissing
         }
 
         let originalName = source.lastPathComponent.isEmpty ? "imported-file" : source.lastPathComponent
@@ -81,7 +96,7 @@ enum AppDirectories {
             index += 1
         }
 
-        try? fileManager.copyItem(at: source, to: destination)
+        try fileManager.copyItem(at: source, to: destination)
         return destination
     }
 
