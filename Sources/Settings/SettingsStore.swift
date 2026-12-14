@@ -66,31 +66,34 @@ final class SettingsStore: ObservableObject {
     init() {
         let languageRaw = UserDefaults.standard.string(forKey: "appLanguage") ?? AppLanguage.zh.rawValue
         let selectedLanguage = AppLanguage(rawValue: languageRaw) ?? .zh
-        appLanguage = selectedLanguage
+        _appLanguage = Published(initialValue: selectedLanguage)
         LocalizedKey.currentLanguage = selectedLanguage
 
         let themeRaw = UserDefaults.standard.string(forKey: "theme") ?? AppTheme.system.rawValue
-        theme = AppTheme(rawValue: themeRaw) ?? .system
+        _theme = Published(initialValue: AppTheme(rawValue: themeRaw) ?? .system)
 
-        showBrowserPage = UserDefaults.standard.object(forKey: "showBrowserPage") as? Bool ?? true
-        useLocation = UserDefaults.standard.object(forKey: "useLocation") as? Bool ?? true
-        dailyNewsEnabled = UserDefaults.standard.object(forKey: "dailyNewsEnabled") as? Bool ?? true
+        _showBrowserPage = Published(initialValue: UserDefaults.standard.object(forKey: "showBrowserPage") as? Bool ?? true)
+        _useLocation = Published(initialValue: UserDefaults.standard.object(forKey: "useLocation") as? Bool ?? true)
+        _dailyNewsEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "dailyNewsEnabled") as? Bool ?? true)
+
         let savedDirectory = UserDefaults.standard.string(forKey: "downloadDirectory") ?? "Downloads"
-        defaultDownloadDirectory = SettingsStore.sanitizedDirectory(savedDirectory)
-        notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true
-        completionSoundEnabled = UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true
+        _defaultDownloadDirectory = Published(initialValue: SettingsStore.sanitizedDirectory(savedDirectory))
+        _notificationEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true)
+        _completionSoundEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "completionSoundEnabled") as? Bool ?? true)
+
         var savedSoundID = UserDefaults.standard.integer(forKey: CompletionSoundPlayer.soundIDKey)
         if savedSoundID == 0 {
             savedSoundID = CompletionSoundOption.bloom.id
         }
-        completionSoundID = savedSoundID
-        replyVoiceEnabled = UserDefaults.standard.object(forKey: "replyVoiceEnabled") as? Bool ?? true
-        backgroundRefreshEnabled = UserDefaults.standard.object(forKey: "backgroundRefreshEnabled") as? Bool ?? true
-        githubAccelerationEnabled = UserDefaults.standard.object(forKey: "githubAccelerationEnabled") as? Bool ?? true
-        webSearchEnabled = UserDefaults.standard.object(forKey: "webSearchEnabled") as? Bool ?? true
-        developerModeEnabled = UserDefaults.standard.object(forKey: "developerModeEnabled") as? Bool ?? false
-        downloadMirrorEnabled = UserDefaults.standard.object(forKey: "downloadMirrorEnabled") as? Bool ?? true
-        hfBaseURL = SettingsStore.sanitizedBaseURL(UserDefaults.standard.string(forKey: "hfBaseURL") ?? "")
+        _completionSoundID = Published(initialValue: savedSoundID)
+
+        _replyVoiceEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "replyVoiceEnabled") as? Bool ?? true)
+        _backgroundRefreshEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "backgroundRefreshEnabled") as? Bool ?? true)
+        _githubAccelerationEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "githubAccelerationEnabled") as? Bool ?? true)
+        _webSearchEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "webSearchEnabled") as? Bool ?? true)
+        _developerModeEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "developerModeEnabled") as? Bool ?? false)
+        _downloadMirrorEnabled = Published(initialValue: UserDefaults.standard.object(forKey: "downloadMirrorEnabled") as? Bool ?? true)
+        _hfBaseURL = Published(initialValue: SettingsStore.sanitizedBaseURL(UserDefaults.standard.string(forKey: "hfBaseURL") ?? ""))
 
         let loadedMirrors: [DownloadMirror]
         if let data = UserDefaults.standard.data(forKey: "downloadMirrors"),
@@ -99,7 +102,7 @@ final class SettingsStore: ObservableObject {
         } else {
             loadedMirrors = SettingsStore.defaultMirrors
         }
-        downloadMirrors = loadedMirrors
+        _downloadMirrors = Published(initialValue: loadedMirrors)
     }
 
     // 下载目录只保留安全相对路径；非法目录回退到默认 Downloads。
