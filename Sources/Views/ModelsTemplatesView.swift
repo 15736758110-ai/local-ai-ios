@@ -151,13 +151,13 @@ struct ModelsTemplatesView: View {
                             .font(.caption)
                             .foregroundColor(AppPalette.secondaryText)
                         Button {
-                            modelManager.downloadModel(from: "https://hf-mirror.com/anemll/anemll-Qwen3-0.6B-ctx512_0.3.4")
+                            modelManager.downloadModel(from: "https://hf-mirror.com/anemll/anemll-Qwen-Qwen3-0.6B-ctx512_0.3.4")
                         } label: {
                             Label("一键下载推荐模型", systemImage: "arrow.down.circle.fill")
                         }
                         .disabled(modelManager.isModelDownloading)
                         Button {
-                            if let url = URL(string: "https://hf-mirror.com/anemll/anemll-Qwen3-0.6B-ctx512_0.3.4") {
+                            if let url = URL(string: "https://hf-mirror.com/anemll/anemll-Qwen-Qwen3-0.6B-ctx512_0.3.4") {
                                 openURL(url)
                             }
                         } label: {
