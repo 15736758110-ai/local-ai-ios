@@ -281,8 +281,6 @@ struct ModelsTemplatesView: View {
                         .listRowBackground(AppPalette.groupedCard)
                     }
                 }
-
-                }
                 }
                 .scrollContentBackground(.hidden)
                 .background(.clear)
