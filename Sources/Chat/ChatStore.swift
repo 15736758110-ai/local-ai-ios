@@ -406,7 +406,7 @@ final class ChatStore: ObservableObject {
     func replySpeed(at date: Date) -> String {
         let elapsed = max(1, replyElapsedSeconds(at: date))
         let speed = Double(estimatedTokenCount) / Double(elapsed)
-        return String(format: "%.1f tok/s", speed)
+        return String(format: "%.1f 字/秒", speed)
     }
 
     // MARK: 附件
