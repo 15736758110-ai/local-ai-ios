@@ -174,6 +174,9 @@ struct BrowserContainerView: View {
 
                 VStack(spacing: 0) {
                     topAddressBar
+                    if controller.agentStatus != "待命" || !controller.actionRecords.isEmpty {
+                        agentExecutionPanel
+                    }
 
                     ZStack {
                         BrowserView()
@@ -341,6 +344,50 @@ struct BrowserContainerView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    private var agentExecutionPanel: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Label("智能浏览器 Agent", systemImage: "sparkle.magnifyingglass")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(controller.agentStatus)
+                    .font(.caption)
+                    .foregroundColor(controller.pendingAgentConfirmation ? AppPalette.danger : AppPalette.secondaryText)
+                if controller.agentStatus.hasPrefix("正在执行") || controller.pendingAgentConfirmation {
+                    Button("停止") {
+                        controller.cancelAgentActions()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(AppPalette.danger)
+                }
+            }
+            if controller.agentTotalSteps > 0 {
+                ProgressView(value: Double(controller.agentCurrentStep), total: Double(controller.agentTotalSteps))
+                Text("步骤 \(controller.agentCurrentStep) / \(controller.agentTotalSteps)")
+                    .font(.caption2)
+                    .foregroundColor(AppPalette.secondaryText)
+            }
+            if !controller.actionRecords.isEmpty {
+                ForEach(controller.actionRecords.suffix(3)) { record in
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: record.isValid ? "checkmark.circle.fill" : "exclamationmark.circle")
+                            .foregroundColor(record.isValid ? AppPalette.accent : AppPalette.danger)
+                        Text(record.summary)
+                            .font(.caption)
+                            .foregroundColor(AppPalette.primaryText)
+                            .lineLimit(2)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(AppPalette.secondaryBackground.opacity(0.82))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 10)
+        .padding(.top, 6)
     }
 
     private var extractedPagePanel: some View {

@@ -193,18 +193,6 @@ final class ChatStore: ObservableObject {
 
 
 
-    // 只把明确的肯定表达视为表单提交确认；否定或取消表达优先，不从模糊措辞推断同意。
-    private func userExplicitlyConfirmedAction(_ prompt: String) -> Bool {
-        let value = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        let lower = value.lowercased()
-        let negativeTerms = ["不确认", "不要提交", "不提交", "取消提交", "先别提交", "不同意", "不要执行"]
-        if negativeTerms.contains(where: { value.contains($0) }) {
-            return false
-        }
-        let confirmationTerms = ["确认提交", "同意提交", "我确认", "确认执行", "确认操作"]
-        return confirmationTerms.contains(where: { value.contains($0) }) || lower == "confirm"
-    }
-
     // Agent 闭环：串行执行浏览器动作，把真实页面结果交回同一个模型继续决策。
     // 为控制内存和避免长时间占用主线程，每个用户任务最多进行 5 轮模型决策。
     private func executeAgentStep(
@@ -226,10 +214,7 @@ final class ChatStore: ObservableObject {
             return
         }
 
-        controller.performAgentActions(
-            actions,
-            userConfirmedSensitiveAction: userExplicitlyConfirmedAction(originalPrompt)
-        ) { [weak self] executionSummary in
+        controller.performAgentActions(actions) { [weak self] executionSummary in
             DispatchQueue.main.async {
                 guard let self = self, self.agentRunID == runID, self.isReplying else { return }
                 self.requestAgentContinuation(

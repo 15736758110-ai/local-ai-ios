@@ -300,6 +300,7 @@ struct ChatView: View {
 
     private var bottomBar: some View {
         VStack(spacing: 8) {
+            agentAssistantPanel
             if !chat.attachments.isEmpty {
                 AttachmentStrip(attachments: chat.attachments, remove: { id in
                     chat.removeAttachment(id: id)
@@ -308,6 +309,80 @@ struct ChatView: View {
             }
             inputBar
         }
+    }
+
+    private var agentAssistantPanel: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7) {
+                Image(systemName: "sparkle.magnifyingglass")
+                    .foregroundColor(AppPalette.accent)
+                Text("智能浏览器 Agent")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(browserController.agentStatus)
+                    .font(.caption)
+                    .foregroundColor(browserController.pendingAgentConfirmation ? AppPalette.danger : AppPalette.secondaryText)
+                Button {
+                    browserController.onPresentBrowser?()
+                } label: {
+                    Image(systemName: "safari")
+                        .font(.system(size: 16, weight: .semibold))
+                }
+                .accessibilityLabel("打开浏览器查看执行过程")
+            }
+            if browserController.pendingAgentConfirmation {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("网页正在请求提交表单。提交可能产生外部影响，请检查当前网页内容后决定。")
+                        .font(.footnote)
+                        .foregroundColor(AppPalette.primaryText)
+                    HStack {
+                        Button("取消操作", role: .cancel) {
+                            browserController.resolveAgentConfirmation(approved: false)
+                            chat.stopReply()
+                        }
+                        .buttonStyle(.bordered)
+                        Spacer()
+                        Button("确认执行") {
+                            browserController.resolveAgentConfirmation(approved: true)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+                .padding(10)
+                .background(AppPalette.secondaryBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else {
+                Text("直接描述网页任务，模型会按需调用浏览器。")
+                    .font(.caption)
+                    .foregroundColor(AppPalette.secondaryText)
+                HStack(spacing: 7) {
+                    agentExample("搜索并比较商品价格")
+                    agentExample("打开网页并提取重点")
+                    agentExample("查找公开文件")
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(AppPalette.secondaryBackground.opacity(0.58))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .padding(.horizontal, 12)
+    }
+
+    private func agentExample(_ title: String) -> some View {
+        Button {
+            inputText = title
+            inputFocused = true
+        } label: {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(AppPalette.pageGradient(for: colorScheme))
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private var inputBar: some View {

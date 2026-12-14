@@ -24,6 +24,12 @@ final class BrowserController: ObservableObject {
     @Published var pageProgress: Double = 0
     @Published var pageError: String?
     @Published var pageLoadDiagnostics: String = ""
+    @Published var agentStatus: String = "待命"
+    @Published var agentCurrentStep: Int = 0
+    @Published var agentTotalSteps: Int = 0
+    @Published var pendingAgentConfirmation: Bool = false
+
+    private var pendingAgentResolution: ((Bool) -> Void)?
 
     private let historyStore = JsonStore<BrowserRecord>(fileName: "browser_history")
     private let bookmarkStore = JsonStore<BrowserRecord>(fileName: "browser_bookmarks")
@@ -295,7 +301,21 @@ final class BrowserController: ObservableObject {
         pendingAgentNavigationTimeout?.cancel()
         pendingAgentNavigationTimeout = nil
         pendingAgentNavigationCompletion = nil
+        pendingAgentResolution = nil
+        pendingAgentConfirmation = false
+        if agentStatus != "待命" && agentStatus != "已完成" {
+            agentStatus = "已停止"
+        }
         webView?.stopLoading()
+    }
+
+    // 只有用户点击确认卡片才会放行当前暂停的敏感动作。
+    func resolveAgentConfirmation(approved: Bool) {
+        guard let resolution = pendingAgentResolution else { return }
+        pendingAgentResolution = nil
+        pendingAgentConfirmation = false
+        agentStatus = approved ? "正在执行" : "已取消"
+        resolution(approved)
     }
 
     private func waitForAgentNavigation(completion: @escaping (Bool, String) -> Void) {
@@ -337,7 +357,6 @@ final class BrowserController: ObservableObject {
     // Agent 专用串行执行入口：每一步完成并回写结果后才执行下一步，单轮最多 8 个动作。
     func performAgentActions(
         _ actions: [BrowserAction],
-        userConfirmedSensitiveAction: Bool = false,
         completion: @escaping (String) -> Void
     ) {
         guard !actions.isEmpty else {
@@ -348,6 +367,9 @@ final class BrowserController: ObservableObject {
         actionRecords.removeAll()
         let executionID = agentExecutionID
         let limitedActions = Array(actions.prefix(8))
+        agentCurrentStep = 0
+        agentTotalSteps = limitedActions.count
+        agentStatus = "正在执行"
         var summaries: [String] = []
 
         func runNext(_ index: Int) {
@@ -357,11 +379,15 @@ final class BrowserController: ObservableObject {
                     summaries.append("本轮动作数量超过上限，剩余动作未执行")
                 }
                 self.lastActionSummary = summaries.joined(separator: "；")
+                self.agentStatus = "已完成"
+                self.pendingAgentConfirmation = false
                 completion(self.lastActionSummary)
                 return
             }
 
             let action = limitedActions[index]
+            self.agentCurrentStep = index + 1
+            self.agentStatus = "正在执行第 \(index + 1) 步"
             let record = self.makeActionRecord(action)
             self.actionRecords.append(record)
 
@@ -376,7 +402,10 @@ final class BrowserController: ObservableObject {
                 if success {
                     runNext(index + 1)
                 } else {
-                    completion(self.lastActionSummary + "；流程已暂停，等待模型根据失败原因重新判断")
+                    if !self.pendingAgentConfirmation {
+                        self.agentStatus = "执行遇到问题"
+                    }
+                    completion(self.lastActionSummary + "；流程已暂停，等待模型根据执行结果重新判断")
                 }
             }
 
@@ -434,26 +463,31 @@ final class BrowserController: ObservableObject {
                 }
 
             case .submitForm:
-                guard userConfirmedSensitiveAction else {
-                    finishStep(false, "表单提交可能产生外部影响，已暂停；请用户明确回复“确认提交”后再继续")
-                    return
-                }
                 guard let selector = action.extractTarget, !selector.isEmpty else {
                     finishStep(false, "提交动作缺少表单选择器")
                     return
                 }
-                self.evaluateSubmit(selector: selector) { success in
-                    guard success else {
-                        finishStep(false, "未找到可提交的表单")
+                self.pendingAgentConfirmation = true
+                self.agentStatus = "等待用户确认"
+                self.pendingAgentResolution = { approved in
+                    guard executionID == self.agentExecutionID else { return }
+                    guard approved else {
+                        finishStep(false, "用户取消了表单提交，未执行提交动作")
                         return
                     }
-                    self.waitForPageSettle {
-                        guard $0 else {
-                            finishStep(false, "表单提交后页面未能稳定加载")
+                    self.evaluateSubmit(selector: selector) { success in
+                        guard success else {
+                            finishStep(false, "未找到可提交的表单")
                             return
                         }
-                        self.extractPageText(target: nil) { extracted in
-                            finishStep(extracted, extracted ? "已提交表单并更新页面内容" : "表单已提交，但页面内容提取失败")
+                        self.waitForPageSettle {
+                            guard $0 else {
+                                finishStep(false, "表单提交后页面未能稳定加载")
+                                return
+                            }
+                            self.extractPageText(target: nil) { extracted in
+                                finishStep(extracted, extracted ? "用户确认后已提交表单并更新页面内容" : "表单已提交，但页面内容提取失败")
+                            }
                         }
                     }
                 }
