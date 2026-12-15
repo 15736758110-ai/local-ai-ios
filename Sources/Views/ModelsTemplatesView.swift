@@ -260,8 +260,11 @@ private struct GGUFDocumentPicker: UIViewControllerRepresentable {
     }
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        // GGUF 没有系统内置 UTI；Info.plist 注册的导入类型让文件提供器能按 .gguf 扩展名识别。
+        // 同时保留通用数据/项目类型，兼容尚未正确标注 UTI 的云盘文件。
+        let ggufType = UTType(importedAs: "com.localaiapp.gguf-model", conformingTo: .data)
         let picker = UIDocumentPickerViewController(
-            forOpeningContentTypes: [.data, .item],
+            forOpeningContentTypes: [ggufType, .data, .item],
             asCopy: false
         )
         picker.delegate = context.coordinator

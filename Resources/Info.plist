@@ -14,6 +14,27 @@
   <string>$(MARKETING_VERSION)</string>
   <key>CFBundleVersion</key>
   <string>$(CURRENT_PROJECT_VERSION)</string>
+  <key>UTImportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>com.localaiapp.gguf-model</string>
+      <key>UTTypeDescription</key>
+      <string>GGUF Model File</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>public.data</string>
+        <string>public.content</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>gguf</string>
+        </array>
+      </dict>
+    </dict>
+  </array>
   <key>UILaunchScreen</key>
   <dict/>
   <key>NSMicrophoneUsageDescription</key>
