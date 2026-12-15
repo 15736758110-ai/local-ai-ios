@@ -293,7 +293,7 @@ final class ModelManager: ObservableObject, ModelManaging {
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.modelImportError = "导入失败：\\(error.localizedDescription)"
+                    self.modelImportError = "导入失败：\(error.localizedDescription)"
                     self.refreshModelList()
                 }
             }
