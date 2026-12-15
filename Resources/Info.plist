@@ -10,6 +10,8 @@
   <string>APPL</string>
   <key>LSRequiresIPhoneOS</key>
   <true/>
+  <key>LSSupportsOpeningDocumentsInPlace</key>
+  <true/>
   <key>CFBundleShortVersionString</key>
   <string>$(MARKETING_VERSION)</string>
   <key>CFBundleVersion</key>

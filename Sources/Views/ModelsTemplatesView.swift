@@ -130,6 +130,18 @@ struct ModelsTemplatesView: View {
                             .foregroundColor(.orange)
                             .listRowBackground(AppPalette.groupedCard)
                     }
+
+                    if !modelManager.modelImportStatus.isEmpty {
+                        HStack(spacing: 6) {
+                            if modelManager.modelImportStatus.hasPrefix("正在导入") {
+                                ProgressView()
+                            }
+                            Text(modelManager.modelImportStatus)
+                                .font(.caption)
+                                .foregroundColor(AppPalette.secondaryText)
+                        }
+                        .listRowBackground(AppPalette.groupedCard)
+                    }
                 }
 
                 Section(header: AppSectionTitle(text: "功能开关")) {

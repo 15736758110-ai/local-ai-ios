@@ -97,6 +97,7 @@ final class ModelManager: ObservableObject, ModelManaging {
     @Published var modelDownloadStatus: String = ""
     @Published var modelDownloadError: String?
     @Published var modelImportError: String?
+    @Published var modelImportStatus: String = ""
 
     private var modelDownloadTask: Task<Void, Never>?
     private var loadedModel: MLModel?
@@ -124,8 +125,12 @@ final class ModelManager: ObservableObject, ModelManaging {
         }
         let ggufURL = URL(fileURLWithPath: info.localPath)
         if ggufURL.pathExtension.lowercased() == "gguf" {
-            guard MemoryBudget.canKeepLocalModel(requiredBytes: info.fileSizeBytes) else {
-                loadError = "当前可用内存不足，暂不加载该 GGUF 模型"
+            // GGUF 由 llama.cpp 以 mmap 方式加载，模型文件页可按需换入换出，
+            // 不要求可用内存覆盖整个文件；只拦截明显超出设备物理内存的体积，
+            // 避免把可以正常加载的中等规模模型挡在门外。
+            let physicalBytes = Int64(ProcessInfo.processInfo.physicalMemory)
+            guard info.fileSizeBytes > 0, info.fileSizeBytes <= physicalBytes * 3 / 4 else {
+                loadError = "模型体积超出设备承载范围（文件 \(ByteFormat.bytes(info.fileSizeBytes))），暂不加载该 GGUF 模型"
                 predictionError = loadError
                 isLoaded = false
                 return
@@ -274,27 +279,41 @@ final class ModelManager: ObservableObject, ModelManaging {
 
     func importModel(fileURL: URL) {
         modelImportError = nil
+        modelImportStatus = ""
 
         // 文件提供器返回的是安全作用域 URL。不要在取得访问权之前调用
         // fileExists；iCloud/第三方提供器可能因此被误判为文件不存在。
         // copyFile 会在安全作用域和 NSFileCoordinator 内完成实际读取与复制。
         let extensionName = fileURL.pathExtension.lowercased()
         guard extensionName == "gguf" else {
-            modelImportError = "只支持导入 .gguf 格式的模型文件"
+            modelImportError = "只支持导入 .gguf 格式的模型文件，当前选择的是：\(fileURL.lastPathComponent)"
             return
         }
 
+        // 数 GB 的 GGUF 复制或 iCloud 首次下载可能持续数分钟；
+        // 先立即给出可见状态，避免界面长时间无反馈被误判为导入失败。
+        let fileName = fileURL.lastPathComponent
+        modelImportStatus = "正在导入 \(fileName)…大文件可能需要几分钟，请保持 App 在前台"
+
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                _ = try AppDirectories.copyFile(from: fileURL, to: AppDirectories.models)
+                let destination = try AppDirectories.copyFile(from: fileURL, to: AppDirectories.models)
+                let copiedBytes = AppDirectories.fileSize(of: destination)
                 DispatchQueue.main.async {
                     self.refreshModelList()
-                    self.modelImportError = nil
+                    if copiedBytes > 0 {
+                        self.modelImportError = nil
+                        self.modelImportStatus = "导入完成：\(destination.lastPathComponent)（\(ByteFormat.bytes(copiedBytes))）"
+                    } else {
+                        self.modelImportStatus = ""
+                        self.modelImportError = "导入失败（\(fileName)）：复制后的文件为空，请检查设备剩余存储空间后重试"
+                    }
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.modelImportError = "导入失败：\(error.localizedDescription)"
                     self.refreshModelList()
+                    self.modelImportStatus = ""
+                    self.modelImportError = "导入失败（\(fileName)）：\(error.localizedDescription)"
                 }
             }
         }
@@ -1025,9 +1044,13 @@ final class ModelManager: ObservableObject, ModelManaging {
         var groupedBundles: [URL: [URL]] = [:]
         var standaloneFiles: [URL] = []
 
+        // Models 根目录本身不能充当 ANEMLL 编排根目录：只要 Models 下任意子目录
+        // 名字带 embedding/ffn 等关键字，直接导入到根目录的 GGUF 就会被错误吞进
+        // 一个以根目录为 localPath 的记录，导致刚导入的模型在列表里消失、也无法加载。
+        let modelsRoot = AppDirectories.models
         for file in files {
             let root = bundleRoot(for: file)
-            if isAnemllBundleDirectory(root) {
+            if root != modelsRoot && isAnemllBundleDirectory(root) {
                 groupedBundles[root, default: []].append(file)
             } else {
                 standaloneFiles.append(file)

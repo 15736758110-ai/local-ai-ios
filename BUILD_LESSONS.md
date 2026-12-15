@@ -902,3 +902,14 @@
 - 修复：目录复制改为可抛错接口并先校验源文件存在；三个管理器分别记录导入错误，模型页、模板页和脚本入口直接显示失败原因；模型缺失组件清单补充分词器检查，缺少 `tokenizer.json` 与 `tokenizer_config.json` 时禁用加载。
 - 预防规则：导入路径必须区分“选择器取消、文件类型不支持、目录复制失败、复制后刷新失败”；模型完整性诊断不能只看权重分片，本地分词器缺失也应在列表层暴露。
 - 未完成边界：真机目录包复制结果、模型加载、内存峰值、KV 缓存、解码稳定性和多轮问答仍需 iPhone 真机复核；VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准。
+
+## 2026-12-15 第二百三十三批：GGUF 导入链路四处根因修复
+
+- 真机持续反馈"无法导入模型"。本次不再调整选择器 UTI 组合，改为逐段审查导入链路（选择器 → importModel → copyFile → refreshModelList → 列表显示 → loadModel），定位四处此前未覆盖的实质缺陷。
+- 根因 1（Info.plist）：使用 `asCopy: false` 原位访问模式，但 `Info.plist` 从未声明 `LSSupportsOpeningDocumentsInPlace`；按 Apple 文档该模式要求此键，缺失时 iCloud/第三方文件提供器的安全作用域访问可能失败，表现为选了文件导入失败或文件异常。修复：补入 `<true/>`。前几轮反复调整 UTI 组合（#363~#365）均未覆盖此键。
+- 根因 2（列表吞噬）：`refreshModelList` 对 Models 下第一层目录无条件按 ANEMLL 分组；只要 Models 根目录下存在任何名字含 embedding/ffn/chunk 的子目录（历史 LUT6 仓库下载残留），直接导入到根目录的 GGUF 会被吞进一个以 Models 根目录为 localPath 的残缺包记录，列表里看不到刚导入的模型、也无法加载。修复：根目录本身禁止充当编排根目录（`root != modelsRoot` 才进入分组）。
+- 根因 3（零反馈）：数 GB GGUF 复制或 iCloud 首次下载耗时数分钟，界面无任何状态，被误判为"点了没反应"。修复：新增 `modelImportStatus` 发布属性，选择后立即显示"正在导入 文件名…"，完成后显示文件名与字节数（`ByteFormat.bytes`），失败时错误带文件名；模型页同步渲染状态行，进行中带 ProgressView。
+- 根因 4（加载门槛）：GGUF 分支此前要求 `os_proc_available_memory() > 文件体积 + 512MB`，而 llama.cpp 默认 mmap 加载、文件页可换出，多数真实模型会被误报"当前可用内存不足"。修复：改为物理内存上限判断（文件 ≤ 设备物理内存 × 3/4），不再要求可用内存覆盖整个文件。
+- 导入完成校验：复制后读取目标体积，为 0 时按失败处理并提示检查剩余存储空间。
+- 预防规则：`asCopy: false` 文档选择器必须同时具备 `LSSupportsOpeningDocumentsInPlace`、安全作用域访问与 NSFileCoordinator 三件套，缺一即导入链路不完整；Models 根目录与编排包根目录的判定必须分离，孤立 GGUF 永远落 standalone；导入、复制、加载任一耗时环节必须有界面状态，不允许静默运行；GGUF 体积门槛按 mmap 语义设计，不按全量驻留内存设计。
+- 静态校验：55 个 Swift 文件相对 HEAD 括号增量平衡；Info.plist 键完整（含 GGUF UTI 与新增键）；importModel 后台闭包显式 `self.`；新增代码未使用 Swift 5.7 简写。VM 无 Swift/Xcode，真实编译结论以 macOS Actions 为准；导入、加载全链路仍需 iPhone 真机复核。
