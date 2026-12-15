@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
 
 // 模型页：本地 GGUF 模型与局域网模型配置。
 struct ModelsTemplatesView: View {
@@ -11,13 +10,6 @@ struct ModelsTemplatesView: View {
     @EnvironmentObject var remoteModelStore: RemoteModelStore
 
     @State private var showModelImporter: Bool = false
-
-    // 使用通用文件类型呈现文件 App/iCloud/第三方文件提供器中的模型文件。
-    // 某些提供器不会把 .gguf 注册为系统已知类型；若只过滤自定义 UTType，
-    // 文件列表会直接隐藏模型文件。真正导入前仍由 ModelManager 校验 .gguf 扩展名。
-    private var modelImportContentTypes: [UTType] {
-        return [UTType(filenameExtension: "gguf", conformingTo: .data) ?? .data]
-    }
 
     // 已安装模型数量；供模型分区状态展示。
     private var installedModelCount: Int {
@@ -268,7 +260,7 @@ private struct GGUFDocumentPicker: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let picker = UIDocumentPickerViewController(
-            forOpeningContentTypes: [UTType(filenameExtension: "gguf", conformingTo: .data) ?? .data],
+            forOpeningContentTypes: [.item],
             asCopy: false
         )
         picker.delegate = context.coordinator
