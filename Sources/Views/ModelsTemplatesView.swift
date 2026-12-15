@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 // 模型页：本地 GGUF 模型与局域网模型配置。
 struct ModelsTemplatesView: View {
@@ -260,7 +261,7 @@ private struct GGUFDocumentPicker: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let picker = UIDocumentPickerViewController(
-            forOpeningContentTypes: [.item],
+            forOpeningContentTypes: [.data, .item],
             asCopy: false
         )
         picker.delegate = context.coordinator
