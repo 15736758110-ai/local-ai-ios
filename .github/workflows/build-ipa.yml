@@ -1,10 +1,7 @@
 name: build-ipa
 
-# 同一分支重复推送时不取消任何运行；新提交进入队列，按提交顺序完成构建。
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
+# 每次触发使用独立运行，不共用 concurrency group。
+# GitHub 对同一 group 只保留一个 pending run；独立 group 可避免新任务替换旧的排队任务。
 # Mac 云端流水线：检出工程 -> XcodeGen 生成工程 -> xcodebuild 无签名归档 -> Payload 手动打包 IPA。
 # 不调用归档导出流程；产物为未签名 IPA。编译产物放入固定 DerivedData，便于后续增量缓存复用。
 on:

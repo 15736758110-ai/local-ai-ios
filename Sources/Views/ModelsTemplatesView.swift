@@ -144,12 +144,6 @@ struct ModelsTemplatesView: View {
                     Toggle("语音朗读", isOn: $settings.replyVoiceEnabled)
                     Toggle("Agent 智能执行", isOn: $settings.agentEnabled)
                 }
-                Section(header: AppSectionTitle(text: "语言")) {
-                    Picker("应用语言", selection: $settings.appLanguage) {
-                        ForEach(AppLanguage.allCases) { language in Text(language.displayName).tag(language) }
-                    }
-                }
-
                 Section(header: AppSectionTitle(text: LocalizedKey.remoteModel.text)) {
                     Toggle(isOn: $remoteModelStore.enabled) {
                         VStack(alignment: .leading, spacing: 4) {

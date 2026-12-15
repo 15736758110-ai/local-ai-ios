@@ -8,8 +8,14 @@ struct BrowserView: UIViewRepresentable {
 
     private static let mobileUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
+    @Binding var isChromeCollapsed: Bool
+
     func makeCoordinator() -> Coordinator {
-        Coordinator(controller: controller)
+        Coordinator(controller: controller) { collapsed in
+            DispatchQueue.main.async {
+                isChromeCollapsed = collapsed
+            }
+        }
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -25,6 +31,7 @@ struct BrowserView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.customUserAgent = Self.mobileUserAgent
         webView.navigationDelegate = context.coordinator
+        webView.scrollView.delegate = context.coordinator
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
         webView.underPageBackgroundColor = .clear
@@ -43,16 +50,41 @@ struct BrowserView: UIViewRepresentable {
         controller.applyBrowserTheme()
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, UIScrollViewDelegate {
         weak var controller: BrowserController?
+        private let onChromeVisibilityChange: (Bool) -> Void
+        private var lastScrollOffset: CGFloat = 0
+        private var chromeIsCollapsed = false
         private var navigationStartedAt: Date?
         private var responseReceivedAt: Date?
         private var pageCommittedAt: Date?
         private var redirectCount = 0
         private var responseStatusCode: Int?
 
-        init(controller: BrowserController) {
+        init(controller: BrowserController, onChromeVisibilityChange: @escaping (Bool) -> Void) {
             self.controller = controller
+            self.onChromeVisibilityChange = onChromeVisibilityChange
+        }
+
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            let offset = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+            let delta = offset - lastScrollOffset
+            lastScrollOffset = offset
+
+            let shouldCollapse: Bool
+            if offset < 24 {
+                shouldCollapse = false
+            } else if delta > 8 {
+                shouldCollapse = true
+            } else if delta < -8 {
+                shouldCollapse = false
+            } else {
+                return
+            }
+
+            guard shouldCollapse != chromeIsCollapsed else { return }
+            chromeIsCollapsed = shouldCollapse
+            onChromeVisibilityChange(shouldCollapse)
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -147,6 +179,7 @@ struct BrowserContainerView: View {
     @EnvironmentObject var scriptManager: ScriptManager
     @EnvironmentObject var settings: SettingsStore
     @State private var address: String = ""
+    @State private var isBrowserChromeCollapsed: Bool = false
     @State private var showHistory: Bool = false
     @State private var showBookmarks: Bool = false
     @State private var showBrowserScripts: Bool = false
@@ -173,13 +206,16 @@ struct BrowserContainerView: View {
                     .ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    topAddressBar
+                    if !isBrowserChromeCollapsed {
+                        topAddressBar
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
                     if controller.agentStatus != "待命" || !controller.actionRecords.isEmpty {
                         agentExecutionPanel
                     }
 
                     ZStack {
-                        BrowserView()
+                        BrowserView(isChromeCollapsed: $isBrowserChromeCollapsed)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .padding(.bottom, bottomDockReserve)
                             .opacity(controller.showBrowserPage ? 1 : 0)
@@ -224,6 +260,7 @@ struct BrowserContainerView: View {
                     }
                 }
             }
+            .animation(.easeInOut(duration: 0.22), value: isBrowserChromeCollapsed)
             .navigationTitle(controller.pageTitle.isEmpty ? LocalizedKey.tabBrowser.text : controller.pageTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -290,8 +327,58 @@ struct BrowserContainerView: View {
         }
     }
 
+    // Safari 风格统一浏览器栏：前进/后退、地址输入、刷新与更多功能集中在同一行。
+    // 页面向下滚动时自动收起，向上滚动或回到顶部时重新显示。
     private var topAddressBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
+            Button {
+                controller.goBack()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 16, weight: .semibold))
+            }
+            .disabled(!controller.canGoBack)
+            .accessibilityLabel("后退")
+
+            Button {
+                controller.goForward()
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 16, weight: .semibold))
+            }
+            .disabled(!controller.canGoForward)
+            .accessibilityLabel("前进")
+
+            HStack(spacing: 8) {
+                Image(systemName: "globe")
+                    .font(.caption)
+                    .foregroundColor(AppPalette.secondaryText)
+                TextField(LocalizedKey.addressBar.text, text: $address)
+                    .textFieldStyle(.plain)
+                    .autocapitalization(.none)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .disableAutocorrection(true)
+                    .onSubmit {
+                        controller.navigate(to: address)
+                    }
+                Button {
+                    if controller.pageProgress < 1 {
+                        controller.stopLoading()
+                    } else {
+                        controller.reload()
+                    }
+                } label: {
+                    Image(systemName: controller.pageProgress < 1 ? "xmark" : "arrow.clockwise")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .accessibilityLabel(controller.pageProgress < 1 ? "停止加载" : "刷新")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .background(AppPalette.secondaryBackground.opacity(0.78))
+            .clipShape(Capsule())
+
             Menu {
                 Button {
                     showHistory = true
@@ -314,36 +401,17 @@ struct BrowserContainerView: View {
                     Label(LocalizedKey.browserSettings.text, systemImage: "gear")
                 }
             } label: {
-                Image(systemName: "line.horizontal.3")
+                Image(systemName: "ellipsis")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundColor(AppPalette.primaryText)
+                    .frame(width: 28, height: 36)
             }
-
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.caption)
-                    .foregroundColor(AppPalette.secondaryText)
-                TextField(LocalizedKey.addressBar.text, text: $address)
-                    .textFieldStyle(.plain)
-                    .autocapitalization(.none)
-                    .disableAutocorrection(true)
-                    .onSubmit {
-                        controller.navigate(to: address)
-                    }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(AppPalette.secondaryBackground.opacity(0.72))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-
-            // 扫码识别依赖相机权限与 AVFoundation/CodeScanner；当前工程未接入，先保留占位图标位置而不提供空动作。
-            Image(systemName: "qrcode.viewfinder")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundColor(AppPalette.secondaryText)
-                .opacity(0.35)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .foregroundColor(AppPalette.primaryText)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial)
     }
 
     private var agentExecutionPanel: some View {
