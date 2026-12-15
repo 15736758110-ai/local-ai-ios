@@ -12,9 +12,11 @@ struct ModelsTemplatesView: View {
 
     @State private var showModelImporter: Bool = false
 
-    // 仅声明 GGUF 文件类型；导入逻辑会再次校验扩展名。
+    // 使用通用文件类型呈现文件 App/iCloud/第三方文件提供器中的模型文件。
+    // 某些提供器不会把 .gguf 注册为系统已知类型；若只过滤自定义 UTType，
+    // 文件列表会直接隐藏模型文件。真正导入前仍由 ModelManager 校验 .gguf 扩展名。
     private var modelImportContentTypes: [UTType] {
-        return [UTType(filenameExtension: "gguf") ?? .data]
+        return [.item]
     }
 
     // 已安装模型数量；供模型分区状态展示。

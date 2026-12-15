@@ -72,7 +72,8 @@ enum AppDirectories {
         return Int64(size)
     }
 
-    // 复制外部选择的文件或目录到目标文件夹；重名时在文件名后追加序号避免覆盖。
+    // 复制文件选择器提供的外部文件。File Provider/iCloud 文件必须在安全作用域内
+    // 通过 NSFileCoordinator 读取，避免文件尚未下载或协调访问时直接 copyItem 失败。
     static func copyFile(from source: URL, to folder: URL) throws -> URL {
         let accessing = source.startAccessingSecurityScopedResource()
         defer {
@@ -81,23 +82,52 @@ enum AppDirectories {
             }
         }
 
-        guard fileManager.fileExists(atPath: source.path) else {
+        var coordinatedURL = source
+        var coordinationError: NSError?
+        var copyError: Error?
+        var copiedURL: URL?
+
+        NSFileCoordinator(filePresenter: nil).coordinate(
+            readingItemAt: source,
+            options: [],
+            error: &coordinationError
+        ) { readableURL in
+            coordinatedURL = readableURL
+            guard fileManager.fileExists(atPath: readableURL.path) else {
+                copyError = DirectoryCopyError.sourceMissing
+                return
+            }
+
+            let originalName = readableURL.lastPathComponent.isEmpty ? "imported-file" : readableURL.lastPathComponent
+            var destination = folder.appendingPathComponent(originalName)
+            var index = 2
+            while fileManager.fileExists(atPath: destination.path) {
+                let ext = readableURL.pathExtension
+                let base = readableURL.deletingPathExtension().lastPathComponent
+                let candidate = "\(base)-\(index)" + (ext.isEmpty ? "" : ".\(ext)")
+                destination = folder.appendingPathComponent(candidate)
+                index += 1
+            }
+
+            do {
+                try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+                try fileManager.copyItem(at: readableURL, to: destination)
+                copiedURL = destination
+            } catch {
+                copyError = error
+            }
+        }
+
+        if let coordinationError {
+            throw coordinationError
+        }
+        if let copyError {
+            throw copyError
+        }
+        guard let copiedURL else {
             throw DirectoryCopyError.sourceMissing
         }
-
-        let originalName = source.lastPathComponent.isEmpty ? "imported-file" : source.lastPathComponent
-        var destination = folder.appendingPathComponent(originalName)
-        var index = 2
-        while fileManager.fileExists(atPath: destination.path) {
-            let ext = source.pathExtension
-            let base = source.deletingPathExtension().lastPathComponent
-            let candidate = "\(base)-\(index)" + (ext.isEmpty ? "" : ".\(ext)")
-            destination = folder.appendingPathComponent(candidate)
-            index += 1
-        }
-
-        try fileManager.copyItem(at: source, to: destination)
-        return destination
+        return copiedURL
     }
 
     static func removeFile(at url: URL) {
