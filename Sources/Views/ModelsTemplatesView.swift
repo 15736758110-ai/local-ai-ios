@@ -16,7 +16,7 @@ struct ModelsTemplatesView: View {
     // 某些提供器不会把 .gguf 注册为系统已知类型；若只过滤自定义 UTType，
     // 文件列表会直接隐藏模型文件。真正导入前仍由 ModelManager 校验 .gguf 扩展名。
     private var modelImportContentTypes: [UTType] {
-        return [.item]
+        return [UTType(filenameExtension: "gguf", conformingTo: .data) ?? .data]
     }
 
     // 已安装模型数量；供模型分区状态展示。
@@ -268,7 +268,7 @@ private struct GGUFDocumentPicker: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let picker = UIDocumentPickerViewController(
-            forOpeningContentTypes: [.item],
+            forOpeningContentTypes: [UTType(filenameExtension: "gguf", conformingTo: .data) ?? .data],
             asCopy: false
         )
         picker.delegate = context.coordinator
