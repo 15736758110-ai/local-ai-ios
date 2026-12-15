@@ -219,16 +219,11 @@ struct ModelsTemplatesView: View {
             .padding(.bottom, 72)
             .navigationTitle(LocalizedKey.tabModels.text)
             .navigationBarTitleDisplayMode(.inline)
-            .fileImporter(
-                isPresented: $showModelImporter,
-                allowedContentTypes: modelImportContentTypes,
-                allowsMultipleSelection: true
-            ) { result in
-                handleImport(
-                    result: result,
-                    importer: modelManager.importModel(fileURL:),
-                    error: { modelManager.modelImportError = $0 }
-                )
+            .sheet(isPresented: $showModelImporter) {
+                GGUFDocumentPicker { urls in
+                    guard let url = urls.first else { return }
+                    modelManager.importModel(fileURL: url)
+                }
             }
         }
     }
@@ -260,3 +255,43 @@ struct ModelsTemplatesView: View {
 
 }
 
+
+
+// 使用 UIKit 原生文档选择器打开外部模型文件。
+// 单选 + asCopy:false 避免 SwiftUI 多选模式和系统预复制数 GB 文件导致的卡顿/无响应。
+private struct GGUFDocumentPicker: UIViewControllerRepresentable {
+    let onPick: ([URL]) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPick: onPick)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: [.item],
+            asCopy: false
+        )
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = false
+        picker.shouldShowFileExtensions = true
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onPick: ([URL]) -> Void
+
+        init(onPick: @escaping ([URL]) -> Void) {
+            self.onPick = onPick
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            onPick(urls)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onPick([])
+        }
+    }
+}

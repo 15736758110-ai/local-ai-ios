@@ -274,20 +274,33 @@ final class ModelManager: ObservableObject, ModelManaging {
 
     func importModel(fileURL: URL) {
         modelImportError = nil
-        var isDirectory: ObjCBool = false
-        let exists = FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory)
-        let extensionName = fileURL.pathExtension.lowercased()
-        let allowedExtensions = ["gguf"]
-        guard exists && !isDirectory.boolValue && allowedExtensions.contains(extensionName) else {
-            modelImportError = "只支持导入 .gguf 格式的模型文件"
-            return
-        }
-        do {
-            _ = try AppDirectories.copyFile(from: fileURL, to: AppDirectories.models)
-            refreshModelList()
-        } catch {
-            modelImportError = error.localizedDescription
-            refreshModelList()
+
+        // GGUF 通常为数 GB，文件提供器访问和复制不得阻塞主线程。
+        // URL 的安全作用域在后台复制期间由 AppDirectories.copyFile 管理。
+        DispatchQueue.global(qos: .userInitiated).async {
+            var isDirectory: ObjCBool = false
+            let exists = FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory)
+            let extensionName = fileURL.pathExtension.lowercased()
+
+            guard exists && !isDirectory.boolValue && extensionName == "gguf" else {
+                DispatchQueue.main.async {
+                    self.modelImportError = "只支持导入 .gguf 格式的模型文件"
+                }
+                return
+            }
+
+            do {
+                _ = try AppDirectories.copyFile(from: fileURL, to: AppDirectories.models)
+                DispatchQueue.main.async {
+                    self.refreshModelList()
+                    self.modelImportError = nil
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.modelImportError = "导入失败：\\(error.localizedDescription)"
+                    self.refreshModelList()
+                }
+            }
         }
     }
 
